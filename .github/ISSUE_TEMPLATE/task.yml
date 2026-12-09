@@ -1,0 +1,27 @@
+name: 작업
+description: WBS 작업, 기능 개발
+title: "[WBS 번호] "
+body:
+  - type: textarea
+    id: period
+    attributes:
+      label: 기간
+      value: |
+        - 12/00(요일) ~ 12/00(요일)
+        - WBS 0.0
+    validations:
+      required: true
+  - type: textarea
+    id: todo
+    attributes:
+      label: 할 일
+      value: |
+        - [ ] 
+    validations:
+      required: true
+  - type: textarea
+    id: refs
+    attributes:
+      label: 참고
+      value: |
+        - 관련 번호: FR-, UC-, 화면 ID, D-

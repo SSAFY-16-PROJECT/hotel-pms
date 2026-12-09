@@ -1,0 +1,44 @@
+name: 버그
+description: 동작 오류, 화면 깨짐
+title: "[버그] "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: symptom
+    attributes:
+      label: 현상
+      placeholder: 무엇이 잘못 동작하는지
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 재현 순서
+      value: |
+        1. 
+        2. 
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 기대 결과
+    validations:
+      required: true
+  - type: input
+    id: screen
+    attributes:
+      label: 화면 ID
+      placeholder: 예) RSV-01
+  - type: input
+    id: browser
+    attributes:
+      label: 브라우저
+      placeholder: 예) Chrome 최신
+  - type: textarea
+    id: refs
+    attributes:
+      label: 참고
+      description: 관련 이슈 번호, 스크린샷, 로그
+      value: |
+        - 관련 이슈: #
