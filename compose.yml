@@ -1,0 +1,22 @@
+services:
+  postgres:
+    image: postgres:17
+    container_name: hotel-pms-db
+    environment:
+      POSTGRES_DB: hotel_pms
+      POSTGRES_USER: hotel
+      POSTGRES_PASSWORD: hotel_local
+      TZ: Asia/Seoul
+      PGTZ: Asia/Seoul
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hotel -d hotel_pms"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:

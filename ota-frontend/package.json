@@ -1,0 +1,32 @@
+{
+  "name": "ota-frontend",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "lint": "eslint .",
+    "format": "prettier --write src/"
+  },
+  "dependencies": {
+    "@primeuix/themes": "2.0.3",
+    "axios": "1.22.0",
+    "pinia": "3.0.4",
+    "primeicons": "8.1.0",
+    "primevue": "4.5.5",
+    "vue": "3.5.47",
+    "vue-router": "4.6.5"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.5",
+    "@vitejs/plugin-vue": "6.0.11",
+    "eslint": "9.39.5",
+    "eslint-config-prettier": "10.2.0",
+    "eslint-plugin-vue": "10.13.0",
+    "globals": "17.15.0",
+    "prettier": "3.10.2",
+    "vite": "8.4.0"
+  }
+}
