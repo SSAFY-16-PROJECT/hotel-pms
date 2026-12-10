@@ -1,0 +1,41 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: backend
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/hotel_pms}
+    username: ${DB_USERNAME:hotel}
+    password: ${DB_PASSWORD:hotel_local}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: Asia/Seoul
+  flyway:
+    out-of-order: true
+  jackson:
+    time-zone: Asia/Seoul
+  ai:
+    openai:
+      api-key: ${GMS_API_KEY:not-set}
+      base-url: ${GMS_BASE_URL:https://gms.ssafy.io/gmsapi/api.openai.com}
+      chat:
+        options:
+          model: ${pms.ai.models.light}
+
+pms:
+  guest:
+    ota-temp-email-domain: guest.staylink.test
+  ai:
+    daily-call-limit: ${AI_DAILY_CALL_LIMIT:300}
+    max-tokens-per-request: 4000
+    max-tool-calls-per-question: 5
+    cache-ttl: 5m
+    models:
+      light: gpt-4.1-mini
+      assistant: gpt-4.1

@@ -1,5 +1,15 @@
-# macOS
 .DS_Store
-
-# IntelliJ
 .idea/
+*.iml
+.vscode/
+
+target/
+out/
+
+node_modules/
+dist/
+*.local
+*.log
+
+.env
+.env.*
