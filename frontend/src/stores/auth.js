@@ -1,0 +1,44 @@
+import { defineStore } from 'pinia'
+import { computed, ref } from 'vue'
+import * as authApi from '@/api/auth'
+
+const FIRST_PAGE = { ADMIN: '/front', HOUSEKEEPING: '/hk' }
+
+export const ROLE_LABEL = { ADMIN: '관리자', HOUSEKEEPING: '하우스키핑' }
+
+export const useAuthStore = defineStore('auth', () => {
+  const user = ref(null)
+  const loaded = ref(false)
+  const firstPage = computed(() => FIRST_PAGE[user.value?.role] ?? '/login')
+
+  async function load() {
+    if (loaded.value) {
+      return
+    }
+    try {
+      user.value = await authApi.fetchMe()
+    } catch {
+      user.value = null
+    }
+    loaded.value = true
+  }
+
+  async function login(loginId, password) {
+    user.value = await authApi.login(loginId, password)
+    loaded.value = true
+  }
+
+  async function logout() {
+    try {
+      await authApi.logout()
+    } finally {
+      clear()
+    }
+  }
+
+  function clear() {
+    user.value = null
+  }
+
+  return { user, firstPage, load, login, logout, clear }
+})
