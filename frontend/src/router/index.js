@@ -1,6 +1,54 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { notifyWarn } from '@/common/notify'
+import { useAuthStore } from '@/stores/auth'
 
-export default createRouter({
+const devRoutes = import.meta.env.DEV
+  ? [{ path: 'styleguide', component: () => import('@/views/StyleguideView.vue') }]
+  : []
+
+const router = createRouter({
   history: createWebHistory(),
-  routes: [{ path: '/', component: () => import('@/views/HomeView.vue') }],
+  routes: [
+    {
+      path: '/login',
+      component: () => import('@/views/LoginView.vue'),
+      meta: { public: true },
+    },
+    {
+      path: '/hk/:pathMatch(.*)*',
+      component: () => import('@/views/NotFoundView.vue'),
+      meta: { roles: ['HOUSEKEEPING'] },
+    },
+    {
+      path: '/',
+      component: () => import('@/common/components/AppLayout.vue'),
+      meta: { roles: ['ADMIN'] },
+      children: [
+        { path: '', redirect: () => useAuthStore().firstPage },
+        ...devRoutes,
+        { path: ':pathMatch(.*)*', component: () => import('@/views/NotFoundView.vue') },
+      ],
+    },
+  ],
 })
+
+router.beforeEach(async (to) => {
+  const auth = useAuthStore()
+  await auth.load()
+
+  if (to.meta.public) {
+    return auth.user ? auth.firstPage : true
+  }
+  if (!auth.user) {
+    return { path: '/login', query: { redirect: to.fullPath } }
+  }
+
+  const roles = to.matched.flatMap((record) => record.meta.roles ?? [])
+  if (auth.user.role !== 'ADMIN' && roles.length > 0 && !roles.includes(auth.user.role)) {
+    notifyWarn('권한이 없는 화면입니다')
+    return auth.firstPage
+  }
+  return true
+})
+
+export default router
