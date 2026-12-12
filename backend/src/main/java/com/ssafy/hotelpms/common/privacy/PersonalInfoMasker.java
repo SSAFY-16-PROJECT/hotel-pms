@@ -2,6 +2,7 @@ package com.ssafy.hotelpms.common.privacy;
 
 public final class PersonalInfoMasker {
 
+    private static final String KOREA_CODE = "82";
     private static final int PHONE_HEAD = 3;
     private static final int PHONE_TAIL = 4;
     private static final int EMAIL_VISIBLE = 2;
@@ -14,6 +15,9 @@ public final class PersonalInfoMasker {
             return phone;
         }
         String digits = phone.replaceAll("\\D", "");
+        if (phone.strip().startsWith("+" + KOREA_CODE)) {
+            digits = "0" + digits.substring(KOREA_CODE.length());
+        }
         if (digits.length() <= PHONE_HEAD + PHONE_TAIL) {
             return "*".repeat(digits.length());
         }
