@@ -50,7 +50,7 @@ class CommonApiTest {
 
     @BeforeEach
     void setUp() {
-        jdbcTemplate.update("DELETE FROM app_user");
+        jdbcTemplate.update("DELETE FROM app_user WHERE login_id IN ('admin', 'hk1', 'retired', 'system')");
         String hash = passwordEncoder.encode(PASSWORD);
         insertUser("admin", hash, "관리자", "ADMIN", true);
         insertUser("hk1", hash, "청소 담당", "HOUSEKEEPING", true);
