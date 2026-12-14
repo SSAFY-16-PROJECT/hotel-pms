@@ -180,7 +180,7 @@ public class RoomService {
         }
         List<String> distinct = features.stream().distinct().toList();
         if (!distinct.stream().allMatch(RoomFeature::isKnown)) {
-            throw invalidField("features", "없는 특징입니다");
+            throw invalidField("features", "없는 객실 태그입니다");
         }
         if (RoomFeature.hasConflict(distinct)) {
             throw invalidField("features", "함께 고를 수 없는 특징입니다");

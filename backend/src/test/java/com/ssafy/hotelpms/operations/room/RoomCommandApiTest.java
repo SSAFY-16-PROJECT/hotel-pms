@@ -105,7 +105,7 @@ class RoomCommandApiTest {
 
         expectFieldError(create(body("9301", 93, 1, "[]", true)), "roomNo", "이미 있는 호실 번호입니다");
         expectFieldError(create(body("9302", 93, 99, "[]", true)), "roomTypeId", "객실 타입을 고르십시오");
-        expectFieldError(create(body("9302", 93, 1, "[\"SEA_VIEW\"]", true)), "features", "없는 특징입니다");
+        expectFieldError(create(body("9302", 93, 1, "[\"SEA_VIEW\"]", true)), "features", "없는 객실 태그입니다");
         expectFieldError(create(body("9302", 93, 1, "[\"HIGH_FLOOR\",\"LOW_FLOOR\"]", true)),
                 "features", "함께 고를 수 없는 특징입니다");
         expectFieldError(create(body("9302", 0, 1, "[]", true)), "floor", "층은 1 이상이어야 합니다");
