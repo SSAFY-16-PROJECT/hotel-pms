@@ -1,5 +1,8 @@
 package com.ssafy.hotelpms.common.exception;
 
+import lombok.Getter;
+
+@Getter
 public class CustomException extends RuntimeException {
 
     private final ErrorCode errorCode;
@@ -17,13 +20,5 @@ public class CustomException extends RuntimeException {
         super(message);
         this.errorCode = errorCode;
         this.detail = detail;
-    }
-
-    public ErrorCode getErrorCode() {
-        return errorCode;
-    }
-
-    public Object getDetail() {
-        return detail;
     }
 }
