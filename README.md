@@ -21,6 +21,32 @@
 - 백엔드: Spring Boot 4, Java 21, PostgreSQL, Flyway, Spring AI
 - 프론트: Vue 3, PrimeVue 4
 
+## 로컬 실행
+
+```bash
+docker compose up -d
+./mvnw -pl backend spring-boot:run
+./mvnw -pl mock-ota spring-boot:run
+cd frontend && npm install && npm run dev
+```
+
+- 서버를 처음 켜면 시드 데이터가 들어감(`db/seed`)
+  - 호텔 설정, 객실 타입 4개, 요금제 2개, 호실 80실, 채널 매핑 8개, 모의 OTA 상품 8개
+  - 요금과 재고는 객실 타입 화면의 생성 기능으로 채움
+- 시드 계정 비밀번호는 모두 `hotel1234!`
+
+| 아이디 | 역할 |
+| --- | --- |
+| admin1, admin2 | 관리자 |
+| hk1 ~ hk5 | 하우스키핑 |
+| system | 시스템(로그인 불가) |
+
+- DB를 처음 상태로 되돌리기: DB 볼륨을 지운 뒤 서버를 다시 켬
+
+```bash
+docker compose down -v && docker compose up -d
+```
+
 ## 팀
 
 | 이름 | 담당 |
