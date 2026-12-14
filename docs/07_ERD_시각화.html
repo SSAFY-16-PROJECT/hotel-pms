@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>호텔 PMS ERD</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1216);--ink:light-dark(#101418,#e8ebef);--mute:light-dark(#5b6573,#9aa3ae);--line:light-dark(#d5dae1,#323943);--card:light-dark(#ffffff,#171b21);--grid:light-dark(#f3f4f6,#12161b);--dotc:light-dark(#c9ced6,#2b323b);--rowline:light-dark(#eef0f3,#232931);--wire:light-dark(#7b8594,#7b8594);--sel:#2563eb;--pk:#b7791f;--fk:#2563eb;
+--c-sales:#2f5bd3;--c-ops:#0f766e;--c-ch:#7e22ce;--c-ai:#475569;--c-com:#6b7280;--c-ota:#b8430c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Pretendard,"Apple SD Gothic Neo",system-ui,sans-serif;display:flex;flex-direction:column;word-break:keep-all;overflow:hidden}
+header{padding:12px 16px 10px;display:flex;flex-wrap:wrap;gap:6px 24px;align-items:baseline;border-bottom:1px solid var(--line)}
+h1{margin:0;font-size:20px;line-height:1.2;font-weight:700}
+.stats{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--mute)}
+.stats b{color:var(--ink);font-weight:600}
+.dot{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}
+.bar{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:8px 16px;border-bottom:1px solid var(--line);font-size:13.5px}
+.bar input[type=search],.bar select{height:32px;border:1px solid var(--line);border-radius:6px;padding:0 8px;font:inherit;font-size:14px;background:var(--card);color:var(--ink)}
+.bar input[type=search]{width:200px}
+.bar label{display:inline-flex;gap:6px;align-items:center;cursor:pointer;min-height:32px}
+.bar input[type=checkbox]{width:15px;height:15px;accent-color:var(--sel)}
+.zoom{margin-left:auto;display:flex;gap:6px;align-items:center}
+.zoom output{font-variant-numeric:tabular-nums;color:var(--mute);width:44px;text-align:right}
+button{font:inherit;font-size:13.5px;min-height:32px;min-width:32px;padding:0 10px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--wire)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--sel);outline-offset:2px}
+main{flex:1;display:flex;min-height:0}
+#stage{flex:1;position:relative;overflow:hidden;background:var(--grid);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+#stage.pan{cursor:grabbing}
+#stage svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+#mini{position:absolute;right:12px;bottom:12px;width:200px;border:1px solid var(--line);background:var(--card);border-radius:6px;cursor:pointer;opacity:.95}
+#mini svg{position:static;width:100%;height:auto}
+.hint{position:absolute;left:12px;bottom:10px;font-size:12px;color:var(--mute);pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:4px;padding:2px 8px}
+aside{flex:0 0 340px;border-left:1px solid var(--line);overflow:auto;padding:14px 16px 24px;background:var(--bg)}
+aside h2{margin:0;font-size:18px;font-weight:700}
+aside h2 code{font:600 14px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--mute);margin-left:6px}
+aside h3{font-size:13px;margin:16px 0 6px;font-weight:600}
+aside .meta{color:var(--mute);font-size:12.5px;margin:2px 0 10px}
+aside p{margin:0 0 10px;font-size:13.5px}
+aside table{width:100%;border-collapse:collapse;font-size:12.5px}
+aside th{text-align:left;font-weight:500;color:var(--mute);border-bottom:1px solid var(--line);padding:4px 6px 4px 0}
+aside td{border-bottom:1px solid var(--rowline);padding:5px 6px 5px 0;vertical-align:top}
+aside td.c{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;white-space:nowrap}
+aside td .s{display:block;color:var(--mute)}
+aside ul{margin:0;padding-left:16px;font-size:13px}
+aside li{margin:3px 0}
+aside a{color:var(--sel);cursor:pointer;text-decoration:none}aside a:hover{text-decoration:underline}
+.new{color:#15803d;font-weight:600;font-size:11.5px;margin-left:4px}
+.legend{display:grid;grid-template-columns:56px 1fr;gap:8px 10px;align-items:center;font-size:13px}
+.legend svg{width:56px;height:22px}
+.x{float:right;min-height:28px;min-width:28px;padding:0}
+/* canvas */
+.card{cursor:move}
+.card .frame{fill:var(--card);stroke:var(--line);stroke-width:1}
+.card.p2 .frame{stroke-dasharray:6 4;stroke:var(--wire)}
+.card.sel .frame{stroke:var(--sel);stroke-width:2}
+.card.p2 .hd{opacity:.55}
+.th1{font:600 13px Pretendard,system-ui,sans-serif;fill:#fff}
+.th2{font:12px ui-monospace,SFMono-Regular,Menlo,monospace;fill:#fff;fill-opacity:.82}
+.tag2{font:600 10.5px Pretendard,system-ui,sans-serif;fill:#fff}
+.lg{font:12.5px Pretendard,system-ui,sans-serif;fill:var(--ink)}
+.ph{font:12px ui-monospace,SFMono-Regular,Menlo,monospace;fill:var(--ink)}
+.ty{font:11.5px ui-monospace,SFMono-Regular,Menlo,monospace;fill:var(--mute)}
+.kpk{font:700 9.5px Pretendard,system-ui,sans-serif;fill:var(--pk)}
+.kfk{font:700 9.5px Pretendard,system-ui,sans-serif;fill:var(--fk)}
+.knew{fill:#16a34a}
+.kuk{font:700 9.5px Pretendard,system-ui,sans-serif;fill:var(--mute)}
+.rl{stroke:var(--rowline);stroke-width:1}
+.pkline{stroke:var(--line);stroke-width:1}
+.hit{fill:var(--sel);fill-opacity:.08}
+.lane{font:700 24px Pretendard,system-ui,sans-serif;fill:var(--ink)}
+.lanesub{font:15px Pretendard,system-ui,sans-serif;fill:var(--mute)}
+.wire{fill:none;stroke:var(--wire);stroke-width:1.3}
+.wire.soft{stroke-dasharray:5 4}
+.wire.usr{stroke-opacity:.45}
+.wires .on{stroke:var(--sel);stroke-width:2.2;stroke-opacity:1}
+.wlbl{font:11.5px Pretendard,system-ui,sans-serif;fill:var(--mute);paint-order:stroke;stroke:var(--grid);stroke-width:4px}
+.dim{opacity:.22}
+@media(max-width:900px){body{overflow:auto;height:auto}main{flex-direction:column}#stage{height:72vh;flex:none}aside{flex:none;border-left:0;border-top:1px solid var(--line)}.zoom{margin-left:0}#mini{display:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>호텔 PMS ERD</h1>
+  <div class="stats" id="stats"></div>
+</header>
+<div class="bar">
+  <input type="search" id="q" list="names" placeholder="테이블 찾기" aria-label="테이블 찾기"><datalist id="names"></datalist>
+  <select id="mode" aria-label="컬럼 이름 표시">
+    <option value="both">논리 + 물리 이름</option>
+    <option value="phys">물리 이름만</option>
+    <option value="logi">논리 이름만</option>
+  </select>
+  <label><input type="checkbox" id="keys">키 컬럼만</label>
+  <label><input type="checkbox" id="p2" checked>2차 테이블</label>
+  <label><input type="checkbox" id="usr">app_user 연결선</label>
+  <div class="zoom">
+    <button id="reset" title="끌어서 옮긴 테이블을 처음 자리로">배치 초기화</button>
+    <button id="zo" aria-label="축소">−</button><output id="zv">100%</output><button id="zi" aria-label="확대">+</button>
+    <button id="fit">전체 보기</button>
+  </div>
+</div>
+<main>
+  <div id="stage" aria-label="ERD 도면">
+    <svg id="svg" role="img" aria-label="호텔 PMS ERD 도면">
+      <defs><pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r="1.1" fill="var(--dotc)"/></pattern></defs>
+      <rect id="bgdots" width="100%" height="100%" fill="url(#dots)"/>
+      <g id="world"><g id="lanes"></g><g id="wires" class="wires"></g><g id="cards"></g><g id="wlabels"></g></g>
+    </svg>
+    <div id="mini" aria-hidden="true"><svg id="minisvg"></svg></div>
+    <div class="hint">테이블 머리를 끌어 옮기기 · 휠로 확대 · 빈 곳을 끌어 이동</div>
+  </div>
+  <aside id="side" aria-live="polite"></aside>
+</main>
+<script>
+{
+const DATA = {"tables": [{"name": "room_type", "area": "판매·예약", "owner": "정기주", "priority": "Must", "desc": "객실 타입, 오버부킹 허용률", "columns": [{"name": "id", "type": "bigint", "pk": true, "fk": null, "nn": true, "note": "고유 번호", "new": false}, {"name": "code", "type": "varchar(10)", "pk": false, "fk": null, "nn": true, "note": "타입 코드 · STD, SUP, DLX, STE", "new": false, "uq": true}, {"name": "rank", "type": "smallint", "pk": false, "fk": null, "nn": true, "note": "순위 · STD 1, SUP 2, DLX 3, STE 4. 상위 타입 = rank가 더 큰 모든 타입", "new": true, "uq": true}, {"name": "name_ko", "type": "varchar(50)", "pk": false, "fk": null, "nn": true, "note": "한글 이름", "new": false}, {"name": "name_en", "type": "varchar(50)", "pk": false, "fk": null, "nn": true, "note": "영문 이름 · 이후 다국어 확장용", "new": true}, {"name": "base_occupancy", "type": "smallint", "pk": false, "fk": null, "nn": true, "note": "기준 인원", "new": false}, {"name": "max_occupancy", "type": "smallint", "pk": false, "fk": null, "nn": true, "note": "최대 인원 · ≥ base_occupancy. 성인 + 아동 ≤ 최대 인원", "new": true}, {"name": "description", "type": "text", "pk": false, "fk": null, "nn": false, "note": "설명", "new": false}, {"name": "overbook_rate", "type": "numeric(4,3)", "pk": false, "fk": null, "nn": true, "note": "오버부킹 허용률 · 타입별, 기본 0.050(D-02). OTA 재고에만 적용(D-17)", "new": true}, {"name": "on_sale", "type": "boolean", "pk": false, "fk": null, "nn": true, "note": "판매 여부 · 끄면 가용성 조회에서 빠지고 OTA에 판매 중지", "new": true}, {"name": "version", "type": "int", "pk": false, "fk": null, "nn": true, "note": "버전(동시 수정 방지)", "new": false}], "ko": "객실 타입", "phase": 1}, {"name": "rate_plan", "area": "판매·예약", "owner": "정기주", "priority": "Must", "desc": "요금제와 취소 정책. 모든 객실 타입에 적용. FLEX·NR 2개", "columns": [{"name": "id", "type": "bigint", "pk": true, "fk": null, "nn": true, "note": "고유 번호", "new": false}, {"name": "code", "type": "varchar(20)", "pk": false, "fk": null, "nn": true, "note": "요금제 코드 · FLEX, NR (D-23)", "new": false, "uq": true}, {"name": "name_ko", "type": "varchar(50)", "pk": false, "fk": null, "nn": true, "note": "한글 이름", "new": false}, {"name": "name_en", "type": "varchar(50)", "pk": false, "fk": null, "nn": true, "note": "영문 이름 · 이후 다국어 확장용", "new": true}, {"name": "cancel_policy", "type": "varchar(20)", "pk": false, "fk": null, "nn": true, "note": "취소 정책 · FREE_CANCEL, NON_REFUNDABLE", "new": false}, {"name": "free_cancel_days", "type": "smallint", "pk": false, "fk": null, "nn": false, "note": "무료 취소 기한(일) · 기본 3. FREE_CANCEL이면 ≥ 0, NON_REFUNDABLE이면 NULL", "new": true}, {"name": "on_sale", "type": "boolean", "pk": false, "fk": null, "nn": true, "note": "판매 여부", "new": false}], "ko": "요금제", "phase": 1}, {"name": "daily_rate", "area": "판매·예약", "owner": "정기주", "priority": "Must", "desc": "날짜 × 타입 × 요금제 1박 요금", "columns": [{"name": "room_type_id", "type": "bigint", "pk": true, "fk": "room_type", "nn": true, "note": "객실 타입", "new": false}, {"name": "rate_plan_id", "type": "bigint", "pk": true, "fk": "rate_plan", "nn": true, "note": "요금제", "new": false}, {"name": "stay_date", "type": "date", "pk": true, "fk": null, "nn": true, "note": "숙박일", "new": false}, {"name": "amount", "type": "bigint", "pk": false, "fk": null, "nn": true, "note": "1박 객실 요금 · > 0", "new": false}, {"name": "updated_by", "type": "bigint", "pk": false, "fk": "app_user", "nn": false, "note": "수정한 직원", "new": false}, {"name": "updated_at", "type": "timestamptz", "pk": false, "fk": null, "nn": false, "note": "수정 시각", "new": false}], "ko": "일별 요금", "phase": 1}, {"name": "inventory", "area": "판매·예약", "owner": "정기주", "priority": "Must", "desc": "날짜 × 타입 재고, 판매 중지, 최소 숙박일", "columns": [{"name": "room_type_id", "type": "bigint", "pk": true, "fk": "room_type", "nn": true, "note": "객실 타입", "new": false}, {"name": "stay_date", "type": "date", "pk": true, "fk": null, "nn": true, "note": "숙박일", "new": false}, {"name": "room_count", "type": "smallint", "pk": false, "fk": null, "nn": true, "note": "호실 수 · 계약 ③으로 갱신", "new": false}, {"name": "out_of_order_count", "type": "smallint", "pk": false, "fk": null, "nn": true, "note": "고장 호실 수 · 0 ~ room_count. 계약 ③으로 갱신", "new": false}, {"name": "sold_count", "type": "smallint", "pk": false, "fk": null, "nn": true, "note": "판매된 수 · ≥ 0", "new": false}, {"name": "stop_sell", "type": "boolean", "pk": false, "fk": null, "nn": true, "note": "판매 중지", "new": false}, {"name": "min_stay", "type": "smallint", "pk": false, "fk": null, "nn": true, "note": "최소 숙박일 · ≥ 1. 도착일 값만 본다", "new": true}, {"name": "updated_at", "type": "timestamptz", "pk": false, "fk": null, "nn": false, "note": "수정 시각", "new": false}], "ko": "재고", "phase": 1}, {"name": "reservation", "area": "판매·예약", "owner": "정기주", "priority": "Must", "desc": "예약, 상태, 처음 예약한 타입과 현재 타입", "columns": [{"name": "id", "type": "bigint", "pk": true, "fk": null, "nn": true, "note": "고유 번호", "new": false}, {"name": "reservation_no", "type": "varchar(20)", "pk": false, "fk": null, "nn": true, "note": "예약번호 · R + 서울 날짜 yyMMdd + - + 4자리. reservation_no_counter로 발급", "new": true, "uq": true}, {"name": "guest_id", "type": "bigint", "pk": false, "fk": "guest", "nn": true, "note": "게스트 · 계약 ⑫이 전화번호로 찾거나 만든다. 체크인 때 다른 사람이면 바꿈(D-30)", "new": true}, {"name": "booked_guest_name", "type": "varchar(100)", "pk": false, "fk": null, "nn": true, "note": "예약할 때 받은 이름 · 게스트 이름과 다르면 체크인 전까지 ‘이름 확인 필요’(D-30)", "new": true, "uq": false}, {"name": "booked_room_type_id", "type": "bigint", "pk": false, "fk": "room_type", "nn": true, "note": "처음 예약한 타입 · 업그레이드해도 그대로", "new": false}, {"name": "room_type_id", "type": "bigint", "pk": false, "fk": "room_type", "nn": true, "note": "현재 객실 타입 · 재고를 차지하는 타입. 업그레이드하면 바뀜", "new": false}, {"name": "rate_plan_id", "type": "bigint", "pk": false, "fk": "rate_plan", "nn": true, "note": "요금제", "new": false}, {"name": "check_in_date", "type": "date", "pk": false, "fk": null, "nn": true, "note": "체크인일", "new": false}, {"name": "check_out_date", "type": "date", "pk": false, "fk": null, "nn": true, "note": "체크아웃일 · > check_in_date. 조기 퇴실·연장 때 실제 날짜로(D-31)", "new": true}, {"name": "adults", "type": "smallint", "pk": false, "fk": null, "nn": true, "note": "성인 수 · ≥ 1", "new": false}, {"name": "children", "type": "smallint", "pk": false, "fk": null, "nn": true, "note": "아동 수 · ≥ 0", "new": true}, {"name": "source", "type": "varchar(10)", "pk": false, "fk": null, "nn": true, "note": "예약 출처 · FRONT, MOCK_OTA", "new": false}, {"name": "booking_route", "type": "varchar(10)", "pk": false, "fk": null, "nn": false, "note": "예약 경로 · PHONE, WALK_IN, EMAIL. 프론트 예약만 (D-27)", "new": false}, {"name": "ota_reservation_no", "type": "varchar(40)", "pk": false, "fk": null, "nn": false, "note": "OTA 예약번호 · (source, 이 값) UNIQUE", "new": false}, {"name": "ota_revision", "type": "int", "pk": false, "fk": null, "nn": false, "note": "OTA 예약 버전 · 작거나 같은 버전의 메시지는 무시", "new": false}, {"name": "special_request", "type": "text", "pk": false, "fk": null, "nn": false, "note": "특별 요청 · 원문 그대로(계약 ⑦)", "new": false}, {"name": "eta", "type": "time", "pk": false, "fk": null, "nn": false, "note": "도착 예정 시각 · 06:00 전이면 다음 날 새벽(D-29). 얼리 체크인 요청 계산", "new": true}, {"name": "cancel_policy", "type": "varchar(20)", "pk": false, "fk": null, "nn": true, "note": "취소 정책 · 예약 시점 복사", "new": false}, {"name": "free_cancel_days", "type": "smallint", "pk": false, "fk": null, "nn": false, "note": "무료 취소 기한(일)", "new": false}, {"name": "total_amount", "type": "bigint", "pk": false, "fk": null, "nn": true, "note": "총액 · 현재 기간 박별 합계와 같음. OTA는 손님이 낸 금액", "new": true}, {"name": "commission_amount", "type": "bigint", "pk": false, "fk": null, "nn": false, "note": "OTA 수수료 · OTA 예약만. 폴리오에 넣지 않음", "new": true}, {"name": "status", "type": "varchar(20)", "pk": false, "fk": null, "nn": true, "note": "상태 · CONFIRMED, IN_HOUSE, CHECKED_OUT, C…", "new": false}, {"name": "cancelled_at", "type": "timestamptz", "pk": false, "fk": null, "nn": false, "note": "취소 시각", "new": false}, {"name": "cancel_reason", "type": "text", "pk": false, "fk": null, "nn": false, "note": "취소 사유 · 호텔 사정 취소는 위약금 없음(D-33)", "new": true}, {"name": "idempotency_key", "type": "varchar(64)", "pk": false, "fk": null, "nn": false, "note": "중복 방지 키 · BR-08", "new": false, "uq": true}, {"name": "request_hash", "type": "varchar(64)", "pk": false, "fk": null, "nn": false, "note": "요청 내용 해시 · 같은 키에 다른 내용이 오면 거부", "new": false}, {"name": "version", "type": "int", "pk": false, "fk": null, "nn": true, "note": "버전(동시 수정 방지) · 낙관적 잠금. AI 제안 만료 판단. 배정·해제·객실 변경 때도 올림", "new": false}, {"name": "created_by", "type": "bigint", "pk": false, "fk": "app_user", "nn": false, "note": "작성한 직원", "new": false}, {"name": "created_at", "type": "timestamptz", "pk": false, "fk": null, "nn": true, "note": "생성 시각", "new": false}, {"name": "updated_at", "type": "timestamptz", "pk": false, "fk": null, "nn": false, "note": "수정 시각", "new": true, "uq": false}], "ko": "예약", "phase": 1}, {"name": "reservation_night", "area": "판매·예약", "owner": "정기주", "priority": "Must", "desc": "예약 시점 박별 요금", "columns": [{"name": "reservation_id", "type": "bigint", "pk": true, "fk": "reservation", "nn": true, "note": "예약", "new": false}, {"name": "stay_date", "type": "date", "pk": true, "fk": null, "nn": true, "note": "숙박일", "new": false}, {"name": "room_amount", "type": "bigint", "pk": false, "fk": null, "nn": true, "note": "객실 요금", "new": false}], "ko": "예약 박별", "phase": 1}, {"name": "reservation_no_counter", "area": "판매·예약", "owner": "정기주", "priority": "Must", "desc": "날짜별 예약번호 일련번호", "columns": [{"name": "issue_date", "type": "date", "pk": true, "fk": null, "nn": true, "note": "발급 날짜 · 서울 날짜", "new": true, "uq": false}, {"name": "last_no", "type": "int", "pk": false, "fk": null, "nn": true, "note": "마지막 일련번호 · 1 ~ 9999", "new": true, "uq": false}], "ko": "예약번호 일련번호", "phase": 1}, {"name": "overbooking_case", "area": "판매·예약", "owner": "정기주", "priority": "Must", "desc": "날짜·타입별 오버부킹 건. 해소 기록은 overbooking_resolution", "columns": [{"name": "id", "type": "bigint", "pk": true, "fk": null, "nn": true, "note": "고유 번호", "new": false}, {"name": "room_type_id", "type": "bigint", "pk": false, "fk": "room_type", "nn": true, "note": "객실 타입", "new": false}, {"name": "stay_date", "type": "date", "pk": false, "fk": null, "nn": true, "note": "숙박일", "new": false}, {"name": "over_count", "type": "smallint", "pk": false, "fk": null, "nn": true, "note": "초과 수 · OPEN이면 > 0, 해소돼도 마지막 값 유지", "new": false}, {"name": "over_limit", "type": "boolean", "pk": false, "fk": null, "nn": true, "note": "판매 한도 초과 · 판매 한도까지 넘음", "new": false}, {"name": "status", "type": "varchar(10)", "pk": false, "fk": null, "nn": true, "note": "상태 · OPEN, RESOLVED, EXPIRED. OPEN은 (타입, 날짜)당 하나", "new": true}, {"name": "created_at", "type": "timestamptz", "pk": false, "fk": null, "nn": true, "note": "감지 시각 · 건이 처음 생긴 시각", "new": true}, {"name": "resolved_at", "type": "timestamptz", "pk": false, "fk": null, "nn": false, "note": "닫힌 시각 · 초과가 0이 되었거나 EXPIRED", "new": true}], "ko": "오버부킹 건", "phase": 1}, {"name": "overbooking_resolution", "area": "판매·예약", "owner": "정기주", "priority": "Must", "desc": "오버부킹 해소 기록. 해소할 때마다 한 행(D-33)", "columns": [{"name": "id", "type": "bigint", "pk": true, "fk": null, "nn": true, "note": "고유 번호", "new": true, "uq": false}, {"name": "case_id", "type": "bigint", "pk": false, "fk": "overbooking_case", "nn": true, "note": "오버부킹 건", "new": true, "uq": false}, {"name": "method", "type": "varchar(10)", "pk": false, "fk": null, "nn": true, "note": "해소 방법 · UPGRADE, REBOOK, CANCEL, WALK, AUTO", "new": true, "uq": false}, {"name": "reservation_id", "type": "bigint", "pk": false, "fk": "reservation", "nn": false, "note": "해소에 쓴 예약 · AUTO면 NULL 가능", "new": true, "uq": false}, {"name": "note", "type": "text", "pk": false, "fk": null, "nn": false, "note": "메모 · WALK면 안내한 호텔", "new": true, "uq": false}, {"name": "resolved_by", "type": "bigint", "pk": false, "fk": "app_user", "nn": false, "note": "처리한 직원 · AUTO면 SYSTEM 계정", "new": true, "uq": false}, {"name": "resolved_at", "type": "timestamptz", "pk": false, "fk": null, "nn": true, "note": "처리 시각", "new": true, "uq": false}], "ko": "오버부킹 해소 기록", "phase": 1}, {"name": "room", "area": "운영", "owner": "이종규", "priority": "Must", "desc": "호실, 청소 상태, 특징 태그", "columns": [{"name": "id", "type": "bigint", "pk": true, "fk": null, "nn": true, "note": "고유 번호", "new": false}, {"name": "room_no", "type": "varchar(10)", "pk": false, "fk": null, "nn": true, "note": "호실 번호", "new": false, "uq": true}, {"name": "floor", "type": "smallint", "pk": false, "fk": null, "nn": true, "note": "층", "new": false}, {"name": "room_type_id", "type": "bigint", "pk": false, "fk": "room_type", "nn": true, "note": "객실 타입", "new": false}, {"name": "hk_status", "type": "varchar(10)", "pk": false, "fk": null, "nn": true, "note": "청소 상태 · DIRTY, CLEANING, CLEAN, INSPECTED. 고장 해제 때 DIRTY", "new": true}, {"name": "features", "type": "text[]", "pk": false, "fk": null, "nn": true, "note": "특징 태그 · 8종 고정(D-32), 반대 태그 금지 CHECK. GIN 인덱스", "new": true}, {"name": "memo", "type": "text", "pk": false, "fk": null, "nn": false, "note": "메모 · 하우스키핑은 고장 알리기로 덧붙이기만(D-53)", "new": false}, {"name": "active", "type": "boolean", "pk": false, "fk": null, "nn": true, "note": "사용 여부", "new": false}, {"name": "version", "type": "int", "pk": false, "fk": null, "nn": true, "note": "버전(동시 수정 방지)", "new": false}], "ko": "호실", "phase": 1}, {"name": "room_out_of_order", "area": "운영", "owner": "이종규", "priority": "Must", "desc": "고장 기간", "columns": [{"name": "id", "type": "bigint", "pk": true, "fk": null, "nn": true, "note": "고유 번호", "new": false}, {"name": "room_id", "type": "bigint", "pk": false, "fk": "room", "nn": true, "note": "호실", "new": false}, {"name": "start_date", "type": "date", "pk": false, "fk": null, "nn": true, "note": "시작일", "new": false}, {"name": "end_date", "type": "date", "pk": false, "fk": null, "nn": true, "note": "마지막 고장일 · 포함, ≥ start_date. 일찍 해제하면 영업일 − 1로 줄임", "new": true}, {"name": "reason", "type": "text", "pk": false, "fk": null, "nn": true, "note": "사유", "new": false}, {"name": "released_at", "type": "timestamptz", "pk": false, "fk": null, "nn": false, "note": "무효 처리 시각 · 시작 전에 취소한 고장만", "new": true}, {"name": "created_by", "type": "bigint", "pk": false, "fk": "app_user", "nn": false, "note": "작성한 직원", "new": false}, {"name": "created_at", "type": "timestamptz", "pk": false, "fk": null, "nn": true, "note": "등록 시각", "new": true}], "ko": "고장 객실", "phase": 1}, {"name": "room_assignment", "area": "운영", "owner": "이종규", "priority": "Must", "desc": "예약에 붙는 호실 배정(객실 변경 포함)", "columns": [{"name": "id", "type": "bigint", "pk": true, "fk": null, "nn": true, "note": "고유 번호", "new": false}, {"name": "reservation_id", "type": "bigint", "pk": false, "fk": "reservation", "nn": true, "note": "예약", "new": false}, {"name": "room_id", "type": "bigint", "pk": false, "fk": "room", "nn": true, "note": "호실", "new": false}, {"name": "start_date", "type": "date", "pk": false, "fk": null, "nn": true, "note": "시작일", "new": false}, {"name": "end_date", "type": "date", "pk": false, "fk": null, "nn": true, "note": "종료일(미포함) · 마지막 밤의 다음 날. 기간이 줄면 고친다", "new": true}, {"name": "released_at", "type": "timestamptz", "pk": false, "fk": null, "nn": false, "note": "무효 처리 시각 · 한 번도 쓰지 않은 배정만. NULL이면 유효", "new": true}, {"name": "assigned_by", "type": "bigint", "pk": false, "fk": "app_user", "nn": false, "note": "배정한 직원", "new": false}, {"name": "assigned_at", "type": "timestamptz", "pk": false, "fk": null, "nn": true, "note": "배정 시각", "new": true}, {"name": "ai_proposal_id", "type": "bigint", "pk": false, "fk": "ai_proposal", "nn": false, "note": "근거 AI 제안 · AI 배정을 승인했을 때만", "new": true}], "ko": "객실 배정", "phase": 1}, {"name": "guest", "area": "운영", "owner": "이종규", "priority": "Must", "desc": "게스트 프로필", "columns": [{"name": "id", "type": "bigint", "pk": true, "fk": null, "nn": true, "note": "고유 번호", "new": false}, {"name": "name_en", "type": "varchar(100)", "pk": false, "fk": null, "nn": false, "note": "영문 이름", "new": false}, {"name": "name_ko", "type": "varchar(50)", "pk": false, "fk": null, "nn": false, "note": "한글 이름", "new": false}, {"name": "nationality", "type": "char(2)", "pk": false, "fk": null, "nn": false, "note": "국적 · ISO 3166-1", "new": false}, {"name": "email", "type": "varchar(100)", "pk": false, "fk": null, "nn": false, "note": "이메일 · 화면에서 마스킹", "new": false}, {"name": "phone", "type": "varchar(30)", "pk": false, "fk": null, "nn": true, "note": "전화번호 · 정규화 값. UNIQUE(D-30, D-40)", "new": true, "uq": true}, {"name": "preference_memo", "type": "text", "pk": false, "fk": null, "nn": false, "note": "선호 메모 · AI-1 입력", "new": false}, {"name": "version", "type": "int", "pk": false, "fk": null, "nn": true, "note": "버전(동시 수정 방지)", "new": true, "uq": false}, {"name": "created_at", "type": "timestamptz", "pk": false, "fk": null, "nn": true, "note": "생성 시각", "new": false}], "ko": "투숙객", "phase": 1}, {"name": "stay", "area": "운영", "owner": "이종규", "priority": "Must", "desc": "체크인·아웃 기록, 신분 확인", "columns": [{"name": "reservation_id", "type": "bigint", "pk": true, "fk": "reservation", "nn": true, "note": "예약", "new": false}, {"name": "id_checked_at", "type": "timestamptz", "pk": false, "fk": null, "nn": false, "note": "신분 확인 시각 · 체크인할 때 필수. 행은 체크인 때 생김", "new": true}, {"name": "id_checked_by", "type": "bigint", "pk": false, "fk": "app_user", "nn": false, "note": "신분 확인 직원", "new": false}, {"name": "checked_in_at", "type": "timestamptz", "pk": false, "fk": null, "nn": false, "note": "실제 체크인 시각", "new": false}, {"name": "checked_out_at", "type": "timestamptz", "pk": false, "fk": null, "nn": false, "note": "실제 체크아웃 시각", "new": false}, {"name": "early_check_in", "type": "boolean", "pk": false, "fk": null, "nn": true, "note": "실제 얼리 체크인 · 날짜·시각 비교(D-29)", "new": true}, {"name": "early_departure", "type": "boolean", "pk": false, "fk": null, "nn": true, "note": "조기 퇴실", "new": false}, {"name": "penalty_waived", "type": "boolean", "pk": false, "fk": null, "nn": false, "note": "위약금 면제 · 조기 퇴실일 때만, 사유 필수", "new": true}, {"name": "waive_reason", "type": "text", "pk": false, "fk": null, "nn": false, "note": "면제 사유", "new": false}], "ko": "투숙", "phase": 1}, {"name": "folio", "area": "운영", "owner": "이종규", "priority": "Must", "desc": "예약당 폴리오 1개, 카드 가승인. 예약 때 연다", "columns": [{"name": "id", "type": "bigint", "pk": true, "fk": null, "nn": true, "note": "고유 번호", "new": false}, {"name": "reservation_id", "type": "bigint", "pk": false, "fk": "reservation", "nn": true, "note": "예약", "new": false, "uq": true}, {"name": "status", "type": "varchar(10)", "pk": false, "fk": null, "nn": true, "note": "상태 · OPEN, CLOSED. CLOSED면 항목 추가 불가", "new": true}, {"name": "preauth_amount", "type": "bigint", "pk": false, "fk": null, "nn": false, "note": "카드 가승인 금액 · 체크인 때 부대 비용 카드 가승인", "new": false}, {"name": "opened_at", "type": "timestamptz", "pk": false, "fk": null, "nn": false, "note": "개설 시각", "new": false}, {"name": "closed_at", "type": "timestamptz", "pk": false, "fk": null, "nn": false, "note": "마감 시각", "new": false}], "ko": "폴리오", "phase": 1}, {"name": "folio_item", "area": "운영", "owner": "이종규", "priority": "Must", "desc": "폴리오 항목(선결제·청구·위약금·환불 원장)", "columns": [{"name": "id", "type": "bigint", "pk": true, "fk": null, "nn": true, "note": "고유 번호", "new": false}, {"name": "folio_id", "type": "bigint", "pk": false, "fk": "folio", "nn": true, "note": "폴리오", "new": false}, {"name": "item_type", "type": "varchar(15)", "pk": false, "fk": null, "nn": true, "note": "항목 종류 · ROOM_CHARGE, INCIDENTAL, FEE, PA…", "new": false}, {"name": "code", "type": "varchar(25)", "pk": false, "fk": null, "nn": true, "note": "항목 코드 · ROOM, EARLY_CHECKIN, MINIBAR, RESTAURANT, LAUNDRY, OTHER, 위약금 3종, PREPAID, PAYMENT, REFUND, ADJUSTMENT (D-26)", "new": false}, {"name": "amount", "type": "bigint", "pk": false, "fk": null, "nn": true, "note": "금액(청구 +, 결제 −) · 부호 있음. item_type별 CHECK", "new": false}, {"name": "method", "type": "varchar(20)", "pk": false, "fk": null, "nn": false, "note": "결제·환불 수단 · 결제·환불만, 그때는 필수", "new": true}, {"name": "stay_date", "type": "date", "pk": false, "fk": null, "nn": false, "note": "숙박일 · 객실료만, 그때는 필수", "new": true}, {"name": "business_date", "type": "date", "pk": false, "fk": null, "nn": true, "note": "영업일", "new": false}, {"name": "ref_item_id", "type": "bigint", "pk": false, "fk": "folio_item", "nn": false, "note": "원래 항목 · 조정·환불 대상", "new": false}, {"name": "description", "type": "varchar(200)", "pk": false, "fk": null, "nn": false, "note": "설명", "new": false}, {"name": "created_by", "type": "bigint", "pk": false, "fk": "app_user", "nn": true, "note": "작성한 직원 · 자동 처리는 SYSTEM 계정", "new": false}, {"name": "created_at", "type": "timestamptz", "pk": false, "fk": null, "nn": true, "note": "생성 시각", "new": false}], "ko": "폴리오 항목", "phase": 1}, {"name": "housekeeping_task", "area": "운영", "owner": "이종규", "priority": "Must", "desc": "청소 작업(퇴실·연박 정비)", "columns": [{"name": "id", "type": "bigint", "pk": true, "fk": null, "nn": true, "note": "고유 번호", "new": false}, {"name": "room_id", "type": "bigint", "pk": false, "fk": "room", "nn": true, "note": "호실", "new": false}, {"name": "task_type", "type": "varchar(10)", "pk": false, "fk": null, "nn": true, "note": "작업 종류 · CHECKOUT, STAYOVER", "new": false}, {"name": "business_date", "type": "date", "pk": false, "fk": null, "nn": true, "note": "영업일 · (room, date, type) UNIQUE", "new": false}, {"name": "status", "type": "varchar(15)", "pk": false, "fk": null, "nn": true, "note": "상태 · UNASSIGNED, ASSIGNED, IN_PROGRESS, DONE, SKIPPED (D-25)", "new": false}, {"name": "assignee_id", "type": "bigint", "pk": false, "fk": "app_user", "nn": false, "note": "담당 직원 · UNASSIGNED면 NULL", "new": false}, {"name": "seq", "type": "smallint", "pk": false, "fk": null, "nn": false, "note": "작업 순서 · 관리자 지정 또는 승인된 AI 청소 배정", "new": true}, {"name": "started_at", "type": "timestamptz", "pk": false, "fk": null, "nn": false, "note": "시작 시각", "new": false}, {"name": "done_at", "type": "timestamptz", "pk": false, "fk": null, "nn": false, "note": "완료 시각", "new": false}, {"name": "skip_reason", "type": "varchar(20)", "pk": false, "fk": null, "nn": false, "note": "건너뛴 이유 · DND, REFUSED, SUPERSEDED", "new": true}, {"name": "ai_proposal_id", "type": "bigint", "pk": false, "fk": "ai_proposal", "nn": false, "note": "근거 AI 제안 · AI 청소 배정을 승인했을 때만", "new": true}, {"name": "created_at", "type": "timestamptz", "pk": false, "fk": null, "nn": true, "note": "생성 시각 · 체크아웃·일 마감·객실 변경으로 생긴 시각", "new": true}, {"name": "version", "type": "int", "pk": false, "fk": null, "nn": true, "note": "버전(동시 수정 방지) · AI 제안 만료 판단", "new": false}], "ko": "청소 작업", "phase": 1}, {"name": "housekeeping_shift", "area": "운영", "owner": "이종규", "priority": "Should · 2차", "desc": "그날 출근한 직원과 담당 층", "columns": [{"name": "business_date", "type": "date", "pk": true, "fk": null, "nn": true, "note": "영업일", "new": false}, {"name": "user_id", "type": "bigint", "pk": true, "fk": "app_user", "nn": true, "note": "직원", "new": false}, {"name": "floors", "type": "smallint[]", "pk": false, "fk": null, "nn": false, "note": "담당 층", "new": false}], "ko": "청소 근무", "phase": 2}, {"name": "night_audit_run", "area": "운영", "owner": "이종규", "priority": "Must", "desc": "일 마감 실행 기록과 일일 통계", "columns": [{"name": "id", "type": "bigint", "pk": true, "fk": null, "nn": true, "note": "고유 번호", "new": false}, {"name": "business_date", "type": "date", "pk": false, "fk": null, "nn": true, "note": "영업일", "new": false, "uq": true}, {"name": "trigger_type", "type": "varchar(10)", "pk": false, "fk": null, "nn": true, "note": "실행 방식 · AUTO, MANUAL", "new": false}, {"name": "status", "type": "varchar(10)", "pk": false, "fk": null, "nn": true, "note": "상태 · RUNNING, DONE, FAILED", "new": false}, {"name": "run_by", "type": "bigint", "pk": false, "fk": "app_user", "nn": true, "note": "실행한 직원 · 자동 실행은 SYSTEM 계정", "new": false}, {"name": "started_at", "type": "timestamptz", "pk": false, "fk": null, "nn": false, "note": "시작 시각", "new": false}, {"name": "finished_at", "type": "timestamptz", "pk": false, "fk": null, "nn": false, "note": "종료 시각", "new": false}, {"name": "attempt_count", "type": "smallint", "pk": false, "fk": null, "nn": true, "note": "시도 횟수 · 기본 0", "new": true, "uq": false}, {"name": "last_error", "type": "text", "pk": false, "fk": null, "nn": false, "note": "마지막 실패 사유", "new": true, "uq": false}, {"name": "rooms_sold", "type": "int", "pk": false, "fk": null, "nn": false, "note": "판매 객실 수", "new": true, "uq": false}, {"name": "available_rooms", "type": "int", "pk": false, "fk": null, "nn": false, "note": "판매 가능 객실 수 · 사용 중 호실 − 고장", "new": true, "uq": false}, {"name": "room_revenue", "type": "bigint", "pk": false, "fk": null, "nn": false, "note": "객실 매출(원)", "new": true, "uq": false}, {"name": "penalty_revenue", "type": "bigint", "pk": false, "fk": null, "nn": false, "note": "위약금 매출(원)", "new": true, "uq": false}, {"name": "occupancy", "type": "numeric(5,4)", "pk": false, "fk": null, "nn": false, "note": "점유율", "new": true, "uq": false}, {"name": "adr", "type": "bigint", "pk": false, "fk": null, "nn": false, "note": "ADR(원)", "new": true, "uq": false}, {"name": "revpar", "type": "bigint", "pk": false, "fk": null, "nn": false, "note": "RevPAR(원)", "new": true, "uq": false}, {"name": "result", "type": "jsonb", "pk": false, "fk": null, "nn": false, "note": "처리 결과 목록 · 노쇼, 전기 오류, 만료된 오버부킹 건, 대조 경고", "new": true}], "ko": "일 마감 실행", "phase": 1}, {"name": "channel_mapping", "area": "채널", "owner": "정기주", "priority": "Must", "desc": "PMS 상품 ↔ OTA 상품 1:1 연결", "columns": [{"name": "id", "type": "bigint", "pk": true, "fk": null, "nn": true, "note": "고유 번호", "new": false}, {"name": "ota_product_code", "type": "varchar(40)", "pk": false, "fk": null, "nn": true, "note": "OTA 상품 코드 · HSD-{타입}-{요금제}, PMS가 정함", "new": true, "uq": true}, {"name": "room_type_id", "type": "bigint", "pk": false, "fk": "room_type", "nn": false, "note": "객실 타입 · (타입, 요금제) UNIQUE. UNMAPPED면 NULL", "new": false}, {"name": "rate_plan_id", "type": "bigint", "pk": false, "fk": "rate_plan", "nn": false, "note": "요금제", "new": false}, {"name": "status", "type": "varchar(10)", "pk": false, "fk": null, "nn": true, "note": "상태 · UNMAPPED, INACTIVE, ACTIVE, CLOSED. 연결 바꾸기는 ACTIVE가 아닐 때만", "new": true}, {"name": "activated_at", "type": "timestamptz", "pk": false, "fk": null, "nn": false, "note": "판매 시작 시각", "new": false}], "ko": "채널 매핑", "phase": 1}, {"name": "outbox_message", "area": "채널", "owner": "정기주", "priority": "Must", "desc": "OTA로 보낼 대상과 전송 상태", "columns": [{"name": "id", "type": "bigint", "pk": true, "fk": null, "nn": true, "note": "고유 번호", "new": false}, {"name": "message_type", "type": "varchar(20)", "pk": false, "fk": null, "nn": true, "note": "메시지 종류 · CONTENT_UPSERT, ARI_UPDATE", "new": false}, {"name": "merge_key", "type": "varchar(80)", "pk": false, "fk": null, "nn": true, "note": "합치기 키 · {종류}:{room_type_id}:{날짜 또는 rate_plan_id}. PENDING끼리 UNIQUE", "new": true}, {"name": "status", "type": "varchar(15)", "pk": false, "fk": null, "nn": true, "note": "상태 · PENDING, SENDING, SENT, RETRY_WAIT,…", "new": false}, {"name": "seq", "type": "bigint", "pk": false, "fk": null, "nn": false, "note": "전송 순번 · 보낼 때·재시도 때 새로 발급", "new": true}, {"name": "message_id", "type": "uuid", "pk": false, "fk": null, "nn": false, "note": "메시지 ID · 보낼 때 발급", "new": false, "uq": true}, {"name": "payload", "type": "jsonb", "pk": false, "fk": null, "nn": false, "note": "내용(JSON) · 실제로 보낸 내용(보낼 때 채움)", "new": false}, {"name": "attempts", "type": "smallint", "pk": false, "fk": null, "nn": true, "note": "전송 시도 횟수 · 0 ~ 5", "new": false}, {"name": "next_attempt_at", "type": "timestamptz", "pk": false, "fk": null, "nn": false, "note": "다음 재시도 시각", "new": false}, {"name": "locked_until", "type": "timestamptz", "pk": false, "fk": null, "nn": false, "note": "작업자 잠금 시각 · 작업자가 잡은 동안(SKIP LOCKED)", "new": false}, {"name": "last_error", "type": "text", "pk": false, "fk": null, "nn": false, "note": "마지막 오류", "new": false}, {"name": "created_at", "type": "timestamptz", "pk": false, "fk": null, "nn": true, "note": "생성 시각", "new": false}, {"name": "sent_at", "type": "timestamptz", "pk": false, "fk": null, "nn": false, "note": "전송 완료 시각 · NFR-03 측정", "new": false}], "ko": "보낼 메시지", "phase": 1}, {"name": "inbound_message", "area": "채널", "owner": "정기주", "priority": "Must", "desc": "OTA에서 받은 예약 통보와 처리 결과", "columns": [{"name": "id", "type": "bigint", "pk": true, "fk": null, "nn": true, "note": "고유 번호", "new": false}, {"name": "message_id", "type": "uuid", "pk": false, "fk": null, "nn": true, "note": "메시지 ID · DUPLICATE 아닌 행끼리 UNIQUE", "new": false}, {"name": "event_type", "type": "varchar(10)", "pk": false, "fk": null, "nn": true, "note": "통보 종류 · NEW, MODIFY, CANCEL", "new": false}, {"name": "ota_reservation_no", "type": "varchar(40)", "pk": false, "fk": null, "nn": false, "note": "OTA 예약번호", "new": false}, {"name": "ota_revision", "type": "int", "pk": false, "fk": null, "nn": false, "note": "OTA 예약 버전", "new": false}, {"name": "payload", "type": "jsonb", "pk": false, "fk": null, "nn": true, "note": "내용(JSON)", "new": false}, {"name": "payload_hash", "type": "varchar(64)", "pk": false, "fk": null, "nn": true, "note": "내용 해시 · 같은 ID에 다른 내용이면 409", "new": true, "uq": false}, {"name": "status", "type": "varchar(15)", "pk": false, "fk": null, "nn": true, "note": "상태 · RECEIVED, PROCESSED, DUPLICATE, ON_HOLD(202), FAILED", "new": true}, {"name": "fail_reason", "type": "text", "pk": false, "fk": null, "nn": false, "note": "실패 사유 · 처리 완료 행에는 참고 표시(예: 비활성 상품으로 받음, D-42), 이미 취소된 예약(D-55)", "new": false}, {"name": "reservation_id", "type": "bigint", "pk": false, "fk": "reservation", "nn": false, "note": "예약", "new": false}, {"name": "response_code", "type": "smallint", "pk": false, "fk": null, "nn": false, "note": "응답 코드", "new": false}, {"name": "response_body", "type": "jsonb", "pk": false, "fk": null, "nn": false, "note": "응답 내용 · 중복 요청에 같은 응답", "new": false}, {"name": "retry_count", "type": "smallint", "pk": false, "fk": null, "nn": false, "note": "재처리 횟수", "new": false}, {"name": "next_attempt_at", "type": "timestamptz", "pk": false, "fk": null, "nn": false, "note": "다음 재처리 시각 · 보류만", "new": true, "uq": false}, {"name": "received_at", "type": "timestamptz", "pk": false, "fk": null, "nn": true, "note": "받은 시각", "new": false}, {"name": "processed_at", "type": "timestamptz", "pk": false, "fk": null, "nn": false, "note": "처리 시각", "new": false}], "ko": "받은 메시지", "phase": 1}, {"name": "ai_proposal", "area": "AI", "owner": "이종규", "priority": "Must", "desc": "AI 제안과 승인 결과", "columns": [{"name": "id", "type": "bigint", "pk": true, "fk": null, "nn": true, "note": "고유 번호", "new": false}, {"name": "kind", "type": "varchar(20)", "pk": false, "fk": null, "nn": true, "note": "제안 종류 · ROOM_ASSIGN, HK_ASSIGN, OUT_OF_O…", "new": false}, {"name": "source_feature", "type": "varchar(10)", "pk": false, "fk": null, "nn": true, "note": "만든 AI 기능 · AI-1, AI-2, AI-3", "new": false}, {"name": "batch_id", "type": "uuid", "pk": false, "fk": null, "nn": true, "note": "실행 묶음 ID · 승인함에서 묶어 보여 주고 호출 기록과 연결. 승인은 건별(D-37)", "new": true}, {"name": "target_type", "type": "varchar(20)", "pk": false, "fk": null, "nn": false, "note": "대상 종류", "new": false}, {"name": "target_id", "type": "bigint", "pk": false, "fk": null, "nn": false, "note": "대상 번호 · 대상 id(여러 테이블)", "new": false}, {"name": "target_version", "type": "int", "pk": false, "fk": null, "nn": false, "note": "대상 버전", "new": false}, {"name": "target_business_date", "type": "date", "pk": false, "fk": null, "nn": false, "note": "대상 영업일 · 이날을 마감하면 만료", "new": true, "uq": false}, {"name": "payload", "type": "jsonb", "pk": false, "fk": null, "nn": true, "note": "내용(JSON) · 1순위와 대안", "new": false}, {"name": "reason", "type": "text", "pk": false, "fk": null, "nn": false, "note": "제안 이유", "new": false}, {"name": "status", "type": "varchar(15)", "pk": false, "fk": null, "nn": true, "note": "상태 · PROPOSED, APPROVED(적용 중에만), APPLIED, APPLY_FAILED, REJECTED, EXPIRED", "new": true}, {"name": "expires_at", "type": "timestamptz", "pk": false, "fk": null, "nn": false, "note": "만료 시각 · 시각 기한이 필요한 제안(AI-3)만", "new": true}, {"name": "reviewed_by", "type": "bigint", "pk": false, "fk": "app_user", "nn": false, "note": "검토한 직원", "new": false}, {"name": "reviewed_at", "type": "timestamptz", "pk": false, "fk": null, "nn": false, "note": "검토 시각", "new": false}, {"name": "approved_payload", "type": "jsonb", "pk": false, "fk": null, "nn": false, "note": "고쳐서 승인한 내용 · 호실(객실 배정·객실 변경)이나 담당자(청소 배정)만(D-43)", "new": false}, {"name": "apply_result", "type": "text", "pk": false, "fk": null, "nn": false, "note": "적용 결과", "new": false}, {"name": "created_at", "type": "timestamptz", "pk": false, "fk": null, "nn": true, "note": "생성 시각", "new": false}], "ko": "AI 제안", "phase": 1}, {"name": "ai_call_log", "area": "AI", "owner": "이종규", "priority": "Must", "desc": "LLM 호출 기록", "columns": [{"name": "id", "type": "bigint", "pk": true, "fk": null, "nn": true, "note": "고유 번호", "new": false}, {"name": "feature", "type": "varchar(10)", "pk": false, "fk": null, "nn": true, "note": "AI 기능", "new": false}, {"name": "model", "type": "varchar(80)", "pk": false, "fk": null, "nn": false, "note": "LLM 모델", "new": false}, {"name": "input_summary", "type": "text", "pk": false, "fk": null, "nn": false, "note": "입력 요약", "new": false}, {"name": "output", "type": "text", "pk": false, "fk": null, "nn": false, "note": "LLM 출력", "new": false}, {"name": "tool_calls", "type": "jsonb", "pk": false, "fk": null, "nn": false, "note": "호출한 도구", "new": false}, {"name": "latency_ms", "type": "int", "pk": false, "fk": null, "nn": false, "note": "응답 시간(ms) · NFR-06", "new": false}, {"name": "prompt_tokens", "type": "int", "pk": false, "fk": null, "nn": false, "note": "입력 토큰 수 · NFR-07", "new": false}, {"name": "completion_tokens", "type": "int", "pk": false, "fk": null, "nn": false, "note": "출력 토큰 수", "new": false}, {"name": "success", "type": "boolean", "pk": false, "fk": null, "nn": true, "note": "성공 여부", "new": false}, {"name": "cached", "type": "boolean", "pk": false, "fk": null, "nn": true, "note": "캐시 응답 · 호출 상한에 세지 않음", "new": true, "uq": false}, {"name": "error", "type": "text", "pk": false, "fk": null, "nn": false, "note": "오류 내용", "new": false}, {"name": "batch_id", "type": "uuid", "pk": false, "fk": null, "nn": false, "note": "실행 묶음 ID", "new": false}, {"name": "created_by", "type": "bigint", "pk": false, "fk": "app_user", "nn": false, "note": "작성한 직원", "new": false}, {"name": "created_at", "type": "timestamptz", "pk": false, "fk": null, "nn": true, "note": "생성 시각", "new": false}], "ko": "AI 호출 기록", "phase": 1}, {"name": "hotel_setting", "area": "공통", "owner": "함께", "priority": "Must", "desc": "호텔 설정, 현재 영업일", "columns": [{"name": "id", "type": "smallint", "pk": true, "fk": null, "nn": true, "note": "고유 번호 · CHECK (id = 1)", "new": true}, {"name": "hotel_code", "type": "varchar(20)", "pk": false, "fk": null, "nn": true, "note": "호텔 코드", "new": false}, {"name": "name", "type": "varchar(100)", "pk": false, "fk": null, "nn": true, "note": "호텔 이름", "new": false}, {"name": "current_business_date", "type": "date", "pk": false, "fk": null, "nn": true, "note": "현재 영업일", "new": false}, {"name": "check_in_time", "type": "time", "pk": false, "fk": null, "nn": true, "note": "체크인 시각 · 15:00", "new": false}, {"name": "check_out_time", "type": "time", "pk": false, "fk": null, "nn": true, "note": "체크아웃 시각 · 11:00", "new": false}, {"name": "night_audit_time", "type": "time", "pk": false, "fk": null, "nn": true, "note": "일 마감 시각 · 02:00", "new": false}, {"name": "version", "type": "int", "pk": false, "fk": null, "nn": true, "note": "버전(동시 수정 방지)", "new": true, "uq": false}, {"name": "updated_at", "type": "timestamptz", "pk": false, "fk": null, "nn": false, "note": "수정 시각", "new": false}], "ko": "호텔 설정", "phase": 1}, {"name": "app_user", "area": "공통", "owner": "함께", "priority": "Must", "desc": "관리자·하우스키핑·SYSTEM 계정", "columns": [{"name": "id", "type": "bigint", "pk": true, "fk": null, "nn": true, "note": "고유 번호", "new": false}, {"name": "login_id", "type": "varchar(30)", "pk": false, "fk": null, "nn": true, "note": "로그인 ID", "new": false, "uq": true}, {"name": "password_hash", "type": "varchar(100)", "pk": false, "fk": null, "nn": false, "note": "비밀번호 해시 · SYSTEM만 NULL(CHECK)", "new": true}, {"name": "name", "type": "varchar(50)", "pk": false, "fk": null, "nn": true, "note": "직원 이름", "new": false}, {"name": "role", "type": "varchar(15)", "pk": false, "fk": null, "nn": true, "note": "역할 · ADMIN, HOUSEKEEPING, SYSTEM", "new": false}, {"name": "active", "type": "boolean", "pk": false, "fk": null, "nn": true, "note": "사용 여부", "new": false}], "ko": "사용자", "phase": 1}, {"name": "audit_log", "area": "공통", "owner": "함께", "priority": "Must", "desc": "변경·민감 정보 조회 기록", "columns": [{"name": "id", "type": "bigint", "pk": true, "fk": null, "nn": true, "note": "고유 번호", "new": false}, {"name": "actor_type", "type": "varchar(10)", "pk": false, "fk": null, "nn": true, "note": "작업자 종류 · USER, SYSTEM, OTA, AI", "new": false}, {"name": "actor_id", "type": "bigint", "pk": false, "fk": "app_user", "nn": false, "note": "작업자 · USER·SYSTEM이면 필수", "new": true}, {"name": "action", "type": "varchar(30)", "pk": false, "fk": null, "nn": true, "note": "작업 종류 · CREATE, UPDATE, STATUS_CHANGE, APPROVE, REJECT, VIEW_PII, WAIVE_PENALTY, RELEASE, CANCEL_HOTEL_FAULT", "new": true}, {"name": "target_type", "type": "varchar(30)", "pk": false, "fk": null, "nn": true, "note": "대상 종류", "new": false}, {"name": "target_id", "type": "bigint", "pk": false, "fk": null, "nn": true, "note": "대상 번호", "new": false}, {"name": "before", "type": "jsonb", "pk": false, "fk": null, "nn": false, "note": "변경 전 값", "new": false}, {"name": "after", "type": "jsonb", "pk": false, "fk": null, "nn": false, "note": "변경 후 값", "new": false}, {"name": "reason", "type": "text", "pk": false, "fk": null, "nn": false, "note": "사유 · AI 제안 승인이면 제안 번호, 거절이면 거절 사유", "new": false}, {"name": "created_at", "type": "timestamptz", "pk": false, "fk": null, "nn": true, "note": "생성 시각", "new": false}], "ko": "감사 기록", "phase": 1}, {"name": "notification", "area": "공통", "owner": "함께", "priority": "Should · 2차", "desc": "알림 센터", "columns": [{"name": "id", "type": "bigint", "pk": true, "fk": null, "nn": true, "note": "고유 번호", "new": false}, {"name": "kind", "type": "varchar(20)", "pk": false, "fk": null, "nn": true, "note": "알림 종류 · OVERBOOKING, INBOUND_FAILED, INB…", "new": false}, {"name": "ref_type", "type": "varchar(30)", "pk": false, "fk": null, "nn": false, "note": "관련 대상 종류", "new": false}, {"name": "ref_id", "type": "bigint", "pk": false, "fk": null, "nn": false, "note": "관련 대상 번호", "new": false}, {"name": "message", "type": "text", "pk": false, "fk": null, "nn": true, "note": "알림 내용", "new": false}, {"name": "read_at", "type": "timestamptz", "pk": false, "fk": null, "nn": false, "note": "읽은 시각", "new": false}, {"name": "created_at", "type": "timestamptz", "pk": false, "fk": null, "nn": true, "note": "생성 시각", "new": false}], "ko": "알림", "phase": 2}], "ota": [{"name": "product", "schema": "ota", "desc": "PMS가 CONTENT_UPSERT로 보낸 상품. 새 상품은 비활성으로 생긴다(FR-A5-06)", "columns": [{"name": "code", "type": null, "pk": true, "fk": null, "nn": true, "note": "상품 코드 · HSD-{타입}-{요금제}", "new": true}, {"name": "name", "type": null, "pk": false, "fk": null, "nn": false, "note": "상품 이름", "new": false}, {"name": "max_occupancy", "type": null, "pk": false, "fk": null, "nn": false, "note": "최대 인원", "new": false}, {"name": "cancel_policy", "type": null, "pk": false, "fk": null, "nn": false, "note": "취소 정책", "new": false}, {"name": "free_cancel_days", "type": null, "pk": false, "fk": null, "nn": false, "note": "무료 취소 기한", "new": false}, {"name": "active", "type": null, "pk": false, "fk": null, "nn": false, "note": "판매 여부", "new": false}], "ko": "상품"}, {"name": "ari", "schema": "ota", "desc": "PMS가 ARI_UPDATE로 보낸 날짜별 OTA 남은 수·요금. 검색 화면이 읽는다. 이미 받은 전송 순번보다 작은 메시지는 버린다. 예약할 때 잠그고 available을 1 줄인다", "columns": [{"name": "product_code", "type": null, "pk": true, "fk": "ota.product", "nn": true, "note": "상품 코드", "new": false}, {"name": "stay_date", "type": null, "pk": true, "fk": null, "nn": true, "note": "숙박일", "new": false}, {"name": "available", "type": null, "pk": false, "fk": null, "nn": false, "note": "판매 가능 수", "new": false}, {"name": "rate", "type": null, "pk": false, "fk": null, "nn": false, "note": "요금", "new": false}, {"name": "stop_sell", "type": null, "pk": false, "fk": null, "nn": false, "note": "판매 중지", "new": false}, {"name": "min_stay", "type": null, "pk": false, "fk": null, "nn": false, "note": "최소 숙박", "new": false}, {"name": "last_seq", "type": null, "pk": false, "fk": null, "nn": false, "note": "마지막 순번", "new": false}], "ko": "재고·요금"}, {"name": "booking", "schema": "ota", "desc": "게스트가 모의 OTA에서 만든 예약. 데모 콘솔에서 변경·취소하면 revision을 올린다(D-19)", "columns": [{"name": "id", "type": null, "pk": true, "fk": null, "nn": true, "note": "고유 번호", "new": false}, {"name": "ota_reservation_no", "type": null, "pk": false, "fk": null, "nn": false, "note": "OTA 예약 번호", "new": false}, {"name": "revision", "type": null, "pk": false, "fk": null, "nn": false, "note": "변경 차수", "new": false}, {"name": "product_code", "type": null, "pk": false, "fk": "ota.product", "nn": false, "note": "상품 코드", "new": false}, {"name": "check_in", "type": null, "pk": false, "fk": null, "nn": false, "note": "체크인", "new": false}, {"name": "check_out", "type": null, "pk": false, "fk": null, "nn": false, "note": "체크아웃", "new": false}, {"name": "adults", "type": null, "pk": false, "fk": null, "nn": false, "note": "성인", "new": false}, {"name": "children", "type": null, "pk": false, "fk": null, "nn": false, "note": "아동", "new": false}, {"name": "guest_name", "type": null, "pk": false, "fk": null, "nn": false, "note": "투숙객 이름", "new": false}, {"name": "phone", "type": null, "pk": false, "fk": null, "nn": true, "note": "전화번호 · 필수(D-30)", "new": true, "uq": false}, {"name": "email", "type": null, "pk": false, "fk": null, "nn": false, "note": "이메일", "new": false}, {"name": "email_hidden", "type": null, "pk": false, "fk": null, "nn": false, "note": "이메일 비공개 · 임시 이메일 생성", "new": true, "uq": false}, {"name": "nationality", "type": null, "pk": false, "fk": null, "nn": false, "note": "국적", "new": false}, {"name": "eta", "type": null, "pk": false, "fk": null, "nn": false, "note": "도착 예정", "new": false}, {"name": "special_request", "type": null, "pk": false, "fk": null, "nn": false, "note": "특별 요청", "new": false}, {"name": "total_amount", "type": null, "pk": false, "fk": null, "nn": false, "note": "총액 · 손님이 낸 금액", "new": true}, {"name": "commission_amount", "type": null, "pk": false, "fk": null, "nn": false, "note": "수수료 · 총액 × 15%(설정값)", "new": true}, {"name": "status", "type": null, "pk": false, "fk": null, "nn": false, "note": "상태", "new": false}], "ko": "OTA 예약"}, {"name": "booking_night", "schema": "ota", "desc": "박별 금액. 합계는 booking.total_amount", "ko": "박별 금액", "columns": [{"name": "booking_id", "type": null, "pk": true, "fk": "ota.booking", "nn": true, "note": "예약", "new": true, "uq": false}, {"name": "stay_date", "type": null, "pk": true, "fk": null, "nn": true, "note": "숙박일", "new": true, "uq": false}, {"name": "amount", "type": null, "pk": false, "fk": null, "nn": true, "note": "1박 금액", "new": true, "uq": false}]}, {"name": "outbound_message", "schema": "ota", "desc": "PMS로 보낼 예약 통보와 재전송 상태(FR-A5-03)", "columns": [{"name": "message_id", "type": null, "pk": true, "fk": null, "nn": true, "note": "메시지 번호", "new": false}, {"name": "booking_id", "type": null, "pk": false, "fk": "ota.booking", "nn": false, "note": "OTA 예약", "new": false}, {"name": "event_type", "type": null, "pk": false, "fk": null, "nn": false, "note": "이벤트", "new": false}, {"name": "payload", "type": null, "pk": false, "fk": null, "nn": false, "note": "내용", "new": false}, {"name": "status", "type": null, "pk": false, "fk": null, "nn": false, "note": "상태", "new": false}, {"name": "attempts", "type": null, "pk": false, "fk": null, "nn": false, "note": "시도 횟수", "new": false}, {"name": "next_attempt_at", "type": null, "pk": false, "fk": null, "nn": false, "note": "다음 시도", "new": false}], "ko": "PMS로 보낼 메시지"}]};
+const AREA = {'판매·예약':['--c-sales','판매·예약','정기주'],'운영':['--c-ops','운영','이종규'],'채널':['--c-ch','채널','정기주'],'AI':['--c-ai','AI','이종규'],'공통':['--c-com','공통','함께'],'OTA':['--c-ota','모의 OTA','별도 앱']};
+// 기본 배치: 열마다 [제목, 보조 설명, 테이블]
+const COLS = [
+ ['모의 OTA','ota 스키마 · 별도 앱',['ota.product','ota.ari','ota.booking','ota.booking_night','ota.outbound_message']],
+ ['채널과 요금','판매 기준 정보',['channel_mapping','outbox_message','inbound_message','rate_plan','daily_rate','inventory']],
+ ['예약','허브',['room_type','reservation','reservation_night','reservation_no_counter']],
+ ['예약에 붙는 것','객실 배정·투숙·정산',['room','room_assignment','overbooking_case','overbooking_resolution','guest','stay','folio','folio_item']],
+ ['운영','청소·마감·AI',['housekeeping_task','room_out_of_order','housekeeping_shift','night_audit_run','ai_proposal','ai_call_log']],
+ ['공통','',['app_user','hotel_setting','audit_log','notification']]
+];
+const SOFT = [
+ ['channel_mapping','ota_product_code','ota.product','상품 코드'],
+ ['outbox_message','payload','ota.ari','재고·요금 전송'],
+ ['ota.outbound_message','payload','inbound_message','예약 통보']
+];
+const REMOVED = [['rate_plan_room_type','요금제를 모든 객실 타입에 적용(FR-A1-03)'],['room_feature','room.features text[] 컬럼으로'],['daily_stat','night_audit_run 통계 컬럼으로'],['room.connecting_room_id','커넥팅 호실 1차 제외(D-32)'],['rate_plan.breakfast_*, reservation_night.breakfast_amount','조식 1차 제외(D-32)'],['housekeeping_task.priority','목록을 볼 때 계산'],['hotel_setting.ai_daily_call_limit','설정 파일로'],['overbooking_case.resolution 등 4개','overbooking_resolution 테이블로']];
+const T = {};
+for (const t of DATA.tables) T[t.name] = t;
+for (const t of DATA.ota) { const n = 'ota.'+t.name; T[n] = {...t, name:n, area:'OTA', owner:'별도 앱', priority:'', phase:1}; }
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const logi = c => (c.note || '').split(' · ')[0].replace(/…$/,'');
+const isSoftCol = (n, c) => SOFT.some(s => s[0]===n && s[1]===c.name && c.name!=='payload');
+const isKey = (n, c) => c.pk || c.fk || isSoftCol(n, c);
+const $ = id => document.getElementById(id);
+const NS = 'http://www.w3.org/2000/svg';
+const stage = $('stage'), svg = $('svg'), world = $('world');
+const HD = 34, RH = 22, PADB = 6, GAPX = 120, GAPY = 44, TOP = 84;
+const LSKEY = 'pms-erd-pos-v3';
+const st = {mode:'both', keys:false, p2:true, usr:false, sel:null, hover:null, k:1, x:0, y:0};
+let saved = {}; try { saved = JSON.parse(localStorage.getItem(LSKEY) || '{}') || {}; } catch(e) { saved = {}; }
+const save = () => { try { localStorage.setItem(LSKEY, JSON.stringify(saved)); } catch(e) {} };
+
+// 글자 너비 재기
+const mctx = document.createElement('canvas').getContext('2d');
+const tw = (s, font) => { mctx.font = font; return Math.ceil(mctx.measureText(s).width); };
+const F = {lg:'12.5px Pretendard, system-ui, sans-serif', ph:'12px ui-monospace, SFMono-Regular, Menlo, monospace', ty:'11.5px ui-monospace, SFMono-Regular, Menlo, monospace', h1:'600 13px Pretendard, system-ui, sans-serif', h2:'12px ui-monospace, SFMono-Regular, Menlo, monospace'};
+
+let box = {}, base = {}, WW = 0, WH = 0, laneX = [];
+const visible = n => st.p2 || T[n].phase !== 2;
+function rowsOf(n){ const t = T[n]; return st.keys ? t.columns.filter(c => isKey(n, c)) : t.columns; }
+function measure(n){
+  const t = T[n], rows = rowsOf(n);
+  let L = 0, P = 0, Y = 0;
+  for (const c of rows) { L = Math.max(L, tw(logi(c), F.lg)); P = Math.max(P, tw(c.name, F.ph)); Y = Math.max(Y, tw(c.type || '', F.ty)); }
+  const showL = st.mode !== 'phys', showP = st.mode !== 'logi';
+  let w = 30 + (showL ? L + 14 : 0) + (showP ? P + 14 : 0) + (Y ? Y : 0) + 12;
+  const hw = 12 + tw(t.ko, F.h1) + 8 + tw(n, F.h2) + (t.phase===2 ? 40 : 0) + 12;
+  w = Math.max(w, hw, 200);
+  const pkN = rows.filter(c => c.pk).length;
+  return {w, h: HD + rows.length*RH + PADB, rows, L, P, Y, showL, showP, pkN};
+}
+function layout(){
+  box = {}; base = {}; laneX = []; let x = 40; WH = 0;
+  for (const [title, sub, names] of COLS) {
+    const ms = names.map(n => [n, measure(n)]);
+    const cw = Math.max(...ms.map(m => m[1].w));
+    laneX.push([x, title, sub]);
+    let y = TOP;
+    for (const [n, m] of ms) {
+      base[n] = {x, y};
+      if (visible(n)) y += m.h + GAPY;
+      box[n] = {...m};
+    }
+    x += cw + GAPX;
+  }
+  for (const n in box) { const p = saved[n] || base[n]; box[n].x = p.x; box[n].y = p.y; }
+  bounds();
+}
+function bounds(){
+  WW = 0; WH = 0;
+  for (const n in box) if (visible(n)) { WW = Math.max(WW, box[n].x + box[n].w); WH = Math.max(WH, box[n].y + box[n].h); }
+  WW += 40; WH += 40;
+}
+function el(tag, attrs, parent, text){ const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; if (parent) parent.appendChild(e); return e; }
+function colorOf(n){ const a = AREA[T[n].area] || AREA['공통']; return getComputedStyle(document.documentElement).getPropertyValue(a[0]).trim(); }
+
+function drawCards(){
+  const g = $('cards'); g.textContent = '';
+  for (const n in box) {
+    if (!visible(n)) continue;
+    const b = box[n], t = T[n];
+    const cg = el('g', {class:'card' + (t.phase===2?' p2':'') + (st.sel===n?' sel':''), 'data-n':n, transform:`translate(${b.x},${b.y})`}, g);
+    el('rect', {class:'frame', width:b.w, height:b.h, rx:6}, cg);
+    const hd = el('path', {class:'hd', d:`M0 6a6 6 0 0 1 6-6h${b.w-12}a6 6 0 0 1 6 6v${HD-6}h-${b.w}z`, fill:colorOf(n)}, cg);
+    el('text', {class:'th1', x:12, y:22}, cg, t.ko);
+    el('text', {class:'th2', x:12 + tw(t.ko, F.h1) + 8, y:22}, cg, n);
+    if (t.phase===2) { el('rect', {x:b.w-44, y:9, width:34, height:17, rx:3, fill:'#000', 'fill-opacity':.22}, cg); el('text', {class:'tag2', x:b.w-27, y:21.5, 'text-anchor':'middle'}, cg, '2차'); }
+    const xL = 30, xP = 30 + (b.showL ? b.L + 14 : 0), xT = xP + (b.showP ? b.P + 14 : 0);
+    b.rows.forEach((c, i) => {
+      const y = HD + i*RH;
+      if (i>0) el('line', {class: i===b.pkN && b.pkN>0 ? 'pkline' : 'rl', x1:1, x2:b.w-1, y1:y, y2:y}, cg);
+      const ty = y + 15;
+      if (c.pk) el('text', {class:'kpk', x:8, y:ty}, cg, 'PK');
+      else if (c.fk || isSoftCol(n, c)) el('text', {class:'kfk', x:8, y:ty, 'fill-opacity': c.fk ? 1 : .6}, cg, 'FK');
+      else if (c.uq) el('text', {class:'kuk', x:8, y:ty}, cg, 'UK');
+      if (c.new && !c.pk && !c.fk && !c.uq) el('circle', {class:'knew', cx:13, cy:y+11, r:3}, cg);
+      else if (c.new) el('circle', {class:'knew', cx:25, cy:y+6, r:2.5}, cg);
+      if (b.showL) el('text', {class:'lg', x:xL, y:ty, 'font-weight': c.nn ? 500 : 400}, cg, logi(c));
+      if (b.showP) el('text', {class:'ph', x:xP, y:ty}, cg, c.name);
+      if (c.type) el('text', {class:'ty', x:xT, y:ty}, cg, c.type);
+    });
+  }
+}
+
+// 관계선
+function allLinks(){
+  const L = [];
+  for (const n in T) for (const c of T[n].columns) if (c.fk && T[c.fk]) L.push({a:n, col:c.name, b:c.fk, nn:c.nn, soft:false, usr:c.fk==='app_user'});
+  for (const s of SOFT) L.push({a:s[0], col:s[1], b:s[2], soft:true, label:s[3]});
+  return L;
+}
+const LINKS = allLinks();
+function rowY(n, col){ const b = box[n]; const i = b.rows.findIndex(c => c.name===col); return b.y + (i<0 ? HD/2 : HD + i*RH + RH/2); }
+function pkY(n){ const b = box[n]; const i = b.rows.findIndex(c => c.pk); return b.y + (i<0 ? HD/2 : HD + i*RH + RH/2); }
+function linkShown(l){
+  if (!visible(l.a) || !visible(l.b)) return false;
+  if (l.usr && !st.usr && st.sel !== l.a && st.sel !== l.b && st.hover !== l.a) return false;
+  return true;
+}
+function crow(x, y, d){ // 자식 쪽: 여럿(까마귀발) + 없을 수도(원)
+  return `M${x} ${y-7}L${x+d*13} ${y}L${x} ${y+7}M${x} ${y}H${x+d*13}`;
+}
+function drawWires(){
+  const g = $('wires'), gl = $('wlabels'); g.textContent = ''; gl.textContent = '';
+  const focus = st.hover || st.sel;
+  const gapSlot = {};
+  LINKS.forEach((l, i) => {
+    if (!linkShown(l)) return;
+    const A = box[l.a], B = box[l.b];
+    const y1 = rowY(l.a, l.col), y2 = l.soft ? B.y + HD/2 : pkY(l.b);
+    let d, sx, sd, ex, ed, lx, ly;
+    if (l.a === l.b) {
+      const X = A.x + A.w + 26; sx = A.x + A.w; sd = 1; ex = sx; ed = 1;
+      d = `M${sx} ${y1}H${X}V${y2}H${ex}`; lx = X; ly = (y1+y2)/2;
+    } else {
+      const aR = A.x + A.w, bR = B.x + B.w;
+      let mx;
+      if (B.x > aR + 30) { sx = aR; sd = 1; ex = B.x; ed = -1; const k = `${Math.round(sx)}>${Math.round(ex)}`; const s = gapSlot[k] = (gapSlot[k] ?? -1) + 1; mx = ex - 22 - (s % 6) * 9; }
+      else if (bR < A.x - 30) { sx = A.x; sd = -1; ex = bR; ed = 1; const k = `${Math.round(ex)}<${Math.round(sx)}`; const s = gapSlot[k] = (gapSlot[k] ?? -1) + 1; mx = ex + 22 + (s % 6) * 9; }
+      else { sx = aR; sd = 1; ex = bR; ed = 1; const k = `r${Math.round(Math.max(aR,bR))}`; const s = gapSlot[k] = (gapSlot[k] ?? -1) + 1; mx = Math.max(aR, bR) + 24 + (s % 6) * 9; }
+      d = `M${sx} ${y1}H${mx}V${y2}H${ex}`; lx = mx; ly = (y1+y2)/2;
+    }
+    const on = focus && (l.a===focus || l.b===focus);
+    const cls = 'wire' + (l.soft?' soft':'') + (l.usr?' usr':'') + (on?' on':'') + (focus && !on ? ' dim' : '');
+    el('path', {class:cls, d}, g);
+    // 끝 표시: 부모 쪽 막대, 자식 쪽 까마귀발
+    const pe = l.soft ? '' : `M${ex - ed*9} ${y2-6}V${y2+6}` + (l.nn ? `M${ex - ed*14} ${y2-6}V${y2+6}` : '');
+    if (pe) el('path', {class:cls.replace(' soft',''), d:pe}, g);
+    if (!l.nn && !l.soft) el('circle', {class:cls, cx:ex - ed*18, cy:y2, r:3.5, fill:'var(--grid)'}, g);
+    el('path', {class:cls.replace(' soft',''), d:crow(sx + sd*1, y1, sd)}, g);
+    if (l.soft && l.label) el('text', {class:'wlbl' + (focus && !on ? ' dim' : ''), x:lx + 6, y:ly + 4}, gl, l.label);
+  });
+}
+function drawLanes(){
+  const g = $('lanes'); g.textContent = '';
+  for (const [x, title, sub] of laneX) {
+    el('text', {class:'lane', x, y:TOP-34}, g, title);
+    if (sub) el('text', {class:'lanesub', x, y:TOP-12}, g, sub);
+  }
+}
+function dimCards(){
+  const focus = st.hover || st.sel;
+  const near = new Set();
+  if (focus) { near.add(focus); for (const l of LINKS) if (linkShown(l) && (l.a===focus || l.b===focus)) { near.add(l.a); near.add(l.b); } }
+  for (const c of document.querySelectorAll('.card')) {
+    const n = c.dataset.n;
+    c.classList.toggle('dim', !!focus && !near.has(n));
+    c.classList.toggle('sel', st.sel===n);
+  }
+}
+function render(){ drawLanes(); drawWires(); drawCards(); dimCards(); mini(); }
+
+// 보기 이동·확대
+function apply(){ world.setAttribute('transform', `translate(${st.x},${st.y}) scale(${st.k})`); $('zv').textContent = Math.round(st.k*100) + '%';
+  const s = 20*st.k, p = $('dots'); p.setAttribute('width', s); p.setAttribute('height', s); p.setAttribute('patternTransform', `translate(${st.x % s},${st.y % s})`);
+  miniView(); }
+function fit(){ const r = stage.getBoundingClientRect(); const k = Math.min(r.width / WW, r.height / (WH)); st.k = Math.max(.15, Math.min(1.2, k)); st.x = (r.width - WW*st.k)/2; st.y = 6; apply(); }
+function zoomAt(f, cx, cy){ const k = Math.max(.15, Math.min(2.5, st.k*f)); st.x = cx - (cx - st.x)*k/st.k; st.y = cy - (cy - st.y)*k/st.k; st.k = k; apply(); }
+function center(n){ const b = box[n], r = stage.getBoundingClientRect(); st.k = Math.max(st.k, .85); st.x = r.width/2 - (b.x + b.w/2)*st.k; st.y = Math.min(40, r.height/2 - (b.y + Math.min(b.h, r.height/st.k*.8)/2)*st.k); apply(); }
+
+// 미니맵
+const MS = $('minisvg');
+function mini(){
+  MS.setAttribute('viewBox', `0 0 ${WW} ${WH}`); MS.textContent = '';
+  el('rect', {width:WW, height:WH, fill:'var(--grid)'}, MS);
+  for (const n in box) if (visible(n)) { const b = box[n]; el('rect', {x:b.x, y:b.y, width:b.w, height:b.h, rx:8, fill:colorOf(n), 'fill-opacity': n===st.sel ? .9 : .45}, MS); }
+  el('rect', {id:'mv', fill:'none', stroke:'var(--sel)', 'stroke-width':Math.max(6, WW/150)}, MS);
+  miniView();
+}
+function miniView(){
+  const v = document.getElementById('mv'); if (!v) return; const r = stage.getBoundingClientRect();
+  v.setAttribute('x', -st.x/st.k); v.setAttribute('y', -st.y/st.k); v.setAttribute('width', r.width/st.k); v.setAttribute('height', r.height/st.k);
+}
+$('mini').addEventListener('pointerdown', e => {
+  const r = MS.getBoundingClientRect(); const wx = (e.clientX - r.left)/r.width*WW, wy = (e.clientY - r.top)/r.height*WH;
+  const s = stage.getBoundingClientRect(); st.x = s.width/2 - wx*st.k; st.y = s.height/2 - wy*st.k; apply(); e.stopPropagation();
+});
+
+// 끌기
+let drag = null;
+const toWorld = e => { const r = stage.getBoundingClientRect(); return [(e.clientX - r.left - st.x)/st.k, (e.clientY - r.top - st.y)/st.k]; };
+svg.addEventListener('pointerdown', e => {
+  const c = e.target.closest('.card');
+  svg.setPointerCapture(e.pointerId);
+  if (c) { const n = c.dataset.n, [wx, wy] = toWorld(e); drag = {kind:'card', n, dx:wx - box[n].x, dy:wy - box[n].y, sx:e.clientX, sy:e.clientY, moved:false, g:c}; c.parentNode.appendChild(c); }
+  else { drag = {kind:'pan', sx:e.clientX, sy:e.clientY, x:st.x, y:st.y, moved:false}; stage.classList.add('pan'); }
+});
+svg.addEventListener('pointermove', e => {
+  if (!drag) { const c = e.target.closest('.card'); const n = c ? c.dataset.n : null; if (n !== st.hover) { st.hover = n; drawWires(); dimCards(); } return; }
+  if (Math.abs(e.clientX - drag.sx) + Math.abs(e.clientY - drag.sy) > 3) drag.moved = true;
+  if (drag.kind === 'pan') { st.x = drag.x + e.clientX - drag.sx; st.y = drag.y + e.clientY - drag.sy; apply(); }
+  else if (drag.moved) { const [wx, wy] = toWorld(e); const b = box[drag.n]; b.x = Math.round((wx - drag.dx)/10)*10; b.y = Math.round((wy - drag.dy)/10)*10; drag.g.setAttribute('transform', `translate(${b.x},${b.y})`); drawWires(); }
+});
+const end = e => {
+  if (!drag) return; stage.classList.remove('pan');
+  if (drag.kind === 'card') { if (drag.moved) { saved[drag.n] = {x:box[drag.n].x, y:box[drag.n].y}; save(); bounds(); mini(); } else select(drag.n); }
+  else if (!drag.moved) select(null);
+  drag = null;
+};
+svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', end);
+svg.addEventListener('pointerleave', () => { if (!drag && st.hover) { st.hover = null; drawWires(); dimCards(); } });
+stage.addEventListener('wheel', e => { e.preventDefault(); const r = stage.getBoundingClientRect(); zoomAt(Math.exp(-e.deltaY*0.0015), e.clientX - r.left, e.clientY - r.top); }, {passive:false});
+
+// 패널
+function select(n){ st.sel = n; drawWires(); dimCards(); mini(); side(); }
+function side(){
+  const s = $('side'), n = st.sel;
+  if (!n) {
+    s.innerHTML = `<h2>보는 법</h2>
+    <div class="legend" style="margin-top:12px">
+      ${lg('M4 11H40M40 4V18M45 4V18')}<span>부모 쪽, 반드시 하나 (FK NOT NULL)</span>
+      ${lg('M4 11H34M40 4V18', '<circle cx="46" cy="11" r="3.5" fill="none" stroke="var(--wire)" stroke-width="1.3"/>')}<span>부모 쪽, 없을 수도 있음 (FK NULL 허용)</span>
+      ${lg('M18 11H52M18 4L4 11L18 18M4 11H18')}<span>자식 쪽, 여러 개</span>
+      ${lg('M4 11H52', '', '5 4')}<span>FK 없이 값으로만 잇는 관계 (코드, 메시지)</span>
+      <span style="font:700 10px Pretendard;color:var(--pk);text-align:center">PK</span><span>기본 키</span>
+      <span style="font:700 10px Pretendard;color:var(--fk);text-align:center">FK</span><span>외래 키. 흐린 FK는 FK 제약 없이 참조</span>
+      <span style="font:700 10px Pretendard;color:var(--mute);text-align:center">UK</span><span>UNIQUE(부분 UNIQUE 포함)</span>
+      <svg viewBox="0 0 56 22"><rect x="6" y="3" width="44" height="16" rx="3" fill="none" stroke="var(--wire)" stroke-dasharray="5 3"/></svg><span>2차에 만드는 테이블</span>
+    </div>
+    <h3>영역</h3>
+    <div class="legend">${Object.values(AREA).map(a => `<span class="dot" style="background:var(${a[0]});width:14px;height:14px;justify-self:center"></span><span>${esc(a[1])} <span style="color:var(--mute)">${esc(a[2])}</span></span>`).join('')}</div>
+    <h3>줄이거나 뺀 테이블·컬럼</h3>
+    <ul>${REMOVED.map(r => `<li><code>${esc(r[0])}</code> ${esc(r[1])}</li>`).join('')}</ul>
+    <p style="margin-top:10px;color:var(--mute);font-size:12.5px">초록 점은 12/9(5차, 12/9 설계 검토 반영)에 추가하거나 뜻이 바뀐 컬럼입니다. 테이블을 누르면 컬럼 설명과 관계가 여기 나옵니다.</p>`;
+    return;
+  }
+  const t = T[n], a = AREA[t.area] || AREA['공통'];
+  const out = LINKS.filter(l => l.a===n && l.b!==n), inn = LINKS.filter(l => l.b===n && l.a!==n);
+  const li = (l, other) => `<li><a data-go="${esc(other)}">${esc(T[other].ko)} <code>${esc(other)}</code></a> · ${esc(l.col)}${l.soft ? ' (FK 없음)' : ''}</li>`;
+  s.innerHTML = `<button class="x" id="close" aria-label="닫기">✕</button>
+    <h2>${esc(t.ko)}<code>${esc(n)}</code></h2>
+    <div class="meta"><span class="dot" style="background:var(${a[0]})"></span>${esc(a[1])} · ${esc(t.owner)}${t.priority ? ' · ' + esc(t.priority) : ''}</div>
+    <p>${esc(t.desc)}</p>
+    <table><thead><tr><th style="width:44%">컬럼</th><th>설명</th></tr></thead><tbody>
+    ${t.columns.map(c => `<tr><td class="c">${c.pk?'<b style="color:var(--pk)">PK</b> ':''}${c.fk?'<b style="color:var(--fk)">FK</b> ':''}${c.uq?'<b style="color:var(--mute)">UK</b> ':''}${esc(c.name)}<span class="s">${esc(c.type||'')}${c.nn?' NN':''}</span></td><td>${esc(c.note||'')}${c.new?'<span class="new">새로</span>':''}</td></tr>`).join('')}
+    </tbody></table>
+    ${out.length ? `<h3>참조하는 테이블</h3><ul>${out.map(l => li(l, l.b)).join('')}</ul>` : ''}
+    ${inn.length ? `<h3>이 테이블을 참조하는 테이블</h3><ul>${inn.map(l => li(l, l.a)).join('')}</ul>` : ''}`;
+  $('close').onclick = () => select(null);
+  for (const x of s.querySelectorAll('[data-go]')) x.onclick = () => { select(x.dataset.go); center(x.dataset.go); };
+}
+function lg(d, extra = '', dash = ''){ return `<svg viewBox="0 0 56 22"><path d="${d}" fill="none" stroke="var(--wire)" stroke-width="1.3" ${dash ? `stroke-dasharray="${dash}"` : ''}/>${extra}</svg>`; }
+
+// 도구 막대
+function stats(){
+  const p1 = DATA.tables.filter(t => t.phase===1), p2 = DATA.tables.filter(t => t.phase===2);
+  const cols = p1.reduce((s, t) => s + t.columns.length, 0);
+  const fks = LINKS.filter(l => !l.soft && !l.a.startsWith('ota.')).length;
+  $('stats').innerHTML = `<span>1차 <b>${p1.length}</b>개 테이블, 컬럼 <b>${cols}</b>개</span><span>2차 <b>${p2.length}</b>개</span><span>모의 OTA <b>${DATA.ota.length}</b>개</span><span>FK <b>${fks}</b>개</span>`;
+}
+$('names').innerHTML = Object.keys(T).map(n => `<option value="${esc(n)}">${esc(T[n].ko)}</option>`).join('');
+$('q').addEventListener('change', e => { const v = e.target.value.trim(); const n = T[v] ? v : Object.keys(T).find(k => k.includes(v) || T[k].ko.includes(v)); if (n && visible(n)) { select(n); center(n); } });
+$('mode').onchange = e => { st.mode = e.target.value; layout(); render(); };
+$('keys').onchange = e => { st.keys = e.target.checked; layout(); render(); };
+$('p2').onchange = e => { st.p2 = e.target.checked; if (!st.p2 && st.sel && T[st.sel].phase===2) st.sel = null; layout(); render(); side(); };
+$('usr').onchange = e => { st.usr = e.target.checked; drawWires(); dimCards(); };
+$('zi').onclick = () => { const r = stage.getBoundingClientRect(); zoomAt(1.25, r.width/2, r.height/2); };
+$('zo').onclick = () => { const r = stage.getBoundingClientRect(); zoomAt(0.8, r.width/2, r.height/2); };
+$('fit').onclick = fit;
+$('reset').onclick = () => { saved = {}; save(); layout(); render(); fit(); };
+addEventListener('keydown', e => { if (e.key === 'Escape') select(null); });
+
+function start(){ layout(); render(); stats(); side(); fit(); }
+(document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(start);
+}
+</script>
+</body>
+</html>

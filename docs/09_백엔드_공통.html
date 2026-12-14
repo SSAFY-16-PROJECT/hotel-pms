@@ -1,0 +1,1533 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>백엔드 공통: 응답·예외·인증</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1216);--ink:light-dark(#111827,#e8ebef);--mute:light-dark(#5b6573,#9aa3ae);--line:light-dark(#e3e6eb,#2a3038);--soft:light-dark(#f6f7f9,#151a20);--code:light-dark(#f3f4f6,#161b22);--j:light-dark(#2f5bd3,#7096f2);--ok:light-dark(#15803d,#4ade80);--ms:light-dark(#c8312b,#ff6b61)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.65 Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+.wrap{max-width:1120px;margin:0 auto;padding:0 max(3vw,16px)}
+header{padding:28px 0 12px;border-bottom:1px solid var(--line)}
+h1{margin:0 0 8px;font-size:clamp(26px,3.4vw,36px);line-height:1.15;letter-spacing:-.02em}
+.meta{display:flex;flex-wrap:wrap;gap:4px 22px;font-size:13.5px;color:var(--mute)}
+.meta b{color:var(--ink);font-weight:600}
+nav.toc{display:flex;flex-wrap:wrap;gap:4px 14px;padding:10px 0;font-size:14px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5}
+nav.toc a{color:var(--mute);text-decoration:none}
+nav.toc a:hover{color:var(--ink)}
+section{padding:30px 0 4px;scroll-margin-top:52px}
+h2{font-size:21px;margin:0 0 12px;letter-spacing:-.01em}
+h3{font-size:15.5px;margin:20px 0 6px}
+p{margin:6px 0}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{text-align:left;font-weight:500;font-size:12.5px;color:var(--mute);border-bottom:1px solid var(--ink);padding:6px 8px}
+td{border-bottom:1px solid var(--line);padding:7px 8px;vertical-align:top}
+.tw{overflow-x:auto}
+ul,ol{margin:4px 0;padding-left:20px}
+li{margin:2px 0}
+code{font:13px/1.5 "JetBrains Mono",Consolas,"D2Coding",monospace;background:var(--code);padding:1px 4px;border-radius:3px}
+pre{margin:6px 0 10px;background:var(--code);border:1px solid var(--line);border-radius:6px;padding:12px 14px;overflow-x:auto}
+pre code{background:none;padding:0;font-size:13px;line-height:1.55;white-space:pre}
+.c{color:var(--mute)}
+.rules{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 36px}
+.rule{border-top:1px solid var(--line);padding:10px 0}
+.rule h3{margin:0 0 2px;font-size:14.5px}
+.rule p{margin:0;font-size:14.5px}
+.flow{list-style:none;padding:0;margin:4px 0;counter-reset:s}
+.flow li{counter-increment:s;position:relative;padding:5px 0 5px 30px;border-bottom:1px solid var(--line);font-size:14.5px}
+.flow li::before{content:counter(s);position:absolute;left:0;top:6px;width:20px;height:20px;border-radius:50%;border:1px solid var(--line);background:var(--soft);font-size:11.5px;display:grid;place-items:center;font-weight:600}
+.ide{margin:6px 0 10px;border:1px solid #1e1f22;border-radius:6px;overflow:hidden;background:#1e1f22;color:#bcbec4;font:13px/1.6 "JetBrains Mono",Consolas,"D2Coding",monospace}
+.ide-bar{display:flex;background:#2b2d30;border-bottom:1px solid #1e1f22}
+.ide-tabs{display:flex;overflow-x:auto;flex:1}
+.ide-tab{all:unset;cursor:pointer;display:flex;align-items:center;gap:6px;padding:6px 14px;font:12.5px/1.4 system-ui,sans-serif;color:#9da0a8;white-space:nowrap;border-bottom:2px solid transparent}
+.ide-tab:hover{background:#393b40;color:#dfe1e5}
+.ide-tab[aria-selected=true]{color:#dfe1e5;background:#1e1f22;border-bottom-color:#3574f0}
+.ide-tab:focus-visible,.ide-copy:focus-visible{outline:2px solid #3574f0;outline-offset:-2px}
+.ide-tab .ico{width:14px;height:14px;border-radius:50%;display:grid;place-items:center;font:700 8.5px/1 system-ui;color:#1e1f22;flex:none}
+.ico.i{background:#6cb08b}.ico.c{background:#4e9cd6}.ico.e{background:#c5a14d}.ico.x{background:#d4795a}.ico.j{background:#8a8d93}.ico.g{background:#6cb08b}.ico.a{background:#b3ae60}.ico.r{background:#56a8f5}
+.ide-copy{all:unset;cursor:pointer;flex:none;padding:6px 14px;font:12.5px/1.4 system-ui,sans-serif;color:#9da0a8;border-left:1px solid #1e1f22}
+.ide-copy:hover{background:#393b40;color:#dfe1e5}
+.ide-crumb{padding:4px 12px;font:11.5px/1.5 system-ui,sans-serif;color:#7a7e85;background:#1e1f22;border-bottom:1px solid #2b2d30;white-space:nowrap;overflow-x:auto}
+.ide-crumb b{color:#bcbec4;font-weight:500}
+.ide-body{max-height:620px;overflow:auto}
+.ide-code{display:grid;grid-template-columns:auto 1fr;min-width:max-content}
+.ide-ln{white-space:pre;padding:8px 10px 8px 14px;text-align:right;color:#4b5059;user-select:none;border-right:1px solid #2b2d30;background:#1e1f22;position:sticky;left:0}
+.ide-src{padding:8px 16px;white-space:pre}
+.ide-ln,.ide-src{font:inherit}
+.t-k{color:#cf8e6d}.t-s{color:#6aab73}.t-c{color:#7a7e85;font-style:italic}.t-d{color:#5f826b;font-style:italic}
+.t-a{color:#b3ae60}.t-n{color:#2aacb8}.t-t{color:#bcbec4}.t-m{color:#56a8f5}.t-ec{color:#c77dbb;font-style:italic}.t-p{color:#c77dbb}
+pre.tree{background:#1e1f22;color:#bcbec4;border-color:#1e1f22}
+pre.tree .c{color:#7a7e85}
+footer{padding:22px 0 44px;font-size:13px;color:var(--mute);border-top:1px solid var(--line);margin-top:34px}
+@media(max-width:860px){.rules{grid-template-columns:minmax(0,1fr)}}
+@media print{nav.toc{position:static}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>백엔드 공통: 응답·예외·인증</h1>
+  <div class="meta">
+    <span>Spring Boot 4.2 · Java 21 · Lombok 없음</span>
+    <span>패키지 <b>com.ssafy.hotelpms</b></span>
+    <span>WBS 2.3 · 이슈 #4</span>
+  </div>
+</header>
+
+<nav class="toc" aria-label="목차">
+  <a href="#rules">규칙</a>
+  <a href="#pkg">패키지</a>
+  <a href="#format">응답 형태</a>
+  <a href="#code">공통 코드</a>
+  <a href="#errcode">에러 코드</a>
+  <a href="#usage">사용 예시</a>
+  <a href="#auth">인증·권한</a>
+  <a href="#audit">감사 로그</a>
+  <a href="#ota">모의 OTA</a>
+  <a href="#add">에러 추가</a>
+</nav>
+
+<section id="rules">
+  <h2>규칙</h2>
+  <div class="rules">
+    <div class="rule"><h3>응답 형태</h3><p>모든 API는 <code>BaseResponse&lt;T&gt;</code>를 반환한다. 필드는 <code>code</code>, <code>message</code>, <code>data</code> 세 개다.</p></div>
+    <div class="rule"><h3>HTTP 상태</h3><p>실제 상태 코드를 쓴다. 성공은 200, 실패는 <code>ErrorCode</code>에 적힌 상태(400, 401, 403, 404, 405, 409, 422, 500). 컨벤션의 상태 코드 표와 같다.</p></div>
+    <div class="rule"><h3>성공</h3><p>데이터가 있으면 <code>success(data)</code>, 없으면 <code>voidSuccess()</code>. <code>code</code>는 <code>"SUCCESS"</code>.</p></div>
+    <div class="rule"><h3>실패</h3><p>서비스에서 <code>CustomException(ErrorCode)</code>을 던진다. 컨트롤러에서 try-catch 하지 않는다. 응답 변환은 <code>GlobalExceptionHandler</code> 한 곳에서 한다.</p></div>
+    <div class="rule"><h3>에러 코드</h3><p><code>ErrorCode</code>는 인터페이스이고, 영역마다 enum 하나를 둔다. 코드는 접두어 + 세 자리(<code>S003</code>). 화면은 <code>code</code>로 분기하고 <code>message</code>는 그대로 보여 준다.</p></div>
+    <div class="rule"><h3>예외 클래스</h3><p>기본은 <code>CustomException</code>을 그대로 쓴다. 부르는 쪽이 catch 해야 하거나 날짜 목록처럼 추가 정보가 필요할 때만 하위 클래스를 만든다.</p></div>
+    <div class="rule"><h3>메시지</h3><p>화면에 그대로 나가는 문장이고 "~하십시오" 체로 쓴다. 날짜·타입처럼 상황이 들어가면 <code>CustomException(code, message)</code>로 문장을 넘긴다.</p></div>
+    <div class="rule"><h3>인증</h3><p>Spring Security를 쓰지 않는다. <code>AuthFilter</code>가 세션의 로그인 정보를 확인하고, 없으면 401을 직접 쓴다.</p></div>
+    <div class="rule"><h3>권한</h3><p><code>RoleInterceptor</code>가 API마다 검사한다. 관리자는 항상 허용, 하우스키핑은 <code>@AllowRoles(Role.HOUSEKEEPING)</code>이 붙은 곳만 허용한다.</p></div>
+    <div class="rule"><h3>필터 오류</h3><p>필터에서 난 예외는 <code>@RestControllerAdvice</code>가 잡지 못한다. 필터는 <code>FilterErrorWriter</code>로 같은 형태의 JSON을 직접 쓴다. 인터셉터 예외는 핸들러가 잡는다.</p></div>
+    <div class="rule"><h3>로그인</h3><p>로그인 때 기존 세션을 버리고 새로 만든다(세션 ID 새로 발급). 쿠키는 HttpOnly, SameSite=Lax. 세션은 서버 메모리라 서버를 다시 켜면 모두 로그아웃된다.</p></div>
+    <div class="rule"><h3>로그인 실패</h3><p>어느 쪽이 틀렸는지 밝히지 않고 문구 하나로 알린다. SYSTEM·비활성 계정도 같은 문구다. 실패 횟수 제한(잠금)은 두지 않는다.</p></div>
+    <div class="rule"><h3>패키지</h3><p>영역 → 기능 → 계층 순서로 나눈다. 예: <code>sales/reservation/controller</code>. 에러 코드 enum은 영역마다 하나(<code>sales/exception</code>)다.</p></div>
+    <div class="rule"><h3>감사 로그</h3><p>저장은 <code>AuditLogService.record</code> 한 곳에서만 한다. 변경 전후 값의 연락처·이메일은 저장 전에 가린다. 부른 쪽 트랜잭션에 함께 들어가고, 저장된 행은 DB 트리거가 수정·삭제를 막는다.</p></div>
+    <div class="rule"><h3>모의 OTA</h3><p><code>/api/ota/**</code>는 세션 검사에서 뺀다. 서명 검사는 채널 작업(WBS 4.4) 때 만든다(API 명세서 3.6).</p></div>
+  </div>
+</section>
+
+<section id="pkg">
+  <h2>패키지</h2>
+  <pre class="tree"><code>com.ssafy.hotelpms
+├─ common
+│  ├─ response
+│  │  ├─ BaseResponse                  <span class="c">공통 응답</span>
+│  │  └─ FieldErrorResponse            <span class="c">입력값 오류 한 줄</span>
+│  ├─ exception
+│  │  ├─ ErrorCode                     <span class="c">에러 코드 인터페이스</span>
+│  │  ├─ CommonErrorCode               <span class="c">C 공통</span>
+│  │  ├─ CustomException
+│  │  └─ GlobalExceptionHandler
+│  ├─ auth
+│  │  ├─ controller   AuthController, UserController <span class="c">계정 목록(2.8)</span>
+│  │  ├─ service      AuthService, UserService
+│  │  ├─ domain       AppUser, Role      <span class="c">app_user 엔티티</span>
+│  │  ├─ repository   AppUserRepository
+│  │  ├─ dto          LoginRequest, LoginUser, UserResponse
+│  │  ├─ exception    AuthErrorCode      <span class="c">A 인증·권한</span>
+│  │  ├─ filter       AuthFilter, FilterErrorWriter
+│  │  ├─ interceptor  AllowRoles, RoleInterceptor
+│  │  └─ resolver     CurrentUser, CurrentUserArgumentResolver
+│  ├─ audit
+│  │  ├─ domain       AuditLog, AuditAction, ActorType
+│  │  ├─ dto          AuditActor, AuditEntry
+│  │  ├─ repository   AuditLogRepository
+│  │  └─ service      AuditLogService    <span class="c">저장 한 곳, 마스킹</span>
+│  ├─ setting         <span class="c">호텔 설정 조회·저장, 영업일(2.8)</span>
+│  │  ├─ controller   HotelSettingController
+│  │  ├─ service      HotelSettingService
+│  │  ├─ domain       HotelSetting
+│  │  ├─ repository   HotelSettingRepository
+│  │  └─ dto          HotelSettingResponse, UpdateHotelSettingRequest
+│  ├─ privacy         PersonalInfoMasker <span class="c">연락처·이메일 가리기</span>
+│  └─ config          WebConfig, AppConfig
+├─ contract                            <span class="c">계약 인터페이스 ①~⑫</span>
+├─ sales            <span class="c">나중에: roomtype, rate, inventory, reservation</span>
+├─ channel          <span class="c">나중에: mapping, inbound, outbound, overbooking</span>
+├─ operations       <span class="c">나중에: room, assignment, frontdesk, guest, folio, housekeeping, nightaudit</span>
+└─ ai               <span class="c">나중에: proposal, assistant, llm</span></code></pre>
+  <p>2.3에서는 <code>common</code>만 만든다. 2.8 설정 화면에서 <code>common/setting</code>과 계정 목록 API를 더했다. 다른 영역의 기능 패키지와 에러 코드 enum은 그 기능을 만들 때 각자 만든다. 영역 안은 <code>기능/controller·service·repository·domain·dto</code>로 나누고, 에러 코드 enum은 <code>영역/exception</code>에 둔다.</p>
+</section>
+
+<section id="format">
+  <h2>응답 형태</h2>
+  <div class="ide" data-files="success.json,fail.json,invalid.json,unauthorized.json"></div>
+  <div class="tw"><table>
+    <thead><tr><th>필드</th><th>성공</th><th>실패</th></tr></thead>
+    <tbody>
+      <tr><td><code>code</code></td><td><code>"SUCCESS"</code></td><td>에러 코드(<code>"S003"</code>)</td></tr>
+      <tr><td><code>message</code></td><td><code>"success"</code></td><td>화면에 보여 줄 문장</td></tr>
+      <tr><td><code>data</code></td><td>응답 DTO, 없으면 <code>null</code></td><td><code>null</code>. 입력값 오류(400)만 필드별 오류 목록</td></tr>
+      <tr><td>HTTP 상태</td><td>200</td><td><code>ErrorCode.getStatus()</code></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="code">
+  <h2>공통 코드</h2>
+  <p>응답과 예외의 뼈대다. 영역에서는 이 파일들을 고치지 않고 자기 <code>ErrorCode</code> enum만 만든다.</p>
+  <div class="ide" data-files="common/response/BaseResponse.java,common/response/FieldErrorResponse.java,common/exception/ErrorCode.java,common/exception/CommonErrorCode.java,common/exception/CustomException.java,common/exception/GlobalExceptionHandler.java"></div>
+</section>
+
+<section id="errcode">
+  <h2>에러 코드</h2>
+  <p>영역마다 enum 하나, 접두어 하나. 번호는 그 enum 안에서 다음 번호를 쓰고 중복하지 않는다. 2.3에서는 C와 A만 만들고, 나머지는 그 영역의 첫 기능 때 만든다.</p>
+  <div class="tw"><table>
+    <thead><tr><th>접두어</th><th>enum</th><th>패키지</th><th>담당</th></tr></thead>
+    <tbody>
+      <tr><td>C</td><td><code>CommonErrorCode</code></td><td>common.exception</td><td>공통</td></tr>
+      <tr><td>A</td><td><code>AuthErrorCode</code></td><td>common.auth.exception</td><td>공통</td></tr>
+      <tr><td>S</td><td><code>SalesErrorCode</code></td><td>sales.exception</td><td>정기주 (roomtype, rate, inventory, reservation)</td></tr>
+      <tr><td>CH</td><td><code>ChannelErrorCode</code></td><td>channel.exception</td><td>정기주 (mapping, inbound, outbound, overbooking)</td></tr>
+      <tr><td>O</td><td><code>OperationsErrorCode</code></td><td>operations.exception</td><td>이종규 (room, assignment, frontdesk, guest, folio, housekeeping, nightaudit)</td></tr>
+      <tr><td>AI</td><td><code>AiErrorCode</code></td><td>ai.exception</td><td>이종규 (proposal, assistant, llm)</td></tr>
+    </tbody>
+  </table></div>
+  <h3>공통·인증 코드</h3>
+  <div class="tw"><table>
+    <thead><tr><th>코드</th><th>이름</th><th>상태</th><th>메시지</th></tr></thead>
+    <tbody>
+      <tr><td>C001</td><td>INTERNAL_ERROR</td><td>500</td><td>일시적인 오류가 발생했습니다. 잠시 후 다시 시도하십시오.</td></tr>
+      <tr><td>C002</td><td>INVALID_INPUT</td><td>400</td><td>입력값이 올바르지 않습니다.</td></tr>
+      <tr><td>C003</td><td>NOT_FOUND</td><td>404</td><td>대상을 찾을 수 없습니다.</td></tr>
+      <tr><td>C004</td><td>STALE_VERSION</td><td>409</td><td>다른 사람이 먼저 수정했습니다. 새로고침 후 다시 시도하십시오.</td></tr>
+      <tr><td>C005</td><td>METHOD_NOT_ALLOWED</td><td>405</td><td>지원하지 않는 요청 방식입니다.</td></tr>
+      <tr><td>A001</td><td>UNAUTHORIZED</td><td>401</td><td>로그인이 필요합니다.</td></tr>
+      <tr><td>A002</td><td>FORBIDDEN</td><td>403</td><td>권한이 없습니다.</td></tr>
+      <tr><td>A003</td><td>LOGIN_FAILED</td><td>401</td><td>아이디 또는 비밀번호가 올바르지 않습니다.</td></tr>
+                </tbody>
+  </table></div>
+</section>
+
+<section id="usage">
+  <h2>사용 예시</h2>
+  <p>대부분은 <code>new CustomException(코드)</code>로 던진다. 부르는 쪽이 catch 해서 추가 정보를 써야 하는 경우만 하위 클래스로 만든다. 예: 계약 ③ 호실 타입 변경에서 다 팔린 날짜 목록이 필요한 <code>SoldOutException</code>.</p>
+  <p>아래는 쓰는 법을 보여 주는 예시다. 2.3에서는 만들지 않고, 예약 기능을 만들 때 만든다.</p>
+  <div class="ide" data-files="sales/exception/SalesErrorCode.java,sales/exception/SoldOutException.java,sales/reservation/service/ReservationService.java,sales/reservation/controller/ReservationController.java"></div>
+</section>
+
+<section id="auth">
+  <h2>인증·권한</h2>
+  <p>요청 하나가 지나가는 순서다.</p>
+  <ol class="flow">
+    <li><code>AuthFilter</code> (<code>/api/*</code>): 로그인 API와 <code>/api/ota/*</code>는 건너뛴다. 세션에 <code>LoginUser</code>가 없으면 401 JSON을 쓰고 끝낸다.</li>
+    <li><code>RoleInterceptor</code>: 관리자가 아니면 <code>@AllowRoles</code>를 확인하고, 없으면 <code>CustomException(FORBIDDEN)</code>을 던진다.</li>
+    <li>컨트롤러: <code>@CurrentUser LoginUser</code>로 로그인한 직원을 받는다.</li>
+    <li>서비스에서 던진 예외는 <code>GlobalExceptionHandler</code>가 응답으로 바꾼다.</li>
+  </ol>
+  <h3>필터와 권한</h3>
+  <div class="ide" data-files="common/auth/domain/Role.java,common/auth/dto/LoginUser.java,common/auth/exception/AuthErrorCode.java,common/auth/filter/FilterErrorWriter.java,common/auth/filter/AuthFilter.java,common/auth/interceptor/AllowRoles.java,common/auth/interceptor/RoleInterceptor.java,common/auth/resolver/CurrentUser.java,common/auth/resolver/CurrentUserArgumentResolver.java,common/config/WebConfig.java"></div>
+  <h3>로그인</h3>
+  <div class="ide" data-files="common/auth/controller/AuthController.java,common/auth/dto/LoginRequest.java,common/auth/service/AuthService.java,common/auth/domain/AppUser.java,common/auth/repository/AppUserRepository.java,common/config/AppConfig.java"></div>
+  <h3>하우스키핑 허용 예시</h3>
+  <p>예시다. 실제 컨트롤러는 청소 기능을 만들 때 만든다.</p>
+  <div class="ide" data-files="operations/housekeeping/controller/HousekeepingTaskController.java"></div>
+</section>
+
+<section id="audit">
+  <h2>감사 로그</h2>
+  <p>예약·배정·설정 변경, 제안 승인, 위약금 면제, 연락처 전체 보기처럼 BR-14에 정한 일을 한 서비스가 끝날 때 <code>record</code>를 부른다. 작업자는 <code>AuditActor.user(id)</code>, <code>system(id)</code>, <code>ota()</code>, <code>ai()</code>로 만든다. 사람과 SYSTEM은 id가 필요하고 OTA와 AI는 없다.</p>
+  <ol class="flow">
+    <li>변경 전후 값은 객체나 Map 그대로 넘긴다. JSON으로 바꿔 <code>jsonb</code>에 넣는다.</li>
+    <li>키 이름에 <code>phone</code>이 들어가면 <code>010-****-5678</code>(정규화된 <code>+8210…</code>도 국내 번호로 바꿔 가림), <code>email</code>이 들어가면 <code>ho***@example.com</code>으로 가린다. 중첩된 객체와 목록 안까지 찾는다.</li>
+    <li>화면 응답에서 연락처를 가릴 때도 <code>PersonalInfoMasker</code>를 쓴다.</li>
+  </ol>
+  <div class="ide" data-files="common/audit/domain/AuditLog.java,common/audit/domain/AuditAction.java,common/audit/domain/ActorType.java,common/audit/dto/AuditActor.java,common/audit/dto/AuditEntry.java,common/audit/repository/AuditLogRepository.java,common/audit/service/AuditLogService.java,common/privacy/PersonalInfoMasker.java"></div>
+</section>
+
+<section id="ota">
+  <h2>모의 OTA</h2>
+  <p>나중에 만든다(WBS 4.4 예약 수신). 모의 OTA는 사람 계정이 아니므로 세션 대신 <code>X-Sent-At</code>과 본문으로 만든 서명(HMAC-SHA256, <code>X-Signature</code>)으로 검사한다(API 명세서 3.6). 2.3에서는 <code>AuthFilter</code>와 <code>RoleInterceptor</code>가 <code>/api/ota/**</code>를 건너뛰게만 해 둔다. 머리말 이름과 필터 코드는 그때 모의 OTA와 함께 정한다.</p>
+</section>
+
+<section id="add">
+  <h2>에러 추가</h2>
+  <ol class="flow">
+    <li>자기 영역 enum(<code>SalesErrorCode</code> 등)에 항목을 추가한다. 상태, 다음 번호, 화면 문장을 적는다.</li>
+    <li>서비스에서 <code>throw new CustomException(코드)</code>로 던진다. 상황이 들어간 문장이면 두 번째 인자로 넘긴다.</li>
+    <li>catch가 필요하거나 추가 정보가 있으면 그때만 <code>CustomException</code> 하위 클래스를 만든다.</li>
+    <li>핸들러와 공통 코드는 고치지 않는다.</li>
+  </ol>
+  <h3>설정</h3>
+  <div class="ide" data-files="pom.xml,application.yml"></div>
+</section>
+
+<footer>근거: 요구사항 C1·C2, D-39, 화면 정의서 COM-02, 컨벤션 API 규칙. 구조는 기존 프로젝트 공통 응답 문서를 따르고, HTTP 상태와 에러 코드 방식은 이 프로젝트에 맞게 바꿨다.</footer>
+</div>
+
+<script>
+(function(){
+var SRC={
+'success.json':
+`HTTP 200
+{
+  "code": "SUCCESS",
+  "message": "success",
+  "data": {
+    "id": 3,
+    "loginId": "kimjh",
+    "name": "김지현",
+    "role": "ADMIN"
+  }
+}`,
+'fail.json':
+`HTTP 422
+{
+  "code": "S004",
+  "message": "12/24, 12/25 DLX가 모두 팔려 바꿀 수 없습니다.",
+  "data": null
+}`,
+'invalid.json':
+`HTTP 400
+{
+  "code": "C002",
+  "message": "입력값이 올바르지 않습니다.",
+  "data": [
+    { "field": "loginId", "message": "아이디를 입력하십시오" }
+  ]
+}`,
+'unauthorized.json':
+`HTTP 401
+{
+  "code": "A001",
+  "message": "로그인이 필요합니다.",
+  "data": null
+}`,
+'common/response/BaseResponse.java':
+`package com.ssafy.hotelpms.common.response;
+
+import com.ssafy.hotelpms.common.exception.CommonErrorCode;
+import com.ssafy.hotelpms.common.exception.ErrorCode;
+import java.util.List;
+
+public record BaseResponse<T>(String code, String message, T data) {
+
+    private static final String SUCCESS = "SUCCESS";
+
+    public static <T> BaseResponse<T> success(T data) {
+        return new BaseResponse<>(SUCCESS, "success", data);
+    }
+
+    public static BaseResponse<Void> voidSuccess() {
+        return new BaseResponse<>(SUCCESS, "success", null);
+    }
+
+    public static BaseResponse<Void> fail(ErrorCode errorCode) {
+        return fail(errorCode, errorCode.getMessage());
+    }
+
+    public static BaseResponse<Void> fail(ErrorCode errorCode, String message) {
+        return new BaseResponse<>(errorCode.getCode(), message, null);
+    }
+
+    public static BaseResponse<List<FieldErrorResponse>> invalid(List<FieldErrorResponse> fieldErrors) {
+        CommonErrorCode errorCode = CommonErrorCode.INVALID_INPUT;
+        return new BaseResponse<>(errorCode.getCode(), errorCode.getMessage(), fieldErrors);
+    }
+}`,
+'common/response/FieldErrorResponse.java':
+`package com.ssafy.hotelpms.common.response;
+
+import org.springframework.validation.FieldError;
+
+public record FieldErrorResponse(String field, String message) {
+
+    public static FieldErrorResponse from(FieldError error) {
+        return new FieldErrorResponse(error.getField(), error.getDefaultMessage());
+    }
+}`,
+'common/exception/ErrorCode.java':
+`package com.ssafy.hotelpms.common.exception;
+
+import org.springframework.http.HttpStatus;
+
+public interface ErrorCode {
+
+    HttpStatus getStatus();
+
+    String getCode();
+
+    String getMessage();
+}`,
+'common/exception/CommonErrorCode.java':
+`package com.ssafy.hotelpms.common.exception;
+
+import org.springframework.http.HttpStatus;
+
+public enum CommonErrorCode implements ErrorCode {
+
+    INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "C001", "일시적인 오류가 발생했습니다. 잠시 후 다시 시도하십시오."),
+    INVALID_INPUT(HttpStatus.BAD_REQUEST, "C002", "입력값이 올바르지 않습니다."),
+    NOT_FOUND(HttpStatus.NOT_FOUND, "C003", "대상을 찾을 수 없습니다."),
+    STALE_VERSION(HttpStatus.CONFLICT, "C004", "다른 사람이 먼저 수정했습니다. 새로고침 후 다시 시도하십시오."),
+    METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "C005", "지원하지 않는 요청 방식입니다.");
+
+    private final HttpStatus status;
+    private final String code;
+    private final String message;
+
+    CommonErrorCode(HttpStatus status, String code, String message) {
+        this.status = status;
+        this.code = code;
+        this.message = message;
+    }
+
+    @Override
+    public HttpStatus getStatus() {
+        return status;
+    }
+
+    @Override
+    public String getCode() {
+        return code;
+    }
+
+    @Override
+    public String getMessage() {
+        return message;
+    }
+}`,
+'common/exception/CustomException.java':
+`package com.ssafy.hotelpms.common.exception;
+
+public class CustomException extends RuntimeException {
+
+    private final ErrorCode errorCode;
+
+    public CustomException(ErrorCode errorCode) {
+        this(errorCode, errorCode.getMessage());
+    }
+
+    public CustomException(ErrorCode errorCode, String message) {
+        super(message);
+        this.errorCode = errorCode;
+    }
+
+    public ErrorCode getErrorCode() {
+        return errorCode;
+    }
+}`,
+'common/exception/GlobalExceptionHandler.java':
+`package com.ssafy.hotelpms.common.exception;
+
+import com.ssafy.hotelpms.common.response.BaseResponse;
+import com.ssafy.hotelpms.common.response.FieldErrorResponse;
+import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
+
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    @ExceptionHandler(CustomException.class)
+    public ResponseEntity<BaseResponse<Void>> handleCustomException(CustomException e) {
+        ErrorCode errorCode = e.getErrorCode();
+        log.warn("{} {}", errorCode.getCode(), e.getMessage());
+        return ResponseEntity.status(errorCode.getStatus())
+                .body(BaseResponse.fail(errorCode, e.getMessage()));
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<BaseResponse<List<FieldErrorResponse>>> handleInvalidInput(
+            MethodArgumentNotValidException e) {
+        List<FieldErrorResponse> fieldErrors = e.getBindingResult().getFieldErrors().stream()
+                .map(FieldErrorResponse::from)
+                .toList();
+        return ResponseEntity.badRequest().body(BaseResponse.invalid(fieldErrors));
+    }
+
+    @ExceptionHandler({
+            HttpMessageNotReadableException.class,
+            MethodArgumentTypeMismatchException.class,
+            MissingServletRequestParameterException.class,
+            HandlerMethodValidationException.class
+    })
+    public ResponseEntity<BaseResponse<Void>> handleBadRequest(Exception e) {
+        return respond(CommonErrorCode.INVALID_INPUT);
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<BaseResponse<Void>> handleMethodNotAllowed(HttpRequestMethodNotSupportedException e) {
+        return respond(CommonErrorCode.METHOD_NOT_ALLOWED);
+    }
+
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<BaseResponse<Void>> handleNoResource(NoResourceFoundException e) {
+        return respond(CommonErrorCode.NOT_FOUND);
+    }
+
+    @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
+    public ResponseEntity<BaseResponse<Void>> handleStaleVersion(ObjectOptimisticLockingFailureException e) {
+        return respond(CommonErrorCode.STALE_VERSION);
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<BaseResponse<Void>> handleException(Exception e) {
+        log.error("unexpected error", e);
+        return respond(CommonErrorCode.INTERNAL_ERROR);
+    }
+
+    private ResponseEntity<BaseResponse<Void>> respond(ErrorCode errorCode) {
+        return ResponseEntity.status(errorCode.getStatus()).body(BaseResponse.fail(errorCode));
+    }
+}`,
+'sales/exception/SalesErrorCode.java':
+`package com.ssafy.hotelpms.sales.exception;
+
+import com.ssafy.hotelpms.common.exception.ErrorCode;
+import org.springframework.http.HttpStatus;
+
+public enum SalesErrorCode implements ErrorCode {
+
+    RESERVATION_NOT_FOUND(HttpStatus.NOT_FOUND, "S001", "예약을 찾을 수 없습니다."),
+    INVALID_STATUS(HttpStatus.UNPROCESSABLE_CONTENT, "S002", "지금 상태에서는 할 수 없는 작업입니다."),
+    NO_INVENTORY(HttpStatus.UNPROCESSABLE_CONTENT, "S003", "남은 객실이 없습니다."),
+    SOLD_OUT(HttpStatus.UNPROCESSABLE_CONTENT, "S004", "판매된 객실이 있어 바꿀 수 없습니다.");
+
+    private final HttpStatus status;
+    private final String code;
+    private final String message;
+
+    SalesErrorCode(HttpStatus status, String code, String message) {
+        this.status = status;
+        this.code = code;
+        this.message = message;
+    }
+
+    @Override
+    public HttpStatus getStatus() {
+        return status;
+    }
+
+    @Override
+    public String getCode() {
+        return code;
+    }
+
+    @Override
+    public String getMessage() {
+        return message;
+    }
+}`,
+'sales/exception/SoldOutException.java':
+`package com.ssafy.hotelpms.sales.exception;
+
+import com.ssafy.hotelpms.common.exception.CustomException;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.stream.Collectors;
+
+public class SoldOutException extends CustomException {
+
+    private final List<LocalDate> soldOutDates;
+
+    public SoldOutException(String roomTypeCode, List<LocalDate> soldOutDates) {
+        super(SalesErrorCode.SOLD_OUT, message(roomTypeCode, soldOutDates));
+        this.soldOutDates = List.copyOf(soldOutDates);
+    }
+
+    public List<LocalDate> getSoldOutDates() {
+        return soldOutDates;
+    }
+
+    private static String message(String roomTypeCode, List<LocalDate> dates) {
+        String days = dates.stream()
+                .map(date -> date.getMonthValue() + "/" + date.getDayOfMonth())
+                .collect(Collectors.joining(", "));
+        return days + " " + roomTypeCode + "가 모두 팔려 바꿀 수 없습니다.";
+    }
+}`,
+'sales/reservation/service/ReservationService.java':
+`package com.ssafy.hotelpms.sales.reservation.service;
+
+import com.ssafy.hotelpms.common.auth.dto.LoginUser;
+import com.ssafy.hotelpms.common.exception.CustomException;
+import com.ssafy.hotelpms.sales.exception.SalesErrorCode;
+import com.ssafy.hotelpms.sales.reservation.domain.Reservation;
+import com.ssafy.hotelpms.sales.reservation.dto.ReservationDetail;
+import com.ssafy.hotelpms.sales.reservation.repository.ReservationRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@Transactional(readOnly = true)
+public class ReservationService {
+
+    private final ReservationRepository reservationRepository;
+
+    public ReservationService(ReservationRepository reservationRepository) {
+        this.reservationRepository = reservationRepository;
+    }
+
+    public ReservationDetail getReservation(String reservationNo) {
+        Reservation reservation = reservationRepository.findByReservationNo(reservationNo)
+                .orElseThrow(() -> new CustomException(SalesErrorCode.RESERVATION_NOT_FOUND));
+        return ReservationDetail.from(reservation);
+    }
+
+    @Transactional
+    public void cancel(long reservationId, LoginUser user) {
+        Reservation reservation = reservationRepository.findById(reservationId)
+                .orElseThrow(() -> new CustomException(SalesErrorCode.RESERVATION_NOT_FOUND));
+        if (!reservation.isCancellable()) {
+            throw new CustomException(SalesErrorCode.INVALID_STATUS, "체크인한 예약은 취소할 수 없습니다.");
+        }
+        reservation.cancel(user.id());
+    }
+}`,
+'sales/reservation/controller/ReservationController.java':
+`package com.ssafy.hotelpms.sales.reservation.controller;
+
+import com.ssafy.hotelpms.common.auth.dto.LoginUser;
+import com.ssafy.hotelpms.common.auth.resolver.CurrentUser;
+import com.ssafy.hotelpms.common.response.BaseResponse;
+import com.ssafy.hotelpms.sales.reservation.dto.ReservationDetail;
+import com.ssafy.hotelpms.sales.reservation.service.ReservationService;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/reservations")
+public class ReservationController {
+
+    private final ReservationService reservationService;
+
+    public ReservationController(ReservationService reservationService) {
+        this.reservationService = reservationService;
+    }
+
+    @GetMapping("/{reservationNo}")
+    public BaseResponse<ReservationDetail> getReservation(@PathVariable String reservationNo) {
+        return BaseResponse.success(reservationService.getReservation(reservationNo));
+    }
+
+    @PostMapping("/{reservationId}/cancel")
+    public BaseResponse<Void> cancel(@PathVariable long reservationId, @CurrentUser LoginUser user) {
+        reservationService.cancel(reservationId, user);
+        return BaseResponse.voidSuccess();
+    }
+}`,
+'common/auth/domain/Role.java':
+`package com.ssafy.hotelpms.common.auth.domain;
+
+public enum Role {
+    ADMIN,
+    HOUSEKEEPING,
+    SYSTEM
+}`,
+'common/auth/dto/LoginUser.java':
+`package com.ssafy.hotelpms.common.auth.dto;
+
+import com.ssafy.hotelpms.common.auth.domain.AppUser;
+import com.ssafy.hotelpms.common.auth.domain.Role;
+import java.io.Serializable;
+
+public record LoginUser(long id, String loginId, String name, Role role) implements Serializable {
+
+    public static final String SESSION_KEY = "LOGIN_USER";
+
+    public static LoginUser from(AppUser user) {
+        return new LoginUser(user.getId(), user.getLoginId(), user.getName(), user.getRole());
+    }
+}`,
+'common/auth/exception/AuthErrorCode.java':
+`package com.ssafy.hotelpms.common.auth.exception;
+
+import com.ssafy.hotelpms.common.exception.ErrorCode;
+import org.springframework.http.HttpStatus;
+
+public enum AuthErrorCode implements ErrorCode {
+
+    UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "A001", "로그인이 필요합니다."),
+    FORBIDDEN(HttpStatus.FORBIDDEN, "A002", "권한이 없습니다."),
+    LOGIN_FAILED(HttpStatus.UNAUTHORIZED, "A003", "아이디 또는 비밀번호가 올바르지 않습니다.");
+
+    private final HttpStatus status;
+    private final String code;
+    private final String message;
+
+    AuthErrorCode(HttpStatus status, String code, String message) {
+        this.status = status;
+        this.code = code;
+        this.message = message;
+    }
+
+    @Override
+    public HttpStatus getStatus() {
+        return status;
+    }
+
+    @Override
+    public String getCode() {
+        return code;
+    }
+
+    @Override
+    public String getMessage() {
+        return message;
+    }
+}`,
+'common/auth/filter/FilterErrorWriter.java':
+`package com.ssafy.hotelpms.common.auth.filter;
+
+import com.ssafy.hotelpms.common.exception.ErrorCode;
+import com.ssafy.hotelpms.common.response.BaseResponse;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import org.springframework.http.MediaType;
+import org.springframework.stereotype.Component;
+import tools.jackson.databind.json.JsonMapper;
+
+@Component
+public class FilterErrorWriter {
+
+    private final JsonMapper jsonMapper;
+
+    public FilterErrorWriter(JsonMapper jsonMapper) {
+        this.jsonMapper = jsonMapper;
+    }
+
+    public void write(HttpServletResponse response, ErrorCode errorCode) throws IOException {
+        response.setStatus(errorCode.getStatus().value());
+        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+        response.getWriter().write(jsonMapper.writeValueAsString(BaseResponse.fail(errorCode)));
+    }
+}`,
+'common/auth/filter/AuthFilter.java':
+`package com.ssafy.hotelpms.common.auth.filter;
+
+import com.ssafy.hotelpms.common.auth.dto.LoginUser;
+import com.ssafy.hotelpms.common.auth.exception.AuthErrorCode;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
+import java.io.IOException;
+import org.springframework.web.filter.OncePerRequestFilter;
+
+public class AuthFilter extends OncePerRequestFilter {
+
+    private static final String LOGIN_PATH = "/api/auth/login";
+    private static final String OTA_PATH = "/api/ota/";
+
+    private final FilterErrorWriter errorWriter;
+
+    public AuthFilter(FilterErrorWriter errorWriter) {
+        this.errorWriter = errorWriter;
+    }
+
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        String path = request.getRequestURI();
+        return path.equals(LOGIN_PATH) || path.startsWith(OTA_PATH);
+    }
+
+    @Override
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+            throws ServletException, IOException {
+        HttpSession session = request.getSession(false);
+        if (session == null || session.getAttribute(LoginUser.SESSION_KEY) == null) {
+            errorWriter.write(response, AuthErrorCode.UNAUTHORIZED);
+            return;
+        }
+        chain.doFilter(request, response);
+    }
+}`,
+'common/auth/interceptor/AllowRoles.java':
+`package com.ssafy.hotelpms.common.auth.interceptor;
+
+import com.ssafy.hotelpms.common.auth.domain.Role;
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
+
+@Target({ElementType.METHOD, ElementType.TYPE})
+@Retention(RetentionPolicy.RUNTIME)
+public @interface AllowRoles {
+
+    Role[] value();
+}`,
+'common/auth/interceptor/RoleInterceptor.java':
+`package com.ssafy.hotelpms.common.auth.interceptor;
+
+import com.ssafy.hotelpms.common.auth.domain.Role;
+import com.ssafy.hotelpms.common.auth.dto.LoginUser;
+import com.ssafy.hotelpms.common.auth.exception.AuthErrorCode;
+import com.ssafy.hotelpms.common.exception.CustomException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.util.Set;
+import org.springframework.web.method.HandlerMethod;
+import org.springframework.web.servlet.HandlerInterceptor;
+
+public class RoleInterceptor implements HandlerInterceptor {
+
+    @Override
+    public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
+        if (!(handler instanceof HandlerMethod method)) {
+            return true;
+        }
+        LoginUser user = (LoginUser) request.getSession(false).getAttribute(LoginUser.SESSION_KEY);
+        if (user.role() != Role.ADMIN && !allowedRoles(method).contains(user.role())) {
+            throw new CustomException(AuthErrorCode.FORBIDDEN);
+        }
+        return true;
+    }
+
+    private Set<Role> allowedRoles(HandlerMethod method) {
+        AllowRoles allowRoles = method.getMethodAnnotation(AllowRoles.class);
+        if (allowRoles == null) {
+            allowRoles = method.getBeanType().getAnnotation(AllowRoles.class);
+        }
+        return allowRoles == null ? Set.of() : Set.of(allowRoles.value());
+    }
+}`,
+'common/auth/resolver/CurrentUser.java':
+`package com.ssafy.hotelpms.common.auth.resolver;
+
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
+
+@Target(ElementType.PARAMETER)
+@Retention(RetentionPolicy.RUNTIME)
+public @interface CurrentUser {
+}`,
+'common/auth/resolver/CurrentUserArgumentResolver.java':
+`package com.ssafy.hotelpms.common.auth.resolver;
+
+import com.ssafy.hotelpms.common.auth.dto.LoginUser;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
+import org.springframework.core.MethodParameter;
+import org.springframework.web.bind.support.WebDataBinderFactory;
+import org.springframework.web.context.request.NativeWebRequest;
+import org.springframework.web.method.support.HandlerMethodArgumentResolver;
+import org.springframework.web.method.support.ModelAndViewContainer;
+
+public class CurrentUserArgumentResolver implements HandlerMethodArgumentResolver {
+
+    @Override
+    public boolean supportsParameter(MethodParameter parameter) {
+        return parameter.hasParameterAnnotation(CurrentUser.class)
+                && parameter.getParameterType() == LoginUser.class;
+    }
+
+    @Override
+    public Object resolveArgument(MethodParameter parameter, ModelAndViewContainer mavContainer,
+            NativeWebRequest webRequest, WebDataBinderFactory binderFactory) {
+        HttpServletRequest request = webRequest.getNativeRequest(HttpServletRequest.class);
+        HttpSession session = request.getSession(false);
+        return session == null ? null : session.getAttribute(LoginUser.SESSION_KEY);
+    }
+}`,
+'common/config/WebConfig.java':
+`package com.ssafy.hotelpms.common.config;
+
+import com.ssafy.hotelpms.common.auth.filter.AuthFilter;
+import com.ssafy.hotelpms.common.auth.filter.FilterErrorWriter;
+import com.ssafy.hotelpms.common.auth.interceptor.RoleInterceptor;
+import com.ssafy.hotelpms.common.auth.resolver.CurrentUserArgumentResolver;
+import java.util.List;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.web.method.support.HandlerMethodArgumentResolver;
+import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+
+@Configuration
+public class WebConfig implements WebMvcConfigurer {
+
+    @Bean
+    public FilterRegistrationBean<AuthFilter> authFilter(FilterErrorWriter errorWriter) {
+        FilterRegistrationBean<AuthFilter> registration = new FilterRegistrationBean<>(new AuthFilter(errorWriter));
+        registration.addUrlPatterns("/api/*");
+        registration.setOrder(1);
+        return registration;
+    }
+
+    @Override
+    public void addInterceptors(InterceptorRegistry registry) {
+        registry.addInterceptor(new RoleInterceptor())
+                .addPathPatterns("/api/**")
+                .excludePathPatterns("/api/auth/login", "/api/ota/**");
+    }
+
+    @Override
+    public void addArgumentResolvers(List<HandlerMethodArgumentResolver> resolvers) {
+        resolvers.add(new CurrentUserArgumentResolver());
+    }
+}`,
+'common/auth/controller/AuthController.java':
+`package com.ssafy.hotelpms.common.auth.controller;
+
+import com.ssafy.hotelpms.common.auth.domain.Role;
+import com.ssafy.hotelpms.common.auth.dto.LoginRequest;
+import com.ssafy.hotelpms.common.auth.dto.LoginUser;
+import com.ssafy.hotelpms.common.auth.interceptor.AllowRoles;
+import com.ssafy.hotelpms.common.auth.resolver.CurrentUser;
+import com.ssafy.hotelpms.common.auth.service.AuthService;
+import com.ssafy.hotelpms.common.response.BaseResponse;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
+import jakarta.validation.Valid;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/auth")
+@AllowRoles(Role.HOUSEKEEPING)
+public class AuthController {
+
+    private final AuthService authService;
+
+    public AuthController(AuthService authService) {
+        this.authService = authService;
+    }
+
+    @PostMapping("/login")
+    public BaseResponse<LoginUser> login(@RequestBody @Valid LoginRequest body, HttpServletRequest request) {
+        LoginUser user = authService.login(body.loginId(), body.password());
+        invalidate(request.getSession(false));
+        request.getSession(true).setAttribute(LoginUser.SESSION_KEY, user);
+        return BaseResponse.success(user);
+    }
+
+    @PostMapping("/logout")
+    public BaseResponse<Void> logout(HttpServletRequest request) {
+        invalidate(request.getSession(false));
+        return BaseResponse.voidSuccess();
+    }
+
+    @GetMapping("/me")
+    public BaseResponse<LoginUser> me(@CurrentUser LoginUser user) {
+        return BaseResponse.success(user);
+    }
+
+    private void invalidate(HttpSession session) {
+        if (session != null) {
+            session.invalidate();
+        }
+    }
+}`,
+'common/auth/dto/LoginRequest.java':
+`package com.ssafy.hotelpms.common.auth.dto;
+
+import jakarta.validation.constraints.NotBlank;
+
+public record LoginRequest(
+        @NotBlank(message = "아이디를 입력하십시오") String loginId,
+        @NotBlank(message = "비밀번호를 입력하십시오") String password) {
+}`,
+'common/auth/service/AuthService.java':
+`package com.ssafy.hotelpms.common.auth.service;
+
+import com.ssafy.hotelpms.common.auth.domain.AppUser;
+import com.ssafy.hotelpms.common.auth.dto.LoginUser;
+import com.ssafy.hotelpms.common.auth.exception.AuthErrorCode;
+import com.ssafy.hotelpms.common.auth.repository.AppUserRepository;
+import com.ssafy.hotelpms.common.exception.CustomException;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@Transactional(readOnly = true)
+public class AuthService {
+
+    private final AppUserRepository appUserRepository;
+    private final PasswordEncoder passwordEncoder;
+
+    public AuthService(AppUserRepository appUserRepository, PasswordEncoder passwordEncoder) {
+        this.appUserRepository = appUserRepository;
+        this.passwordEncoder = passwordEncoder;
+    }
+
+    public LoginUser login(String loginId, String password) {
+        return appUserRepository.findByLoginId(loginId)
+                .filter(AppUser::canLogin)
+                .filter(user -> passwordEncoder.matches(password, user.getPasswordHash()))
+                .map(LoginUser::from)
+                .orElseThrow(() -> new CustomException(AuthErrorCode.LOGIN_FAILED));
+    }
+}`,
+'common/auth/domain/AppUser.java':
+`package com.ssafy.hotelpms.common.auth.domain;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
+@Entity
+@Table(name = "app_user")
+public class AppUser {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false, unique = true, length = 30)
+    private String loginId;
+
+    @Column(length = 100)
+    private String passwordHash;
+
+    @Column(nullable = false, length = 50)
+    private String name;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 15)
+    private Role role;
+
+    @Column(nullable = false)
+    private boolean active;
+
+    protected AppUser() {
+    }
+
+    public boolean canLogin() {
+        return active && role != Role.SYSTEM && passwordHash != null;
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public String getLoginId() {
+        return loginId;
+    }
+
+    public String getPasswordHash() {
+        return passwordHash;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public Role getRole() {
+        return role;
+    }
+
+    public boolean isActive() {
+        return active;
+    }
+}`,
+'common/auth/repository/AppUserRepository.java':
+`package com.ssafy.hotelpms.common.auth.repository;
+
+import com.ssafy.hotelpms.common.auth.domain.AppUser;
+import java.util.Optional;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+public interface AppUserRepository extends JpaRepository<AppUser, Long> {
+
+    Optional<AppUser> findByLoginId(String loginId);
+}`,
+'common/audit/domain/AuditLog.java':
+`package com.ssafy.hotelpms.common.audit.domain;
+
+import com.ssafy.hotelpms.common.audit.dto.AuditActor;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import java.time.OffsetDateTime;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
+@Entity
+@Table(name = "audit_log")
+public class AuditLog {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 10, updatable = false)
+    private ActorType actorType;
+
+    @Column(updatable = false)
+    private Long actorId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 30, updatable = false)
+    private AuditAction action;
+
+    @Column(nullable = false, length = 30, updatable = false)
+    private String targetType;
+
+    @Column(nullable = false, updatable = false)
+    private long targetId;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(updatable = false)
+    private String before;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(updatable = false)
+    private String after;
+
+    @Column(updatable = false)
+    private String reason;
+
+    @Column(nullable = false, updatable = false)
+    private OffsetDateTime createdAt;
+
+    protected AuditLog() {
+    }
+
+    public AuditLog(AuditActor actor, AuditAction action, String targetType, long targetId,
+            String before, String after, String reason, OffsetDateTime createdAt) {
+        this.actorType = actor.type();
+        this.actorId = actor.id();
+        this.action = action;
+        this.targetType = targetType;
+        this.targetId = targetId;
+        this.before = before;
+        this.after = after;
+        this.reason = reason;
+        this.createdAt = createdAt;
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public ActorType getActorType() {
+        return actorType;
+    }
+
+    public Long getActorId() {
+        return actorId;
+    }
+
+    public AuditAction getAction() {
+        return action;
+    }
+
+    public String getTargetType() {
+        return targetType;
+    }
+
+    public long getTargetId() {
+        return targetId;
+    }
+
+    public String getBefore() {
+        return before;
+    }
+
+    public String getAfter() {
+        return after;
+    }
+
+    public String getReason() {
+        return reason;
+    }
+
+    public OffsetDateTime getCreatedAt() {
+        return createdAt;
+    }
+}`,
+'common/audit/domain/AuditAction.java':
+`package com.ssafy.hotelpms.common.audit.domain;
+
+public enum AuditAction {
+    CREATE,
+    UPDATE,
+    STATUS_CHANGE,
+    APPROVE,
+    REJECT,
+    VIEW_PII,
+    WAIVE_PENALTY,
+    RELEASE,
+    CANCEL_HOTEL_FAULT
+}`,
+'common/audit/domain/ActorType.java':
+`package com.ssafy.hotelpms.common.audit.domain;
+
+public enum ActorType {
+    USER,
+    SYSTEM,
+    OTA,
+    AI
+}`,
+'common/audit/dto/AuditActor.java':
+`package com.ssafy.hotelpms.common.audit.dto;
+
+import com.ssafy.hotelpms.common.audit.domain.ActorType;
+
+public record AuditActor(ActorType type, Long id) {
+
+    public AuditActor {
+        boolean needsId = type == ActorType.USER || type == ActorType.SYSTEM;
+        if (needsId != (id != null)) {
+            throw new IllegalArgumentException(type + " actor id mismatch: " + id);
+        }
+    }
+
+    public static AuditActor user(long id) {
+        return new AuditActor(ActorType.USER, id);
+    }
+
+    public static AuditActor system(long id) {
+        return new AuditActor(ActorType.SYSTEM, id);
+    }
+
+    public static AuditActor ota() {
+        return new AuditActor(ActorType.OTA, null);
+    }
+
+    public static AuditActor ai() {
+        return new AuditActor(ActorType.AI, null);
+    }
+}`,
+'common/audit/dto/AuditEntry.java':
+`package com.ssafy.hotelpms.common.audit.dto;
+
+import com.ssafy.hotelpms.common.audit.domain.AuditAction;
+
+public record AuditEntry(
+        AuditActor actor,
+        AuditAction action,
+        String targetType,
+        long targetId,
+        Object before,
+        Object after,
+        String reason) {
+}`,
+'common/audit/repository/AuditLogRepository.java':
+`package com.ssafy.hotelpms.common.audit.repository;
+
+import com.ssafy.hotelpms.common.audit.domain.AuditLog;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+public interface AuditLogRepository extends JpaRepository<AuditLog, Long> {
+}`,
+'common/audit/service/AuditLogService.java':
+`package com.ssafy.hotelpms.common.audit.service;
+
+import com.ssafy.hotelpms.common.audit.domain.AuditLog;
+import com.ssafy.hotelpms.common.audit.dto.AuditEntry;
+import com.ssafy.hotelpms.common.audit.repository.AuditLogRepository;
+import com.ssafy.hotelpms.common.privacy.PersonalInfoMasker;
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Locale;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
+
+@Service
+public class AuditLogService {
+
+    private final AuditLogRepository auditLogRepository;
+    private final JsonMapper jsonMapper;
+
+    public AuditLogService(AuditLogRepository auditLogRepository, JsonMapper jsonMapper) {
+        this.auditLogRepository = auditLogRepository;
+        this.jsonMapper = jsonMapper;
+    }
+
+    @Transactional
+    public void record(AuditEntry entry) {
+        auditLogRepository.save(new AuditLog(
+                entry.actor(),
+                entry.action(),
+                entry.targetType(),
+                entry.targetId(),
+                toMaskedJson(entry.before()),
+                toMaskedJson(entry.after()),
+                entry.reason(),
+                OffsetDateTime.now()));
+    }
+
+    private String toMaskedJson(Object value) {
+        if (value == null) {
+            return null;
+        }
+        JsonNode node = jsonMapper.valueToTree(value);
+        mask(node);
+        return jsonMapper.writeValueAsString(node);
+    }
+
+    private void mask(JsonNode node) {
+        if (node instanceof ObjectNode object) {
+            for (String name : List.copyOf(object.propertyNames())) {
+                JsonNode value = object.get(name);
+                if (value.isString()) {
+                    object.put(name, maskByName(name, value.stringValue()));
+                }
+            }
+        }
+        node.values().forEach(this::mask);
+    }
+
+    private String maskByName(String name, String value) {
+        String key = name.toLowerCase(Locale.ROOT);
+        if (key.contains("phone")) {
+            return PersonalInfoMasker.maskPhone(value);
+        }
+        if (key.contains("email")) {
+            return PersonalInfoMasker.maskEmail(value);
+        }
+        return value;
+    }
+}`,
+'common/privacy/PersonalInfoMasker.java':
+`package com.ssafy.hotelpms.common.privacy;
+
+public final class PersonalInfoMasker {
+
+    private static final String KOREA_CODE = "82";
+    private static final int PHONE_HEAD = 3;
+    private static final int PHONE_TAIL = 4;
+    private static final int EMAIL_VISIBLE = 2;
+
+    private PersonalInfoMasker() {
+    }
+
+    public static String maskPhone(String phone) {
+        if (phone == null || phone.isBlank()) {
+            return phone;
+        }
+        String digits = phone.replaceAll("\\\\D", "");
+        if (phone.strip().startsWith("+" + KOREA_CODE)) {
+            digits = "0" + digits.substring(KOREA_CODE.length());
+        }
+        if (digits.length() <= PHONE_HEAD + PHONE_TAIL) {
+            return "*".repeat(digits.length());
+        }
+        return digits.substring(0, PHONE_HEAD) + "-****-" + digits.substring(digits.length() - PHONE_TAIL);
+    }
+
+    public static String maskEmail(String email) {
+        if (email == null || email.isBlank()) {
+            return email;
+        }
+        int at = email.indexOf('@');
+        if (at <= 0) {
+            return "***";
+        }
+        int visible = Math.min(EMAIL_VISIBLE, at);
+        return email.substring(0, visible) + "***" + email.substring(at);
+    }
+}`,
+'common/config/AppConfig.java':
+`package com.ssafy.hotelpms.common.config;
+
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+
+@Configuration
+public class AppConfig {
+
+    @Bean
+    public PasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder();
+    }
+}`,
+'operations/housekeeping/controller/HousekeepingTaskController.java':
+`package com.ssafy.hotelpms.operations.housekeeping.controller;
+
+import com.ssafy.hotelpms.common.auth.domain.Role;
+import com.ssafy.hotelpms.common.auth.dto.LoginUser;
+import com.ssafy.hotelpms.common.auth.interceptor.AllowRoles;
+import com.ssafy.hotelpms.common.auth.resolver.CurrentUser;
+import com.ssafy.hotelpms.common.response.BaseResponse;
+import com.ssafy.hotelpms.operations.housekeeping.dto.MyTaskResponse;
+import com.ssafy.hotelpms.operations.housekeeping.service.HousekeepingTaskService;
+import java.util.List;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/housekeeping-tasks")
+public class HousekeepingTaskController {
+
+    private final HousekeepingTaskService housekeepingTaskService;
+
+    public HousekeepingTaskController(HousekeepingTaskService housekeepingTaskService) {
+        this.housekeepingTaskService = housekeepingTaskService;
+    }
+
+    @GetMapping("/mine")
+    @AllowRoles(Role.HOUSEKEEPING)
+    public BaseResponse<List<MyTaskResponse>> myTasks(@CurrentUser LoginUser user) {
+        return BaseResponse.success(housekeepingTaskService.findMyTasks(user.id()));
+    }
+
+    @PostMapping("/{taskId}/assign")
+    public BaseResponse<Void> assign(@PathVariable long taskId) {
+        return BaseResponse.voidSuccess();
+    }
+}`,
+'pom.xml':
+`<dependency>
+    <groupId>org.springframework.security</groupId>
+    <artifactId>spring-security-crypto</artifactId>
+</dependency>`,
+'application.yml':
+`server:
+  port: 8080
+  servlet:
+    session:
+      cookie:
+        http-only: true
+        same-site: lax`
+};
+
+var BASE='backend/src/main/java/com/ssafy/hotelpms/';
+var KW='package import public private protected static final abstract class interface enum record extends implements new return throw throws if else for while try catch void int long boolean char byte short double float this super null true false';
+var KWS={};KW.split(' ').forEach(function(k){KWS[k]=1});
+function h(t){return t.replace(/[&<>]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;'}[c]})}
+function hlJava(src){
+  var re=/(\/\*[\s\S]*?\*\/)|(\/\/[^\n]*)|("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')|(@[A-Za-z]\w*)|(\b\d[\d_]*L?\b)|([A-Za-z_]\w*)/g;
+  var out='',last=0,m,prev='';
+  while((m=re.exec(src))){
+    out+=h(src.slice(last,m.index));last=re.lastIndex;
+    var t=m[0];
+    if(m[1]||m[2])out+='<span class="t-c">'+h(t)+'</span>';
+    else if(m[3])out+='<span class="t-s">'+h(t)+'</span>';
+    else if(m[4])out+='<span class="t-a">'+h(t)+'</span>';
+    else if(m[5])out+='<span class="t-n">'+t+'</span>';
+    else{
+      var after=src.slice(last).match(/^\s*(\(|<[^;{()]*>\s*\()?/)[0];
+      if(KWS[t])out+='<span class="t-k">'+t+'</span>';
+      else if(/^[A-Z][A-Z0-9_]+$/.test(t)&&t.length>1)out+='<span class="t-ec">'+t+'</span>';
+      else if(/^[A-Z]/.test(t))out+='<span class="t-t">'+t+'</span>';
+      else if(/\($/.test(after)&&prev!=='new'&&!/\.\s*$/.test(src.slice(0,m.index)))out+='<span class="t-m">'+t+'</span>';
+      else out+=t;
+      prev=t;continue;
+    }
+    prev='';
+  }
+  return out+h(src.slice(last));
+}
+function hlJson(src){
+  return h(src).replace(/("(?:[^"\\]|\\.)*")(\s*:)?|\b(\d+)\b|\b(null|true|false)\b/g,function(all,s,colon,n,k){
+    if(s)return colon?'<span class="t-p">'+s+'</span>'+colon:'<span class="t-s">'+s+'</span>';
+    if(n)return '<span class="t-n">'+n+'</span>';
+    return '<span class="t-k">'+k+'</span>';
+  });
+}
+function hlXml(src){
+  return h(src).replace(/(&lt;\/?)([\w.-]+)/g,'$1<span class="t-k">$2</span>');
+}
+function hlYaml(src){
+  return h(src).split('\n').map(function(l){
+    return l.replace(/^(\s*)([\w.-]+)(:)/,'$1<span class="t-p">$2</span>$3');
+  }).join('\n');
+}
+function kindOf(p,code){
+  if(/\.json$/.test(p))return['j','{}'];
+  if(/\.xml$/.test(p))return['g','M'];
+  if(/\.yml$/.test(p))return['g','Y'];
+  if(/Exception\.java$/.test(p))return['x','X'];
+  if(/^\s*public @interface /m.test(code))return['a','@'];
+  if(/^\s*public interface /m.test(code))return['i','I'];
+  if(/^\s*public enum /m.test(code))return['e','E'];
+  if(/^\s*public record /m.test(code))return['r','R'];
+  return['c','C'];
+}
+function crumbOf(p){
+  if(/\.json$/.test(p))return 'Response › <b>'+h(p)+'</b>';
+  if(/\.xml$/.test(p))return 'backend › <b>pom.xml</b> › dependencies';
+  if(/\.yml$/.test(p))return 'backend › src › main › resources › <b>application.yml</b>';
+  var parts=(BASE+p).split('/');
+  return parts.slice(0,-1).map(h).join(' › ')+' › <b>'+h(parts[parts.length-1])+'</b>';
+}
+function render(p,code){
+  if(/\.json$/.test(p))return hlJson(code);
+  if(/\.xml$/.test(p))return hlXml(code);
+  if(/\.yml$/.test(p))return hlYaml(code);
+  return hlJava(code);
+}
+function copyText(text,btn){
+  var done=function(){btn.textContent='복사됨';setTimeout(function(){btn.textContent='복사'},1500)};
+  var fb=function(){var t=document.createElement('textarea');t.value=text;document.body.appendChild(t);t.select();try{document.execCommand('copy')}catch(e){}document.body.removeChild(t);done()};
+  try{navigator.clipboard.writeText(text).then(done,fb)}catch(e){fb()}
+}
+[].slice.call(document.querySelectorAll('.ide')).forEach(function(box){
+  var paths=box.getAttribute('data-files').split(','),cur=0;
+  var bar=document.createElement('div');bar.className='ide-bar';
+  var tabs=document.createElement('div');tabs.className='ide-tabs';tabs.setAttribute('role','tablist');
+  var copy=document.createElement('button');copy.type='button';copy.className='ide-copy';copy.textContent='복사';
+  copy.addEventListener('click',function(){copyText(SRC[paths[cur]]||'',copy)});
+  var crumb=document.createElement('div');crumb.className='ide-crumb';
+  var body=document.createElement('div');body.className='ide-body';body.setAttribute('role','tabpanel');body.tabIndex=0;
+  var btns=paths.map(function(p,i){
+    var code=SRC[p]||'',k=kindOf(p,code);
+    var b=document.createElement('button');b.type='button';b.className='ide-tab';b.setAttribute('role','tab');
+    b.innerHTML='<span class="ico '+k[0]+'">'+k[1]+'</span>'+h(p.split('/').pop());
+    b.addEventListener('click',function(){show(i)});
+    b.addEventListener('keydown',function(e){
+      if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();var n=(i+(e.key==='ArrowRight'?1:-1)+paths.length)%paths.length;show(n);btns[n].focus();}
+    });
+    tabs.appendChild(b);return b;
+  });
+  function show(i){
+    cur=i;
+    var p=paths[i],code=SRC[p]||'',n=code.split('\n').length,ln='';
+    for(var j=1;j<=n;j++)ln+=j+'\n';
+    btns.forEach(function(b,j){b.setAttribute('aria-selected',j===i?'true':'false');b.tabIndex=j===i?0:-1});
+    crumb.innerHTML=crumbOf(p);
+    body.innerHTML='<div class="ide-code"><div class="ide-ln">'+ln.trim()+'</div><div class="ide-src">'+render(p,code)+'</div></div>';
+    body.scrollTop=0;
+  }
+  bar.appendChild(tabs);bar.appendChild(copy);
+  box.appendChild(bar);box.appendChild(crumb);box.appendChild(body);show(0);
+});
+})();
+</script>
+</body>
+</html>
