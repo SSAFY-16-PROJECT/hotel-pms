@@ -1,0 +1,26 @@
+package com.ssafy.hotelpms.operations.exception;
+
+import com.ssafy.hotelpms.common.exception.ErrorCode;
+import lombok.Getter;
+import org.springframework.http.HttpStatus;
+
+@Getter
+public enum OperationsErrorCode implements ErrorCode {
+
+    ROOM_TYPE_LOCKED_BY_ASSIGNMENT(HttpStatus.UNPROCESSABLE_CONTENT, "O057",
+            "배정된 예약이 있어 타입을 바꿀 수 없습니다"),
+    ROOM_TYPE_LOCKED_BY_OOO(HttpStatus.UNPROCESSABLE_CONTENT, "O058",
+            "고장 기간이 잡혀 있어 타입을 바꿀 수 없습니다"),
+    ROOM_DEACTIVATE_BLOCKED(HttpStatus.UNPROCESSABLE_CONTENT, "O059",
+            "배정된 예약이나 고장 기간이 있어 사용을 끌 수 없습니다. 오래 못 쓰는 방은 고장으로 처리하십시오.");
+
+    private final HttpStatus status;
+    private final String code;
+    private final String message;
+
+    OperationsErrorCode(HttpStatus status, String code, String message) {
+        this.status = status;
+        this.code = code;
+        this.message = message;
+    }
+}

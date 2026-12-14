@@ -51,4 +51,27 @@ public class Room {
 
     @Version
     private int version;
+
+    public static Room create(String roomNo, short floor, long roomTypeId, List<String> features, String memo,
+            boolean active) {
+        Room room = new Room();
+        room.roomNo = roomNo;
+        room.floor = floor;
+        room.roomTypeId = roomTypeId;
+        room.hkStatus = HkStatus.DIRTY;
+        room.features = new ArrayList<>(features);
+        room.memo = memo;
+        room.active = active;
+        return room;
+    }
+
+    public void update(String roomNo, short floor, long roomTypeId, List<String> features, String memo,
+            boolean active) {
+        this.roomNo = roomNo;
+        this.floor = floor;
+        this.roomTypeId = roomTypeId;
+        this.features = new ArrayList<>(features);
+        this.memo = memo;
+        this.active = active;
+    }
 }
