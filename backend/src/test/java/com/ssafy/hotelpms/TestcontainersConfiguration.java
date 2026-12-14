@@ -1,5 +1,6 @@
 package com.ssafy.hotelpms;
 
+import org.springframework.boot.flyway.autoconfigure.FlywayConfigurationCustomizer;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
@@ -13,6 +14,11 @@ public class TestcontainersConfiguration {
     @ServiceConnection
     PostgreSQLContainer postgresContainer() {
         return new PostgreSQLContainer(DockerImageName.parse("postgres:17"));
+    }
+
+    @Bean
+    FlywayConfigurationCustomizer migrationOnly() {
+        return configuration -> configuration.locations("classpath:db/migration");
     }
 
 }

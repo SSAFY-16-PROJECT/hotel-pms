@@ -19,6 +19,7 @@ spring:
           time_zone: Asia/Seoul
   flyway:
     schemas: ota
+    locations: classpath:db/migration,classpath:db/seed
     default-schema: ota
   jackson:
     time-zone: Asia/Seoul
