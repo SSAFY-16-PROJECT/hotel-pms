@@ -4,7 +4,7 @@ import * as authApi from '@/api/auth'
 
 const FIRST_PAGE = { ADMIN: '/front', HOUSEKEEPING: '/hk' }
 
-export const ROLE_LABEL = { ADMIN: '관리자', HOUSEKEEPING: '하우스키핑' }
+export const ROLE_LABEL = { ADMIN: '관리자', HOUSEKEEPING: '하우스키핑', SYSTEM: '시스템' }
 
 export const useAuthStore = defineStore('auth', () => {
   const user = ref(null)

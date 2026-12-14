@@ -1,11 +1,12 @@
 <!-- COM-01 공통 레이아웃 -->
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Button from 'primevue/button'
 import Menu from 'primevue/menu'
 import { formatBusinessDate } from '../format'
 import { ROLE_LABEL, useAuthStore } from '@/stores/auth'
+import { useHotelStore } from '@/stores/hotel'
 
 const MENU = [
   {
@@ -43,7 +44,8 @@ const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 
-const businessDate = ref(null)
+const hotel = useHotelStore()
+const businessDate = computed(() => hotel.setting?.currentBusinessDate ?? null)
 const badges = ref({})
 const userMenu = ref(null)
 
@@ -58,6 +60,10 @@ function isActive(item) {
   const base = item.match ?? item.to
   return route.path === base || route.path.startsWith(`${base}/`)
 }
+
+onMounted(() => {
+  hotel.load().catch(() => {})
+})
 
 async function logout() {
   await auth.logout()

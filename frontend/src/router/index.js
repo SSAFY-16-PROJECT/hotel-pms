@@ -25,6 +25,15 @@ const router = createRouter({
       meta: { roles: ['ADMIN'] },
       children: [
         { path: '', redirect: () => useAuthStore().firstPage },
+        {
+          path: 'settings',
+          component: () => import('@/views/settings/SettingsView.vue'),
+          children: [
+            { path: '', redirect: '/settings/hotel' },
+            { path: 'hotel', component: () => import('@/views/settings/SettingsHotelView.vue') },
+            { path: 'users', component: () => import('@/views/settings/SettingsUsersView.vue') },
+          ],
+        },
         ...devRoutes,
         { path: ':pathMatch(.*)*', component: () => import('@/views/NotFoundView.vue') },
       ],
