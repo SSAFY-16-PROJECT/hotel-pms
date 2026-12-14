@@ -12,7 +12,15 @@ public enum OperationsErrorCode implements ErrorCode {
     ROOM_TYPE_LOCKED_BY_OOO(HttpStatus.UNPROCESSABLE_CONTENT, "O058",
             "고장 기간이 잡혀 있어 타입을 바꿀 수 없습니다"),
     ROOM_DEACTIVATE_BLOCKED(HttpStatus.UNPROCESSABLE_CONTENT, "O059",
-            "배정된 예약이나 고장 기간이 있어 사용을 끌 수 없습니다. 오래 못 쓰는 방은 고장으로 처리하십시오.");
+            "배정된 예약이나 고장 기간이 있어 사용을 끌 수 없습니다. 오래 못 쓰는 방은 고장으로 처리하십시오."),
+    OOO_HAS_ASSIGNMENT(HttpStatus.UNPROCESSABLE_CONTENT, "O060",
+            "배정된 예약을 먼저 다른 호실로 옮기십시오"),
+    OOO_OVERLAP(HttpStatus.UNPROCESSABLE_CONTENT, "O061",
+            "이미 고장 기간이 잡혀 있습니다"),
+    ROOM_INACTIVE(HttpStatus.UNPROCESSABLE_CONTENT, "O062",
+            "사용하지 않는 호실입니다"),
+    OOO_ALREADY_ENDED(HttpStatus.CONFLICT, "O063",
+            "이미 끝났거나 해제된 고장입니다. 다시 불러오십시오.");
 
     private final HttpStatus status;
     private final String code;

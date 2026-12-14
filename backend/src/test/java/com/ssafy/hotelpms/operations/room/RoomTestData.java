@@ -55,15 +55,15 @@ class RoomTestData {
                 """, Long.class, roomNo, floor, roomTypeId, hkStatus, features, memo, active);
     }
 
-    void insertOutOfOrder(long roomId, String start, String end, String reason, boolean released) {
-        jdbcTemplate.update("""
+    long insertOutOfOrder(long roomId, String start, String end, String reason, boolean released) {
+        return jdbcTemplate.queryForObject("""
                 INSERT INTO room_out_of_order (room_id, start_date, end_date, reason, released_at, created_at)
-                VALUES (?, ?::date, ?::date, ?, CASE WHEN ? THEN now() END, now())
-                """, roomId, start, end, reason, released);
+                VALUES (?, ?::date, ?::date, ?, CASE WHEN ? THEN now() END, now()) RETURNING id
+                """, Long.class, roomId, start, end, reason, released);
     }
 
     // stayStatus: null 체크인 전, IN_HOUSE 투숙 중, CHECKED_OUT 퇴실
-    void insertAssignment(long roomId, String start, String end, String stayStatus) {
+    long insertAssignment(long roomId, String start, String end, String stayStatus) {
         guestSequence++;
         long guestId = jdbcTemplate.queryForObject("""
                 INSERT INTO guest (name_ko, phone, created_at) VALUES ('테스트', ?, now()) RETURNING id
@@ -88,6 +88,7 @@ class RoomTestData {
                     VALUES (?, now(), now(), CASE WHEN ? THEN now() + interval '1 minute' END, false, false)
                     """, reservationId, "CHECKED_OUT".equals(stayStatus));
         }
+        return reservationId;
     }
 
     MockHttpSession login(String loginId, Role role) {

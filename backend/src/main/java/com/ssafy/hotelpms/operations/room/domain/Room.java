@@ -74,4 +74,8 @@ public class Room {
         this.memo = memo;
         this.active = active;
     }
+
+    public void markDirty() {
+        this.hkStatus = HkStatus.DIRTY;
+    }
 }

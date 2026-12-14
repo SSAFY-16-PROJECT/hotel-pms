@@ -6,7 +6,6 @@ import com.ssafy.hotelpms.common.audit.dto.AuditEntry;
 import com.ssafy.hotelpms.common.audit.service.AuditLogService;
 import com.ssafy.hotelpms.common.exception.CommonErrorCode;
 import com.ssafy.hotelpms.common.exception.CustomException;
-import com.ssafy.hotelpms.common.response.FieldErrorResponse;
 import com.ssafy.hotelpms.common.setting.service.HotelSettingService;
 import com.ssafy.hotelpms.contract.inventory.RoomCountContract;
 import com.ssafy.hotelpms.contract.inventory.RoomCountContract.RoomCountCommand;
@@ -76,7 +75,7 @@ public class RoomService {
         String roomTypeCode = findRoomTypeCode(request.roomTypeId());
         String roomNo = request.roomNo().strip();
         if (roomRepository.existsByRoomNo(roomNo)) {
-            throw invalidField("roomNo", "이미 있는 호실 번호입니다");
+            throw RoomInputErrors.invalidField("roomNo", "이미 있는 호실 번호입니다");
         }
 
         Room room = roomRepository.save(Room.create(roomNo, request.floor().shortValue(), request.roomTypeId(),
@@ -101,7 +100,7 @@ public class RoomService {
         String roomTypeCode = findRoomTypeCode(request.roomTypeId());
         String roomNo = request.roomNo().strip();
         if (roomRepository.existsByRoomNoAndIdNot(roomNo, roomId)) {
-            throw invalidField("roomNo", "이미 있는 호실 번호입니다");
+            throw RoomInputErrors.invalidField("roomNo", "이미 있는 호실 번호입니다");
         }
         List<String> features = normalizeFeatures(request.features());
 
@@ -171,7 +170,7 @@ public class RoomService {
                 .filter(type -> type.id() == roomTypeId)
                 .map(RoomTypeItem::code)
                 .findFirst()
-                .orElseThrow(() -> invalidField("roomTypeId", "객실 타입을 고르십시오"));
+                .orElseThrow(() -> RoomInputErrors.invalidField("roomTypeId", "객실 타입을 고르십시오"));
     }
 
     private List<String> normalizeFeatures(List<String> features) {
@@ -180,10 +179,10 @@ public class RoomService {
         }
         List<String> distinct = features.stream().distinct().toList();
         if (!distinct.stream().allMatch(RoomFeature::isKnown)) {
-            throw invalidField("features", "없는 객실 태그입니다");
+            throw RoomInputErrors.invalidField("features", "없는 객실 태그입니다");
         }
         if (RoomFeature.hasConflict(distinct)) {
-            throw invalidField("features", "함께 고를 수 없는 특징입니다");
+            throw RoomInputErrors.invalidField("features", "함께 고를 수 없는 특징입니다");
         }
         return distinct;
     }
@@ -205,10 +204,5 @@ public class RoomService {
 
     private static String blankToNull(String value) {
         return value == null || value.isBlank() ? null : value.strip();
-    }
-
-    private static CustomException invalidField(String field, String message) {
-        CommonErrorCode errorCode = CommonErrorCode.INVALID_INPUT;
-        return new CustomException(errorCode, errorCode.getMessage(), List.of(new FieldErrorResponse(field, message)));
     }
 }
