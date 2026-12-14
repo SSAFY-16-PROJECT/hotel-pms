@@ -1,13 +1,16 @@
 package com.ssafy.hotelpms.sales;
 
 import com.ssafy.hotelpms.contract.inventory.RoomCountContract;
+import com.ssafy.hotelpms.contract.query.RoomTypeQueryContract;
 import com.ssafy.hotelpms.contract.query.SalesQueryContract;
 import com.ssafy.hotelpms.contract.reservation.ArrivalQueryContract;
 import com.ssafy.hotelpms.contract.reservation.NightRateContract;
 import com.ssafy.hotelpms.contract.reservation.ReservationChangeContract;
+import com.ssafy.hotelpms.contract.reservation.ReservationQueryContract;
 import com.ssafy.hotelpms.contract.reservation.ReservationStatusContract;
 import com.ssafy.hotelpms.contract.reservation.ReservationSummary;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import org.springframework.stereotype.Component;
 
@@ -18,7 +21,15 @@ public class SalesContractStub implements
         RoomCountContract,
         NightRateContract,
         ArrivalQueryContract,
-        SalesQueryContract {
+        SalesQueryContract,
+        RoomTypeQueryContract,
+        ReservationQueryContract {
+
+    private static final List<RoomTypeItem> ROOM_TYPES = List.of(
+            new RoomTypeItem(1L, "STD", "스탠다드", 1, 3, true),
+            new RoomTypeItem(2L, "SUP", "슈페리어", 2, 3, true),
+            new RoomTypeItem(3L, "DLX", "디럭스", 3, 4, true),
+            new RoomTypeItem(4L, "STE", "스위트", 4, 4, true));
 
     @Override
     public ReservationSummary checkIn(CheckInCommand command) {
@@ -65,6 +76,21 @@ public class SalesContractStub implements
 
     @Override
     public void changeRoomCount(RoomCountCommand command) {
+    }
+
+    @Override
+    public List<RoomCount> findCounts(long roomTypeId, LocalDate from, LocalDate to) {
+        return List.of();
+    }
+
+    @Override
+    public List<RoomTypeItem> findRoomTypes() {
+        return ROOM_TYPES;
+    }
+
+    @Override
+    public List<ReservationView> findReservations(Collection<Long> reservationIds) {
+        return List.of();
     }
 
     @Override
