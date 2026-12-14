@@ -24,6 +24,10 @@ public record BaseResponse<T>(String code, String message, T data) {
         return new BaseResponse<>(errorCode.getCode(), message, null);
     }
 
+    public static <T> BaseResponse<T> fail(ErrorCode errorCode, String message, T data) {
+        return new BaseResponse<>(errorCode.getCode(), message, data);
+    }
+
     public static BaseResponse<List<FieldErrorResponse>> invalid(List<FieldErrorResponse> fieldErrors) {
         CommonErrorCode errorCode = CommonErrorCode.INVALID_INPUT;
         return new BaseResponse<>(errorCode.getCode(), errorCode.getMessage(), fieldErrors);
