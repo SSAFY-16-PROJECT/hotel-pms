@@ -1,0 +1,143 @@
+package com.ssafy.hotelpms.operations.guest.service;
+
+import com.ssafy.hotelpms.common.exception.CommonErrorCode;
+import com.ssafy.hotelpms.common.exception.CustomException;
+import com.ssafy.hotelpms.common.privacy.PersonalInfoMasker;
+import com.ssafy.hotelpms.common.response.PageResponse;
+import com.ssafy.hotelpms.contract.query.RoomTypeQueryContract;
+import com.ssafy.hotelpms.contract.query.RoomTypeQueryContract.RoomTypeItem;
+import com.ssafy.hotelpms.contract.reservation.ReservationQueryContract;
+import com.ssafy.hotelpms.contract.reservation.ReservationQueryContract.GuestStayCount;
+import com.ssafy.hotelpms.contract.reservation.ReservationQueryContract.ReservationView;
+import com.ssafy.hotelpms.operations.assignment.repository.RoomAssignmentRepository;
+import com.ssafy.hotelpms.operations.assignment.repository.RoomAssignmentRepository.LastRoom;
+import com.ssafy.hotelpms.operations.guest.domain.Guest;
+import com.ssafy.hotelpms.operations.guest.domain.GuestNames;
+import com.ssafy.hotelpms.operations.guest.domain.GuestSearch;
+import com.ssafy.hotelpms.operations.guest.dto.GuestDetailResponse;
+import com.ssafy.hotelpms.operations.guest.dto.GuestListItem;
+import com.ssafy.hotelpms.operations.guest.dto.GuestReservationItem;
+import com.ssafy.hotelpms.operations.guest.repository.GuestRepository;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+public class GuestService {
+
+    private static final int MAX_PAGE_SIZE = 200;
+
+    private final GuestRepository guestRepository;
+    private final RoomAssignmentRepository roomAssignmentRepository;
+    private final ReservationQueryContract reservationQueryContract;
+    private final RoomTypeQueryContract roomTypeQueryContract;
+
+    @Value("${pms.guest.ota-temp-email-domain}")
+    private String otaTempEmailDomain;
+
+    @Transactional(readOnly = true)
+    public PageResponse<GuestListItem> findGuests(String q, int page, int size) {
+        if (page < 0) {
+            throw GuestInputErrors.invalidField("page", "0 이상으로 입력하십시오");
+        }
+        if (size < 1 || size > MAX_PAGE_SIZE) {
+            throw GuestInputErrors.invalidField("size", "1~" + MAX_PAGE_SIZE + " 사이로 입력하십시오");
+        }
+        GuestSearch search = GuestSearch.of(q);
+        return PageResponse.from(
+                guestRepository.search(search.textPattern(), search.phonePattern(), PageRequest.of(page, size)),
+                this::toListItems);
+    }
+
+    @Transactional(readOnly = true)
+    public GuestDetailResponse findGuest(long guestId) {
+        Guest guest = guestRepository.findById(guestId)
+                .orElseThrow(() -> new CustomException(CommonErrorCode.NOT_FOUND));
+        return toDetail(guest);
+    }
+
+    GuestDetailResponse toDetail(Guest guest) {
+        GuestStayCount stays = stayCounts(List.of(guest.getId())).get(guest.getId());
+        return new GuestDetailResponse(
+                guest.getId(),
+                guest.getNameKo(),
+                guest.getNameEn(),
+                guest.getNationality(),
+                PersonalInfoMasker.maskPhone(guest.getPhone()),
+                PersonalInfoMasker.maskEmail(guest.getEmail()),
+                isOtaTempEmail(guest.getEmail()),
+                guest.getPreferenceMemo(),
+                stays == null ? 0 : stays.checkedOutCount(),
+                guest.getVersion(),
+                guest.getCreatedAt(),
+                reservations(guest.getId()));
+    }
+
+    private List<GuestListItem> toListItems(List<Guest> guests) {
+        Map<Long, GuestStayCount> stays = stayCounts(guests.stream().map(Guest::getId).toList());
+        return guests.stream()
+                .map(guest -> {
+                    GuestStayCount stay = stays.get(guest.getId());
+                    return new GuestListItem(
+                            guest.getId(),
+                            guest.getNameKo(),
+                            guest.getNameEn(),
+                            GuestNames.displayName(guest.getNameKo(), guest.getNameEn()),
+                            guest.getNationality(),
+                            PersonalInfoMasker.maskPhone(guest.getPhone()),
+                            PersonalInfoMasker.maskEmail(guest.getEmail()),
+                            isOtaTempEmail(guest.getEmail()),
+                            stay == null ? 0 : stay.checkedOutCount(),
+                            stay == null ? null : stay.lastStayDate());
+                })
+                .toList();
+    }
+
+    private List<GuestReservationItem> reservations(long guestId) {
+        List<ReservationView> views = reservationQueryContract.findByGuest(guestId);
+        if (views.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, String> typeCodes = roomTypeQueryContract.findRoomTypes().stream()
+                .collect(Collectors.toMap(RoomTypeItem::id, RoomTypeItem::code));
+        Map<Long, String> roomNos = roomAssignmentRepository
+                .findLastRooms(views.stream().map(ReservationView::reservationId).toList()).stream()
+                .collect(Collectors.toMap(LastRoom::getReservationId, LastRoom::getRoomNo));
+        return views.stream()
+                .sorted(Comparator.comparing(ReservationView::checkInDate).reversed()
+                        .thenComparing(Comparator.comparing(ReservationView::reservationId).reversed()))
+                .map(view -> new GuestReservationItem(
+                        view.reservationId(),
+                        view.reservationNo(),
+                        view.checkInDate(),
+                        view.checkOutDate(),
+                        typeCodes.get(view.roomTypeId()),
+                        roomNos.get(view.reservationId()),
+                        view.status(),
+                        view.totalAmount()))
+                .toList();
+    }
+
+    private Map<Long, GuestStayCount> stayCounts(List<Long> guestIds) {
+        if (guestIds.isEmpty()) {
+            return Map.of();
+        }
+        return reservationQueryContract.countStays(guestIds).stream()
+                .collect(Collectors.toMap(GuestStayCount::guestId, Function.identity()));
+    }
+
+    // 임시 이메일 여부는 저장하지 않고 도메인으로 판단한다(D-41)
+    private boolean isOtaTempEmail(String email) {
+        return email != null
+                && email.toLowerCase(Locale.ROOT).endsWith("@" + otaTempEmailDomain.toLowerCase(Locale.ROOT));
+    }
+}
