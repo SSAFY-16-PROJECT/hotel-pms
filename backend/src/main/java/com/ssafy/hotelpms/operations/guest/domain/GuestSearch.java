@@ -1,6 +1,6 @@
 package com.ssafy.hotelpms.operations.guest.domain;
 
-// 이름·이메일은 부분 일치, 숫자 4자리 이상이면 전화번호도 찾는다(OP-21)
+// 게스트 검색 조건(OP-21)
 public record GuestSearch(String textPattern, String phonePattern) {
 
     private static final int MIN_PHONE_DIGITS = 4;
@@ -11,7 +11,7 @@ public record GuestSearch(String textPattern, String phonePattern) {
         return new GuestSearch("%" + escape(text) + "%", phonePattern(text));
     }
 
-    // 정규화 번호는 +82 뒤에 0이 없으므로 앞의 0을 뺀다
+    // 앞자리 0 제거: 정규화 번호(+82…)에는 0이 없음
     private static String phonePattern(String text) {
         String digits = text.replaceAll("\\D", "");
         if (digits.length() < MIN_PHONE_DIGITS) {

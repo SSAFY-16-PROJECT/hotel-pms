@@ -135,7 +135,7 @@ public class GuestService {
                 .collect(Collectors.toMap(GuestStayCount::guestId, Function.identity()));
     }
 
-    // 임시 이메일 여부는 저장하지 않고 도메인으로 판단한다(D-41)
+    // OTA 임시 이메일: 저장 없이 도메인으로 판단(D-41)
     private boolean isOtaTempEmail(String email) {
         return email != null
                 && email.toLowerCase(Locale.ROOT).endsWith("@" + otaTempEmailDomain.toLowerCase(Locale.ROOT));

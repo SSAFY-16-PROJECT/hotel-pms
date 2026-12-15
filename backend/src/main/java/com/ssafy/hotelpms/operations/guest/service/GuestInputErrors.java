@@ -5,7 +5,7 @@ import com.ssafy.hotelpms.common.exception.CustomException;
 import com.ssafy.hotelpms.common.response.FieldErrorResponse;
 import java.util.List;
 
-// Bean Validation 오류와 같은 응답 모양
+// 필드 오류 응답: Bean Validation과 같은 형식
 final class GuestInputErrors {
 
     private GuestInputErrors() {

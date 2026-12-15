@@ -3,7 +3,7 @@ package com.ssafy.hotelpms.operations.guest.dto;
 import java.time.OffsetDateTime;
 import java.util.List;
 
-// OP-22·OP-23 응답. 연락처·이메일은 가린 값
+// OP-22·OP-23 응답(연락처·이메일 가림)
 public record GuestDetailResponse(
         long guestId,
         String nameKo,

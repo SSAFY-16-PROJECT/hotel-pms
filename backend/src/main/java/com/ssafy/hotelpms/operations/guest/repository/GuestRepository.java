@@ -13,7 +13,7 @@ import org.springframework.data.repository.query.Param;
 
 public interface GuestRepository extends JpaRepository<Guest, Long> {
 
-    // 같은 번호가 동시에 와도 부른 쪽 트랜잭션이 제약 위반으로 깨지지 않게 한다
+    // 동시 생성 대비: 제약 위반 없이 기존 행 유지
     @Query(value = """
             INSERT INTO guest (name_ko, name_en, nationality, email, phone, version, created_at)
             VALUES (:nameKo, :nameEn, :nationality, :email, :phone, 0, now())

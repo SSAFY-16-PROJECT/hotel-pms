@@ -30,7 +30,7 @@ public class GuestContractService implements GuestContract {
 
     private final GuestRepository guestRepository;
 
-    // 예약 저장 트랜잭션 안에서 불린다(D-20, D-30)
+    // 예약 저장 트랜잭션 안에서 호출(D-20)
     @Override
     @Transactional
     public long findOrCreate(GuestInput input) {
@@ -80,7 +80,6 @@ public class GuestContractService implements GuestContract {
                 .collect(Collectors.toMap(GuestBrief::id, Function.identity()));
     }
 
-    // 잘못된 국적은 버린다. 예약 저장을 막을 값이 아니다
     private static String normalizeNationality(String nationality) {
         String value = blankToNull(nationality);
         if (value == null) {

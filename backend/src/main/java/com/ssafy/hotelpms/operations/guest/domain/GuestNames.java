@@ -11,7 +11,6 @@ public final class GuestNames {
         return blankToNull(nameKo);
     }
 
-    // 영문 이름은 대문자·공백 하나로 저장(OP-23)
     public static String normalizeEn(String nameEn) {
         String value = blankToNull(nameEn);
         return value == null ? null : value.replaceAll("\\s+", " ").toUpperCase(Locale.ROOT);

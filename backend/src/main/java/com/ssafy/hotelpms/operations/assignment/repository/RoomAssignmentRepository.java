@@ -20,7 +20,7 @@ public interface RoomAssignmentRepository extends JpaRepository<RoomAssignment, 
     List<RoomAssignment> findOverlappingOutOfOrder(@Param("roomId") long roomId,
             @Param("startDate") LocalDate startDate, @Param("lastDate") LocalDate lastDate);
 
-    // 예약마다 시작일이 가장 늦은 유효 배정의 호실
+    // 예약별 마지막 유효 배정 호실
     @Query(value = """
             SELECT DISTINCT ON (ra.reservation_id) ra.reservation_id AS reservationId, r.room_no AS roomNo
             FROM room_assignment ra
