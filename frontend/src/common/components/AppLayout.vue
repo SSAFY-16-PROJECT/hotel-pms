@@ -13,7 +13,7 @@ const MENU = [
     group: '운영',
     items: [
       { label: '프론트', to: '/front' },
-      { label: '예약', to: '/reservations' },
+      { label: '예약', to: '/reservations', match: ['/reservations', '/guests'] },
       { label: '객실·청소', to: '/rooms/status', match: '/rooms' },
     ],
   },
@@ -57,8 +57,9 @@ const userMenuItems = computed(() => [
 ])
 
 function isActive(item) {
-  const base = item.match ?? item.to
-  return route.path === base || route.path.startsWith(`${base}/`)
+  return [item.match ?? item.to]
+    .flat()
+    .some((base) => route.path === base || route.path.startsWith(`${base}/`))
 }
 
 onMounted(() => {
