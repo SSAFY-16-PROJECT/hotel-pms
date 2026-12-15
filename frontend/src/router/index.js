@@ -25,6 +25,7 @@ const router = createRouter({
       meta: { roles: ['ADMIN'] },
       children: [
         { path: '', redirect: () => useAuthStore().firstPage },
+        { path: 'rooms', component: () => import('@/views/rooms/RoomManageView.vue') },
         {
           path: 'settings',
           component: () => import('@/views/settings/SettingsView.vue'),

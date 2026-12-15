@@ -1,9 +1,11 @@
 <script setup>
+import { ref } from 'vue'
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import Message from 'primevue/message'
 import DateRangeText from '@/common/components/DateRangeText.vue'
 import DateText from '@/common/components/DateText.vue'
+import FormDialog from '@/common/components/FormDialog.vue'
 import FormField from '@/common/components/FormField.vue'
 import MoneyText from '@/common/components/MoneyText.vue'
 import PageHeader from '@/common/components/PageHeader.vue'
@@ -17,6 +19,18 @@ import {
 } from '@/common/format'
 import { STATUS } from '@/common/status'
 import { notifyError, notifySuccess, notifyWarn } from '@/common/notify'
+
+const dialogVisible = ref(false)
+const dialogSaving = ref(false)
+
+function submitSample() {
+  dialogSaving.value = true
+  setTimeout(() => {
+    dialogSaving.value = false
+    dialogVisible.value = false
+    notifySuccess('903호를 저장했습니다')
+  }, 800)
+}
 </script>
 
 <template>
@@ -89,7 +103,19 @@ import { notifyError, notifySuccess, notifyWarn } from '@/common/notify'
         severity="secondary"
         @click="notifyError('잠시 후 다시 시도하십시오')"
       />
+      <Button label="폼 다이얼로그" severity="secondary" @click="dialogVisible = true" />
     </div>
+    <FormDialog
+      v-model:visible="dialogVisible"
+      title="호실 수정"
+      subtitle="903"
+      :saving="dialogSaving"
+      @submit="submitSample"
+    >
+      <FormField label="호실 번호" for-id="sg-room-no" required>
+        <InputText id="sg-room-no" model-value="903" fluid />
+      </FormField>
+    </FormDialog>
   </section>
 </template>
 
