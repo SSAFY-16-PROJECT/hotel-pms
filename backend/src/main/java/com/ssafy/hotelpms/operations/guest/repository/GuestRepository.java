@@ -28,6 +28,12 @@ public interface GuestRepository extends JpaRepository<Guest, Long> {
     @Query("SELECT g FROM Guest g WHERE g.phone = :phone")
     Optional<Guest> findByPhoneForUpdate(@Param("phone") String phone);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT g FROM Guest g WHERE g.id = :id")
+    Optional<Guest> findByIdForUpdate(@Param("id") long id);
+
+    boolean existsByPhoneAndIdNot(String phone, long id);
+
     @Query(value = """
             SELECT g.* FROM guest g
             WHERE g.name_ko LIKE :textPattern

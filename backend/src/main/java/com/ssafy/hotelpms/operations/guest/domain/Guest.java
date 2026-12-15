@@ -48,6 +48,16 @@ public class Guest {
     @Column(nullable = false, updatable = false)
     private OffsetDateTime createdAt;
 
+    public void update(String nameKo, String nameEn, String nationality, String phone, String email,
+            String preferenceMemo) {
+        this.nameKo = nameKo;
+        this.nameEn = nameEn;
+        this.nationality = nationality;
+        this.phone = phone;
+        this.email = email;
+        this.preferenceMemo = preferenceMemo;
+    }
+
     public void fillBlanks(String nameKo, String nameEn, String nationality, String email) {
         this.nameKo = this.nameKo == null ? nameKo : this.nameKo;
         this.nameEn = this.nameEn == null ? nameEn : this.nameEn;

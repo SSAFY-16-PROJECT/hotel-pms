@@ -1,5 +1,9 @@
 package com.ssafy.hotelpms.operations.guest.service;
 
+import com.ssafy.hotelpms.common.audit.domain.AuditAction;
+import com.ssafy.hotelpms.common.audit.dto.AuditActor;
+import com.ssafy.hotelpms.common.audit.dto.AuditEntry;
+import com.ssafy.hotelpms.common.audit.service.AuditLogService;
 import com.ssafy.hotelpms.common.exception.CommonErrorCode;
 import com.ssafy.hotelpms.common.exception.CustomException;
 import com.ssafy.hotelpms.common.privacy.PersonalInfoMasker;
@@ -11,21 +15,28 @@ import com.ssafy.hotelpms.contract.reservation.ReservationQueryContract.GuestSta
 import com.ssafy.hotelpms.contract.reservation.ReservationQueryContract.ReservationView;
 import com.ssafy.hotelpms.operations.assignment.repository.RoomAssignmentRepository;
 import com.ssafy.hotelpms.operations.assignment.repository.RoomAssignmentRepository.LastRoom;
+import com.ssafy.hotelpms.operations.exception.OperationsErrorCode;
 import com.ssafy.hotelpms.operations.guest.domain.Guest;
 import com.ssafy.hotelpms.operations.guest.domain.GuestNames;
 import com.ssafy.hotelpms.operations.guest.domain.GuestSearch;
+import com.ssafy.hotelpms.operations.guest.domain.PhoneNumbers;
+import com.ssafy.hotelpms.operations.guest.dto.GuestContactResponse;
 import com.ssafy.hotelpms.operations.guest.dto.GuestDetailResponse;
 import com.ssafy.hotelpms.operations.guest.dto.GuestListItem;
 import com.ssafy.hotelpms.operations.guest.dto.GuestReservationItem;
+import com.ssafy.hotelpms.operations.guest.dto.UpdateGuestRequest;
 import com.ssafy.hotelpms.operations.guest.repository.GuestRepository;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,12 +45,15 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class GuestService {
 
+    private static final String AUDIT_TARGET = "GUEST";
     private static final int MAX_PAGE_SIZE = 200;
+    private static final int PHONE_MAX_LENGTH = 30;
 
     private final GuestRepository guestRepository;
     private final RoomAssignmentRepository roomAssignmentRepository;
     private final ReservationQueryContract reservationQueryContract;
     private final RoomTypeQueryContract roomTypeQueryContract;
+    private final AuditLogService auditLogService;
 
     @Value("${pms.guest.ota-temp-email-domain}")
     private String otaTempEmailDomain;
@@ -65,7 +79,55 @@ public class GuestService {
         return toDetail(guest);
     }
 
-    GuestDetailResponse toDetail(Guest guest) {
+    @Transactional
+    public GuestDetailResponse updateGuest(long actorId, long guestId, UpdateGuestRequest request) {
+        Guest guest = guestRepository.findByIdForUpdate(guestId)
+                .orElseThrow(() -> new CustomException(CommonErrorCode.NOT_FOUND));
+        if (guest.getVersion() != request.version()) {
+            throw new CustomException(CommonErrorCode.STALE_VERSION);
+        }
+        String nameKo = GuestNames.normalizeKo(request.nameKo());
+        String nameEn = GuestNames.normalizeEn(request.nameEn());
+        if (nameKo == null && nameEn == null) {
+            throw GuestInputErrors.invalidField("name", "한글 이름과 영문 이름 중 하나 이상 입력하십시오");
+        }
+        String phone = request.phone() == null ? guest.getPhone() : normalizePhone(request.phone());
+        if (!phone.equals(guest.getPhone()) && guestRepository.existsByPhoneAndIdNot(phone, guestId)) {
+            throw new CustomException(OperationsErrorCode.PHONE_IN_USE);
+        }
+        String email = request.email() == null ? guest.getEmail() : blankToNull(request.email());
+
+        Map<String, Object> before = auditFields(guest);
+        guest.update(nameKo, nameEn, upperOrNull(request.nationality()), phone, email,
+                blankToNull(request.preferenceMemo()));
+        // 동시 수정 대비: UNIQUE 위반도 같은 오류
+        try {
+            guestRepository.flush();
+        } catch (DataIntegrityViolationException e) {
+            throw new CustomException(OperationsErrorCode.PHONE_IN_USE);
+        }
+
+        Map<String, Object> after = auditFields(guest);
+        before.keySet().removeIf(key -> Objects.equals(before.get(key), after.get(key)));
+        after.keySet().retainAll(before.keySet());
+        if (!before.isEmpty()) {
+            auditLogService.record(new AuditEntry(
+                    AuditActor.user(actorId), AuditAction.UPDATE, AUDIT_TARGET, guestId, before, after, null));
+        }
+        return toDetail(guest);
+    }
+
+    // 감사 로그: 조회마다 VIEW_PII(BR-14)
+    @Transactional
+    public GuestContactResponse findContact(long actorId, long guestId) {
+        Guest guest = guestRepository.findById(guestId)
+                .orElseThrow(() -> new CustomException(CommonErrorCode.NOT_FOUND));
+        auditLogService.record(new AuditEntry(
+                AuditActor.user(actorId), AuditAction.VIEW_PII, AUDIT_TARGET, guestId, null, null, null));
+        return new GuestContactResponse(guest.getId(), guest.getPhone(), guest.getEmail());
+    }
+
+    private GuestDetailResponse toDetail(Guest guest) {
         GuestStayCount stays = stayCounts(List.of(guest.getId())).get(guest.getId());
         return new GuestDetailResponse(
                 guest.getId(),
@@ -133,6 +195,34 @@ public class GuestService {
         }
         return reservationQueryContract.countStays(guestIds).stream()
                 .collect(Collectors.toMap(GuestStayCount::guestId, Function.identity()));
+    }
+
+    private static String normalizePhone(String raw) {
+        String phone = PhoneNumbers.normalize(raw);
+        if (phone == null || phone.length() > PHONE_MAX_LENGTH) {
+            throw GuestInputErrors.invalidField("phone", "전화번호를 확인하십시오");
+        }
+        return phone;
+    }
+
+    private static Map<String, Object> auditFields(Guest guest) {
+        Map<String, Object> fields = new LinkedHashMap<>();
+        fields.put("nameKo", guest.getNameKo());
+        fields.put("nameEn", guest.getNameEn());
+        fields.put("nationality", guest.getNationality());
+        fields.put("phone", guest.getPhone());
+        fields.put("email", guest.getEmail());
+        fields.put("preferenceMemo", guest.getPreferenceMemo());
+        return fields;
+    }
+
+    private static String upperOrNull(String value) {
+        String stripped = blankToNull(value);
+        return stripped == null ? null : stripped.toUpperCase(Locale.ROOT);
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.strip();
     }
 
     // OTA 임시 이메일: 저장 없이 도메인으로 판단(D-41)
