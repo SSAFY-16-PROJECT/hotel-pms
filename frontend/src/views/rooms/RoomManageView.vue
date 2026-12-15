@@ -11,6 +11,7 @@ import PageHeader from '@/common/components/PageHeader.vue'
 import { EMPTY, formatRoomCount, formatShortDate } from '@/common/format'
 import { fetchRooms } from '@/api/rooms'
 import RoomFormDialog from './RoomFormDialog.vue'
+import RoomOutOfOrderDialog from './RoomOutOfOrderDialog.vue'
 import RoomTabs from './RoomTabs.vue'
 import { ROOM_FEATURES, featureLabels } from './roomFeatures'
 
@@ -23,6 +24,8 @@ const dialogVisible = ref(false)
 const editingRoom = ref(null)
 const rowMenu = ref(null)
 const menuRoom = ref(null)
+const oooVisible = ref(false)
+const oooRoom = ref(null)
 
 // SA-01 객실 타입 목록이 생기기 전까지는 호실 목록에 나온 타입으로 선택지를 만든다
 const roomTypes = computed(() => {
@@ -64,7 +67,20 @@ const filteredRooms = computed(() =>
   ),
 )
 
-const menuItems = [{ label: '수정', command: () => openEdit(menuRoom.value) }]
+const menuItems = computed(() => {
+  const room = menuRoom.value
+  if (!room) {
+    return []
+  }
+  return [
+    { label: '수정', command: () => openEdit(room) },
+    {
+      label: room.outOfOrder ? '고장 해제' : '고장 등록',
+      disabled: !room.outOfOrder && !room.active,
+      command: () => openOutOfOrder(room),
+    },
+  ]
+})
 
 function setFilter(key, value) {
   router.replace({ query: { ...route.query, [key]: value || undefined } })
@@ -89,6 +105,11 @@ function openEdit(room) {
   dialogVisible.value = true
 }
 
+function openOutOfOrder(room) {
+  oooRoom.value = room
+  oooVisible.value = true
+}
+
 function openRowMenu(event, room) {
   menuRoom.value = room
   rowMenu.value.toggle(event)
@@ -97,6 +118,11 @@ function openRowMenu(event, room) {
 async function reloadAfterConflict() {
   await load()
   editingRoom.value = rooms.value.find((room) => room.id === editingRoom.value?.id) ?? null
+}
+
+async function reloadAfterOutOfOrderConflict() {
+  await load()
+  oooRoom.value = rooms.value.find((room) => room.id === oooRoom.value?.id) ?? null
 }
 
 function outOfOrderText(room) {
@@ -208,6 +234,12 @@ onMounted(load)
     :room-types="roomTypes"
     @saved="load"
     @stale="reloadAfterConflict"
+  />
+  <RoomOutOfOrderDialog
+    v-model:visible="oooVisible"
+    :room="oooRoom"
+    @saved="load"
+    @stale="reloadAfterOutOfOrderConflict"
   />
 </template>
 

@@ -10,6 +10,7 @@ import FormField from '@/common/components/FormField.vue'
 import MoneyText from '@/common/components/MoneyText.vue'
 import PageHeader from '@/common/components/PageHeader.vue'
 import StatusBadge from '@/common/components/StatusBadge.vue'
+import { useConfirmAction } from '@/common/composables/useConfirmAction'
 import {
   formatDateTime,
   formatGuests,
@@ -20,8 +21,20 @@ import {
 import { STATUS } from '@/common/status'
 import { notifyError, notifySuccess, notifyWarn } from '@/common/notify'
 
+const { confirmAction } = useConfirmAction()
 const dialogVisible = ref(false)
 const dialogSaving = ref(false)
+
+async function confirmSample() {
+  const ok = await confirmAction({
+    header: '고장 등록',
+    message: '903호를 12.04–12.05 판매 불가로 바꿉니다. StayLink 남은 객실이 줄어듭니다.',
+    acceptLabel: '고장 등록',
+  })
+  if (ok) {
+    notifySuccess('903호를 고장 처리했습니다')
+  }
+}
 
 function submitSample() {
   dialogSaving.value = true
@@ -104,6 +117,7 @@ function submitSample() {
         @click="notifyError('잠시 후 다시 시도하십시오')"
       />
       <Button label="폼 다이얼로그" severity="secondary" @click="dialogVisible = true" />
+      <Button label="위험 동작 확인" severity="secondary" @click="confirmSample" />
     </div>
     <FormDialog
       v-model:visible="dialogVisible"
