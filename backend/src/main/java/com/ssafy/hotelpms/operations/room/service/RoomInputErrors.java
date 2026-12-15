@@ -5,7 +5,7 @@ import com.ssafy.hotelpms.common.exception.CustomException;
 import com.ssafy.hotelpms.common.response.FieldErrorResponse;
 import java.util.List;
 
-// 서비스에서 찾은 입력 오류도 Bean Validation과 같은 모양(C002, data에 칸별 오류)으로 돌려준다
+// Bean Validation 오류와 같은 응답 모양
 final class RoomInputErrors {
 
     private RoomInputErrors() {

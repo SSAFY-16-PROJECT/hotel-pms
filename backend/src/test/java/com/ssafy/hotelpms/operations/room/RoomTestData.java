@@ -5,7 +5,7 @@ import com.ssafy.hotelpms.common.auth.dto.LoginUser;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 
-// 테스트는 db/migration만 적용하므로 호실 테스트에 필요한 행을 직접 넣는다. 테스트 호실은 90층 이상
+// 시드 호실과 겹치지 않게 테스트 호실은 90층 이상
 class RoomTestData {
 
     static final String BUSINESS_DATE = "2026-12-04";

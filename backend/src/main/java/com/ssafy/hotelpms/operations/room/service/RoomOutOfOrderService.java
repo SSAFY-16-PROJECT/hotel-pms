@@ -74,10 +74,9 @@ public class RoomOutOfOrderService {
                 startDate, endDate, days, overbookingDates, assignedReservations, assignedReservations.isEmpty());
     }
 
-    // AI 고장 처리 제안 적용기도 이 메서드를 부른다(작업자는 승인한 사람)
     @Transactional
     public OutOfOrderResponse register(long actorId, long roomId, CreateOutOfOrderRequest request) {
-        // 배정 저장과 같은 호실 행을 잠가 배정과 고장 등록이 엇갈리지 않게 한다
+        // 배정 저장도 같은 호실 행을 잠근다
         Room room = roomRepository.findByIdForUpdate(roomId)
                 .orElseThrow(() -> new CustomException(CommonErrorCode.NOT_FOUND));
         checkRegistrable(room, request.startDate(), request.endDate());

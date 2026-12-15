@@ -9,7 +9,7 @@ import org.springframework.data.repository.query.Param;
 
 public interface RoomAssignmentRepository extends JpaRepository<RoomAssignment, Long> {
 
-    // 배정 [start, end)와 고장 [start, end]의 겹침
+    // 배정은 끝 날짜 제외, 고장은 포함
     @Query("""
             SELECT a FROM RoomAssignment a
             WHERE a.roomId = :roomId AND a.releasedAt IS NULL

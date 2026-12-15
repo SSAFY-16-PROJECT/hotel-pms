@@ -28,7 +28,7 @@ public class RoomOutOfOrder {
     @Column(nullable = false, updatable = false)
     private LocalDate startDate;
 
-    // 배정과 달리 end_date 포함
+    // 끝 날짜 포함
     @Column(nullable = false)
     private LocalDate endDate;
 
@@ -67,7 +67,7 @@ public class RoomOutOfOrder {
         this.endDate = businessDate.minusDays(1);
     }
 
-    // 해제 시각은 한 번도 효력이 없었던(시작 전) 고장에만 쓴다(FR-B1-04)
+    // 시작 전 고장만. 이미 시작한 고장은 endEarly
     public void release() {
         this.releasedAt = OffsetDateTime.now();
     }

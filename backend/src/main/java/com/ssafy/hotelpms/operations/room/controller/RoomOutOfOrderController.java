@@ -26,7 +26,7 @@ public class RoomOutOfOrderController {
 
     private final RoomOutOfOrderService roomOutOfOrderService;
 
-    // 날짜가 비어도 칸별 오류를 주려고 필수로 두지 않고 서비스에서 검사한다
+    // 빈 날짜도 칸별 오류로 돌려주려고 서비스에서 검사
     @GetMapping("/impact")
     public BaseResponse<OutOfOrderImpactResponse> findImpact(@PathVariable long id,
             @RequestParam(required = false) LocalDate startDate, @RequestParam(required = false) LocalDate endDate) {

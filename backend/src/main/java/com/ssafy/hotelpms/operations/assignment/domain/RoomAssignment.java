@@ -31,7 +31,6 @@ public class RoomAssignment {
     @Column(nullable = false, updatable = false)
     private LocalDate startDate;
 
-    // 그 방을 쓰는 마지막 밤의 다음 날(끝 제외)
     @Column(nullable = false)
     private LocalDate endDate;
 
