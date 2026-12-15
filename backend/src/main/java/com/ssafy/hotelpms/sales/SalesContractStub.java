@@ -1,7 +1,6 @@
 package com.ssafy.hotelpms.sales;
 
 import com.ssafy.hotelpms.contract.inventory.RoomCountContract;
-import com.ssafy.hotelpms.contract.query.RoomTypeQueryContract;
 import com.ssafy.hotelpms.contract.query.SalesQueryContract;
 import com.ssafy.hotelpms.contract.reservation.ArrivalQueryContract;
 import com.ssafy.hotelpms.contract.reservation.NightRateContract;
@@ -22,14 +21,7 @@ public class SalesContractStub implements
         NightRateContract,
         ArrivalQueryContract,
         SalesQueryContract,
-        RoomTypeQueryContract,
         ReservationQueryContract {
-
-    private static final List<RoomTypeItem> ROOM_TYPES = List.of(
-            new RoomTypeItem(1L, "STD", "스탠다드", 1, 3, true),
-            new RoomTypeItem(2L, "SUP", "슈페리어", 2, 3, true),
-            new RoomTypeItem(3L, "DLX", "디럭스", 3, 4, true),
-            new RoomTypeItem(4L, "STE", "스위트", 4, 4, true));
 
     @Override
     public ReservationSummary checkIn(CheckInCommand command) {
@@ -81,11 +73,6 @@ public class SalesContractStub implements
     @Override
     public List<RoomCount> findCounts(long roomTypeId, LocalDate from, LocalDate to) {
         return List.of();
-    }
-
-    @Override
-    public List<RoomTypeItem> findRoomTypes() {
-        return ROOM_TYPES;
     }
 
     @Override
