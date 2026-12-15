@@ -1,6 +1,6 @@
 <!-- GST-01 게스트 목록 -->
 <script setup>
-import { onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Column from 'primevue/column'
 import DataTable from 'primevue/datatable'
@@ -10,7 +10,8 @@ import InputText from 'primevue/inputtext'
 import DateText from '@/common/components/DateText.vue'
 import EmptyState from '@/common/components/EmptyState.vue'
 import PageHeader from '@/common/components/PageHeader.vue'
-import { EMPTY, formatCount } from '@/common/format'
+import { EMPTY } from '@/common/format'
+import { formatCount } from './guestFormat'
 import { fetchGuests } from '@/api/guests'
 import ReservationGuestTabs from './ReservationGuestTabs.vue'
 
@@ -26,22 +27,22 @@ const loading = ref(true)
 let searchTimer = null
 let requestNo = 0
 
-function currentPage() {
-  const page = Number(route.query.page)
-  return Number.isInteger(page) && page > 0 ? page : 0
-}
+const page = computed(() => {
+  const value = Number(route.query.page)
+  return Number.isInteger(value) && value > 0 ? value : 0
+})
 
 async function load() {
   const no = ++requestNo
   loading.value = true
   try {
-    const page = await fetchGuests({
+    const response = await fetchGuests({
       q: route.query.q || undefined,
-      page: currentPage(),
+      page: page.value,
       size: PAGE_SIZE,
     })
     if (no === requestNo) {
-      result.value = page
+      result.value = response
     }
   } finally {
     if (no === requestNo) {
@@ -106,7 +107,7 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
     lazy
     :paginator="result.totalElements > PAGE_SIZE"
     :rows="PAGE_SIZE"
-    :first="currentPage() * PAGE_SIZE"
+    :first="page * PAGE_SIZE"
     :total-records="result.totalElements"
     row-hover
     class="guest-table"

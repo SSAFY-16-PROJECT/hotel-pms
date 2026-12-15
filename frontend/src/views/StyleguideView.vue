@@ -14,11 +14,9 @@ import PageHeader from '@/common/components/PageHeader.vue'
 import StatusBadge from '@/common/components/StatusBadge.vue'
 import { useConfirmAction } from '@/common/composables/useConfirmAction'
 import {
-  formatCountry,
   formatDateTime,
   formatGuests,
   formatPercent,
-  formatPhone,
   formatRoomCount,
   formatTime,
 } from '@/common/format'
@@ -102,13 +100,11 @@ function submitSample() {
         <MaskedText
           masked="010-****-5678"
           :full="revealedPhone"
-          @reveal="revealedPhone = formatPhone('+821012345678')"
+          @reveal="revealedPhone = '010-1234-5678'"
         />
       </dd>
       <dt>이메일</dt>
       <dd><MaskedText masked="ho***@mail.example" :revealable="false" /></dd>
-      <dt>국적</dt>
-      <dd>{{ formatCountry('KR') }} / {{ formatCountry('PH') }} / {{ formatCountry(null) }}</dd>
     </dl>
     <EmptyState text="검색 결과가 없습니다">
       <Button label="검색 지우기" severity="secondary" size="small" />

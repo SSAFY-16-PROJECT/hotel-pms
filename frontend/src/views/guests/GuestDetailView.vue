@@ -12,16 +12,17 @@ import Textarea from 'primevue/textarea'
 import DateRangeText from '@/common/components/DateRangeText.vue'
 import EmptyState from '@/common/components/EmptyState.vue'
 import FormField from '@/common/components/FormField.vue'
-import MaskedText from '@/common/components/MaskedText.vue'
 import MoneyText from '@/common/components/MoneyText.vue'
 import PageHeader from '@/common/components/PageHeader.vue'
 import StatusBadge from '@/common/components/StatusBadge.vue'
 import { useApiError } from '@/common/composables/useApiError'
 import { useConfirmAction } from '@/common/composables/useConfirmAction'
-import { EMPTY, formatCount } from '@/common/format'
+import { EMPTY } from '@/common/format'
 import { notifySuccess } from '@/common/notify'
 import { fetchGuest, updateGuest } from '@/api/guests'
 import { COUNTRY_OPTIONS } from './countries'
+import GuestContactInput from './GuestContactInput.vue'
+import { formatCount } from './guestFormat'
 import { useContactReveal } from './useContactReveal'
 
 const TEXT_FIELDS = ['nameKo', 'nameEn', 'nationality', 'preferenceMemo']
@@ -30,7 +31,7 @@ const route = useRoute()
 const router = useRouter()
 const { fieldErrors, banner, handle, clear } = useApiError()
 const { confirmAction } = useConfirmAction()
-const contactReveal = useContactReveal()
+const { contact, loading: revealing, reveal, reset: resetContact } = useContactReveal()
 
 const guestId = Number(route.params.id)
 const guest = ref(null)
@@ -83,16 +84,6 @@ async function loadAndReset() {
   }
 }
 
-function startEdit(field) {
-  form.value[field === 'phone' ? 'editPhone' : 'editEmail'] = true
-  form.value[field] = contactReveal.contact.value?.[field] ?? ''
-}
-
-function cancelEdit(field) {
-  form.value[field === 'phone' ? 'editPhone' : 'editEmail'] = false
-  form.value[field] = ''
-}
-
 function validate() {
   const errors = {}
   if (!form.value.nameKo.trim() && !form.value.nameEn.trim()) {
@@ -122,7 +113,7 @@ async function save() {
       version: guest.value.version,
     })
     form.value = toForm(guest.value)
-    contactReveal.reset()
+    resetContact()
     notifySuccess('게스트 정보를 저장했습니다')
   } catch (error) {
     handle(error)
@@ -222,25 +213,18 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', warnUnload))
         <div />
 
         <FormField label="연락처" for-id="guest-phone" required :error="fieldErrors.phone">
-          <div v-if="form.editPhone" class="guest-edit">
-            <InputText
-              id="guest-phone"
-              v-model="form.phone"
-              maxlength="30"
-              placeholder="010-1234-5678"
-              :invalid="!!fieldErrors.phone"
-            />
-            <Button label="취소" text size="small" @click="cancelEdit('phone')" />
-          </div>
-          <div v-else class="guest-edit">
-            <MaskedText
-              :masked="guest.phone"
-              :full="contactReveal.contact.value?.phone ?? null"
-              :loading="contactReveal.loading.value"
-              @reveal="contactReveal.reveal(guestId)"
-            />
-            <Button label="변경" text size="small" @click="startEdit('phone')" />
-          </div>
+          <GuestContactInput
+            v-model="form.phone"
+            v-model:editing="form.editPhone"
+            input-id="guest-phone"
+            :masked="guest.phone"
+            :full="contact?.phone ?? null"
+            :loading="revealing"
+            :maxlength="30"
+            placeholder="010-1234-5678"
+            :invalid="!!fieldErrors.phone"
+            @reveal="reveal(guestId)"
+          />
         </FormField>
 
         <FormField
@@ -249,31 +233,17 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', warnUnload))
           :help="form.editEmail ? '비워 두고 저장하면 이메일을 지웁니다' : ''"
           :error="fieldErrors.email"
         >
-          <div v-if="form.editEmail" class="guest-edit">
-            <InputText
-              id="guest-email"
-              v-model="form.email"
-              type="email"
-              maxlength="100"
-              :invalid="!!fieldErrors.email"
-            />
-            <Button label="취소" text size="small" @click="cancelEdit('email')" />
-          </div>
-          <div v-else class="guest-edit">
-            <MaskedText
-              :masked="guest.email"
-              :full="
-                contactReveal.contact.value ? contactReveal.contact.value.email || EMPTY : null
-              "
-              :revealable="false"
-            />
-            <Button
-              :label="guest.email ? '변경' : '추가'"
-              text
-              size="small"
-              @click="startEdit('email')"
-            />
-          </div>
+          <GuestContactInput
+            v-model="form.email"
+            v-model:editing="form.editEmail"
+            input-id="guest-email"
+            type="email"
+            :masked="guest.email"
+            :full="contact?.email ?? null"
+            :revealable="false"
+            :maxlength="100"
+            :invalid="!!fieldErrors.email"
+          />
           <small v-if="guest.otaTempEmail && !form.editEmail" class="guest-sub">
             OTA 임시 이메일
           </small>
@@ -349,17 +319,6 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', warnUnload))
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 16px 24px;
-}
-
-.guest-edit {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 36px;
-}
-
-.guest-edit :deep(input) {
-  flex: 1;
 }
 
 .guest-sub {

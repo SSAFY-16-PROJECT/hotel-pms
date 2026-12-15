@@ -1,7 +1,7 @@
 import { ref } from 'vue'
 import { useConfirm } from 'primevue/useconfirm'
 import { fetchGuestContact } from '@/api/guests'
-import { formatPhone } from '@/common/format'
+import { formatPhone } from './guestFormat'
 import { notifyError } from '@/common/notify'
 
 // RSV-P09: 전체 값은 이 화면 안에만 둔다(떠나면 다시 가림)

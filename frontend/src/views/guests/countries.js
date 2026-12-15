@@ -1,4 +1,4 @@
-import { formatCountry } from '@/common/format'
+import { formatCountry } from './guestFormat'
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
 const NOT_COUNTRY = new Set(['EU', 'EZ', 'QO', 'UN', 'XA', 'XB', 'ZZ'])
