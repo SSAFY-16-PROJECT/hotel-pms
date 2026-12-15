@@ -47,4 +47,12 @@ public class Guest {
 
     @Column(nullable = false, updatable = false)
     private OffsetDateTime createdAt;
+
+    // 계약 ⑫: 있는 값은 덮어쓰지 않는다
+    public void fillBlanks(String nameKo, String nameEn, String nationality, String email) {
+        this.nameKo = this.nameKo == null ? nameKo : this.nameKo;
+        this.nameEn = this.nameEn == null ? nameEn : this.nameEn;
+        this.nationality = this.nationality == null ? nationality : this.nationality;
+        this.email = this.email == null ? email : this.email;
+    }
 }
