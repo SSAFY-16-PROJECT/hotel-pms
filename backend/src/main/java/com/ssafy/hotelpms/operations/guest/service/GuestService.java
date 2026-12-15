@@ -19,7 +19,6 @@ import com.ssafy.hotelpms.operations.exception.OperationsErrorCode;
 import com.ssafy.hotelpms.operations.guest.domain.Guest;
 import com.ssafy.hotelpms.operations.guest.domain.GuestNames;
 import com.ssafy.hotelpms.operations.guest.domain.GuestSearch;
-import com.ssafy.hotelpms.operations.guest.domain.PhoneNumbers;
 import com.ssafy.hotelpms.operations.guest.dto.GuestContactResponse;
 import com.ssafy.hotelpms.operations.guest.dto.GuestDetailResponse;
 import com.ssafy.hotelpms.operations.guest.dto.GuestListItem;
@@ -40,6 +39,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 @Service
 @RequiredArgsConstructor
@@ -47,7 +47,6 @@ public class GuestService {
 
     private static final String AUDIT_TARGET = "GUEST";
     private static final int MAX_PAGE_SIZE = 200;
-    private static final int PHONE_MAX_LENGTH = 30;
 
     private final GuestRepository guestRepository;
     private final RoomAssignmentRepository roomAssignmentRepository;
@@ -61,10 +60,10 @@ public class GuestService {
     @Transactional(readOnly = true)
     public PageResponse<GuestListItem> findGuests(String q, int page, int size) {
         if (page < 0) {
-            throw GuestInputErrors.invalidField("page", "0 이상으로 입력하십시오");
+            throw GuestInputs.invalidField("page", "0 이상으로 입력하십시오");
         }
         if (size < 1 || size > MAX_PAGE_SIZE) {
-            throw GuestInputErrors.invalidField("size", "1~" + MAX_PAGE_SIZE + " 사이로 입력하십시오");
+            throw GuestInputs.invalidField("size", "1~" + MAX_PAGE_SIZE + " 사이로 입력하십시오");
         }
         GuestSearch search = GuestSearch.of(q);
         return PageResponse.from(
@@ -88,23 +87,25 @@ public class GuestService {
         }
         String nameKo = GuestNames.normalizeKo(request.nameKo());
         String nameEn = GuestNames.normalizeEn(request.nameEn());
-        if (nameKo == null && nameEn == null) {
-            throw GuestInputErrors.invalidField("name", "한글 이름과 영문 이름 중 하나 이상 입력하십시오");
-        }
-        String phone = request.phone() == null ? guest.getPhone() : normalizePhone(request.phone());
-        if (!phone.equals(guest.getPhone()) && guestRepository.existsByPhoneAndIdNot(phone, guestId)) {
+        GuestInputs.requireName(nameKo, nameEn);
+        String phone = request.phone() == null ? guest.getPhone() : GuestInputs.requirePhone(request.phone());
+        boolean isPhoneChanged = !phone.equals(guest.getPhone());
+        if (isPhoneChanged && guestRepository.existsByPhoneAndIdNot(phone, guestId)) {
             throw new CustomException(OperationsErrorCode.PHONE_IN_USE);
         }
-        String email = request.email() == null ? guest.getEmail() : blankToNull(request.email());
+        String email = request.email() == null ? guest.getEmail() : GuestInputs.blankToNull(request.email());
 
         Map<String, Object> before = auditFields(guest);
         guest.update(nameKo, nameEn, upperOrNull(request.nationality()), phone, email,
-                blankToNull(request.preferenceMemo()));
-        // 동시 수정 대비: UNIQUE 위반도 같은 오류
+                GuestInputs.blankToNull(request.preferenceMemo()));
+        // 동시 수정 대비: 확인 뒤 같은 번호가 먼저 저장된 경우
         try {
             guestRepository.flush();
         } catch (DataIntegrityViolationException e) {
-            throw new CustomException(OperationsErrorCode.PHONE_IN_USE);
+            if (isPhoneChanged) {
+                throw new CustomException(OperationsErrorCode.PHONE_IN_USE);
+            }
+            throw e;
         }
 
         Map<String, Object> after = auditFields(guest);
@@ -197,14 +198,6 @@ public class GuestService {
                 .collect(Collectors.toMap(GuestStayCount::guestId, Function.identity()));
     }
 
-    private static String normalizePhone(String raw) {
-        String phone = PhoneNumbers.normalize(raw);
-        if (phone == null || phone.length() > PHONE_MAX_LENGTH) {
-            throw GuestInputErrors.invalidField("phone", "전화번호를 확인하십시오");
-        }
-        return phone;
-    }
-
     private static Map<String, Object> auditFields(Guest guest) {
         Map<String, Object> fields = new LinkedHashMap<>();
         fields.put("nameKo", guest.getNameKo());
@@ -217,17 +210,12 @@ public class GuestService {
     }
 
     private static String upperOrNull(String value) {
-        String stripped = blankToNull(value);
+        String stripped = GuestInputs.blankToNull(value);
         return stripped == null ? null : stripped.toUpperCase(Locale.ROOT);
-    }
-
-    private static String blankToNull(String value) {
-        return value == null || value.isBlank() ? null : value.strip();
     }
 
     // OTA 임시 이메일: 저장 없이 도메인으로 판단(D-41)
     private boolean isOtaTempEmail(String email) {
-        return email != null
-                && email.toLowerCase(Locale.ROOT).endsWith("@" + otaTempEmailDomain.toLowerCase(Locale.ROOT));
+        return email != null && StringUtils.endsWithIgnoreCase(email, "@" + otaTempEmailDomain);
     }
 }

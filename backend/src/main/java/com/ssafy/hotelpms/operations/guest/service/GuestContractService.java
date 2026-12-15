@@ -5,7 +5,6 @@ import com.ssafy.hotelpms.contract.guest.GuestContract;
 import com.ssafy.hotelpms.operations.guest.domain.Guest;
 import com.ssafy.hotelpms.operations.guest.domain.GuestNames;
 import com.ssafy.hotelpms.operations.guest.domain.GuestSearch;
-import com.ssafy.hotelpms.operations.guest.domain.PhoneNumbers;
 import com.ssafy.hotelpms.operations.guest.repository.GuestRepository;
 import java.util.Collection;
 import java.util.List;
@@ -23,7 +22,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class GuestContractService implements GuestContract {
 
     private static final int SEARCH_LIMIT = 100;
-    private static final int PHONE_MAX_LENGTH = 30;
     private static final int NAME_KO_MAX_LENGTH = 50;
     private static final int NAME_EN_MAX_LENGTH = 100;
     private static final int EMAIL_MAX_LENGTH = 100;
@@ -34,17 +32,12 @@ public class GuestContractService implements GuestContract {
     @Override
     @Transactional
     public long findOrCreate(GuestInput input) {
-        String phone = PhoneNumbers.normalize(input.phone());
-        if (phone == null || phone.length() > PHONE_MAX_LENGTH) {
-            throw GuestInputErrors.invalidField("phone", "전화번호를 확인하십시오");
-        }
+        String phone = GuestInputs.requirePhone(input.phone());
         String nameKo = GuestNames.normalizeKo(input.nameKo());
         String nameEn = GuestNames.normalizeEn(input.nameEn());
-        if (nameKo == null && nameEn == null) {
-            throw GuestInputErrors.invalidField("name", "한글 이름과 영문 이름 중 하나 이상 입력하십시오");
-        }
+        GuestInputs.requireName(nameKo, nameEn);
         String nationality = normalizeNationality(input.nationality());
-        String email = blankToNull(input.email());
+        String email = GuestInputs.blankToNull(input.email());
         checkLength("nameKo", nameKo, NAME_KO_MAX_LENGTH);
         checkLength("nameEn", nameEn, NAME_EN_MAX_LENGTH);
         checkLength("email", email, EMAIL_MAX_LENGTH);
@@ -81,7 +74,7 @@ public class GuestContractService implements GuestContract {
     }
 
     private static String normalizeNationality(String nationality) {
-        String value = blankToNull(nationality);
+        String value = GuestInputs.blankToNull(nationality);
         if (value == null) {
             return null;
         }
@@ -91,11 +84,7 @@ public class GuestContractService implements GuestContract {
 
     private static void checkLength(String field, String value, int max) {
         if (value != null && value.length() > max) {
-            throw GuestInputErrors.invalidField(field, max + "자 이내로 입력하십시오");
+            throw GuestInputs.invalidField(field, max + "자 이내로 입력하십시오");
         }
-    }
-
-    private static String blankToNull(String value) {
-        return value == null || value.isBlank() ? null : value.strip();
     }
 }
