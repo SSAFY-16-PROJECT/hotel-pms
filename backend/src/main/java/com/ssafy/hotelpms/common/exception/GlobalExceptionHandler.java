@@ -23,11 +23,11 @@ public class GlobalExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     @ExceptionHandler(CustomException.class)
-    public ResponseEntity<BaseResponse<Void>> handleCustomException(CustomException e) {
+    public ResponseEntity<BaseResponse<Object>> handleCustomException(CustomException e) {
         ErrorCode errorCode = e.getErrorCode();
         log.warn("{} {}", errorCode.getCode(), e.getMessage());
         return ResponseEntity.status(errorCode.getStatus())
-                .body(BaseResponse.fail(errorCode, e.getMessage()));
+                .body(BaseResponse.fail(errorCode, e.getMessage(), e.getDetail()));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

@@ -1,6 +1,7 @@
 package com.ssafy.hotelpms.common;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -10,9 +11,13 @@ import com.ssafy.hotelpms.TestcontainersConfiguration;
 import com.ssafy.hotelpms.common.auth.domain.Role;
 import com.ssafy.hotelpms.common.auth.dto.LoginUser;
 import com.ssafy.hotelpms.common.auth.interceptor.AllowRoles;
+import com.ssafy.hotelpms.common.exception.CustomException;
+import com.ssafy.hotelpms.common.exception.ErrorCode;
 import com.ssafy.hotelpms.common.response.BaseResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import java.time.LocalDate;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -21,6 +26,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
@@ -162,6 +168,29 @@ class CommonApiTest {
                 .andExpect(jsonPath("$.code").value("C005"));
     }
 
+    @Test
+    void customExceptionCarriesDetailInData() throws Exception {
+        MockHttpSession session = login("admin");
+
+        mockMvc.perform(get("/api/test/rule-with-detail").session(session))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("T001"))
+                .andExpect(jsonPath("$.message").value("12/24 DLX가 모두 팔려 바꿀 수 없습니다"))
+                .andExpect(jsonPath("$.data.roomTypeCode").value("DLX"))
+                .andExpect(jsonPath("$.data.dates[0]").value("2026-12-24"));
+    }
+
+    @Test
+    void customExceptionWithoutDetailHasNullData() throws Exception {
+        MockHttpSession session = login("admin");
+
+        mockMvc.perform(get("/api/test/rule").session(session))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("T001"))
+                .andExpect(jsonPath("$.message").value("규칙 위반입니다."))
+                .andExpect(jsonPath("$.data").value(nullValue()));
+    }
+
     private MockHttpSession login(String loginId) throws Exception {
         return (MockHttpSession) mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -205,8 +234,43 @@ class CommonApiTest {
         BaseResponse<String> echo(@RequestBody @Valid EchoRequest body) {
             return BaseResponse.success(body.text());
         }
+
+        @GetMapping("/api/test/rule")
+        BaseResponse<Void> rule() {
+            throw new CustomException(TestErrorCode.RULE_VIOLATION);
+        }
+
+        @GetMapping("/api/test/rule-with-detail")
+        BaseResponse<Void> ruleWithDetail() {
+            throw new CustomException(
+                    TestErrorCode.RULE_VIOLATION,
+                    "12/24 DLX가 모두 팔려 바꿀 수 없습니다",
+                    new SoldOutDetail("DLX", List.of(LocalDate.of(2026, 12, 24))));
+        }
     }
 
     record EchoRequest(@NotBlank String text) {
+    }
+
+    record SoldOutDetail(String roomTypeCode, List<LocalDate> dates) {
+    }
+
+    enum TestErrorCode implements ErrorCode {
+        RULE_VIOLATION;
+
+        @Override
+        public HttpStatus getStatus() {
+            return HttpStatus.UNPROCESSABLE_CONTENT;
+        }
+
+        @Override
+        public String getCode() {
+            return "T001";
+        }
+
+        @Override
+        public String getMessage() {
+            return "규칙 위반입니다.";
+        }
     }
 }

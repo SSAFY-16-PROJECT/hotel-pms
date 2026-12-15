@@ -41,6 +41,11 @@ export function formatDate(iso) {
   return date ? `${date.year}.${monthDay(date)}` : EMPTY
 }
 
+export function formatShortDate(iso) {
+  const date = parseDate(iso)
+  return date ? `${pad(date.month)}.${pad(date.day)}` : EMPTY
+}
+
 export function countNights(from, to) {
   return Math.round((Date.parse(to.slice(0, 10)) - Date.parse(from.slice(0, 10))) / DAY_MS)
 }
