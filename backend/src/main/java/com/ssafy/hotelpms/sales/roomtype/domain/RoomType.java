@@ -50,4 +50,19 @@ public class RoomType {
 
     @Version
     private int version;
+
+    public static RoomType create(String code, short rank, String nameKo, String nameEn, short baseOccupancy,
+            short maxOccupancy, String description, BigDecimal overbookRate, boolean onSale) {
+        RoomType type = new RoomType();
+        type.code = code;
+        type.rank = rank;
+        type.nameKo = nameKo;
+        type.nameEn = nameEn;
+        type.baseOccupancy = baseOccupancy;
+        type.maxOccupancy = maxOccupancy;
+        type.description = description;
+        type.overbookRate = overbookRate;
+        type.onSale = onSale;
+        return type;
+    }
 }

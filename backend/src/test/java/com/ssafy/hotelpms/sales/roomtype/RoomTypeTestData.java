@@ -2,6 +2,7 @@ package com.ssafy.hotelpms.sales.roomtype;
 
 import com.ssafy.hotelpms.common.auth.domain.Role;
 import com.ssafy.hotelpms.common.auth.dto.LoginUser;
+import java.util.List;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 
@@ -41,6 +42,27 @@ class RoomTypeTestData {
         jdbcTemplate.update("DELETE FROM daily_rate WHERE room_type_id IN " + TEST_TYPES);
         jdbcTemplate.update("DELETE FROM inventory WHERE room_type_id IN " + TEST_TYPES);
         jdbcTemplate.update("DELETE FROM room_type WHERE rank >= 90");
+    }
+
+    void ensureRatePlans() {
+        jdbcTemplate.update("""
+                INSERT INTO rate_plan (code, name_ko, name_en, cancel_policy, free_cancel_days, on_sale)
+                VALUES ('RT_FLEX', '무료 취소', 'Flexible', 'FREE_CANCEL', 3, true),
+                       ('RT_NR', '환불 불가', 'Non-refundable', 'NON_REFUNDABLE', NULL, false)
+                ON CONFLICT (code) DO NOTHING
+                """);
+    }
+
+    List<Long> ratePlanIds() {
+        return jdbcTemplate.queryForList("SELECT id FROM rate_plan ORDER BY id", Long.class);
+    }
+
+    long ratePlanId(String code) {
+        return jdbcTemplate.queryForObject("SELECT id FROM rate_plan WHERE code = ?", Long.class, code);
+    }
+
+    long roomTypeId(String code) {
+        return jdbcTemplate.queryForObject("SELECT id FROM room_type WHERE code = ?", Long.class, code);
     }
 
     long insertRoomType(String code, int rank, String overbookRate, boolean onSale) {
