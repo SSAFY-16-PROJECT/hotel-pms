@@ -26,6 +26,8 @@ const router = createRouter({
       children: [
         { path: '', redirect: () => useAuthStore().firstPage },
         { path: 'rooms', component: () => import('@/views/rooms/RoomManageView.vue') },
+        { path: 'guests', component: () => import('@/views/guests/GuestListView.vue') },
+        { path: 'guests/:id', component: () => import('@/views/guests/GuestDetailView.vue') },
         {
           path: 'settings',
           component: () => import('@/views/settings/SettingsView.vue'),

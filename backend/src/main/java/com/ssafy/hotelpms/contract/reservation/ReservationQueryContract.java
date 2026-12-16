@@ -9,6 +9,13 @@ public interface ReservationQueryContract {
 
     List<ReservationView> findReservations(Collection<Long> reservationIds);
 
+    List<ReservationView> findByGuest(long guestId);
+
+    List<GuestStayCount> countStays(Collection<Long> guestIds);
+
+    record GuestStayCount(long guestId, int checkedOutCount, LocalDate lastStayDate) {
+    }
+
     record ReservationView(
             long reservationId,
             String reservationNo,

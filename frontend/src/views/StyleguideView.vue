@@ -5,8 +5,10 @@ import InputText from 'primevue/inputtext'
 import Message from 'primevue/message'
 import DateRangeText from '@/common/components/DateRangeText.vue'
 import DateText from '@/common/components/DateText.vue'
+import EmptyState from '@/common/components/EmptyState.vue'
 import FormDialog from '@/common/components/FormDialog.vue'
 import FormField from '@/common/components/FormField.vue'
+import MaskedText from '@/common/components/MaskedText.vue'
 import MoneyText from '@/common/components/MoneyText.vue'
 import PageHeader from '@/common/components/PageHeader.vue'
 import StatusBadge from '@/common/components/StatusBadge.vue'
@@ -24,6 +26,7 @@ import { notifyError, notifySuccess, notifyWarn } from '@/common/notify'
 const { confirmAction } = useConfirmAction()
 const dialogVisible = ref(false)
 const dialogSaving = ref(false)
+const revealedPhone = ref(null)
 
 async function confirmSample() {
   const ok = await confirmAction({
@@ -87,6 +90,25 @@ function submitSample() {
         {{ formatPercent(87.456) }} / {{ formatGuests(2, 1) }} / {{ formatRoomCount(3) }}
       </dd>
     </dl>
+  </section>
+
+  <section class="sg-section">
+    <h2 class="sg-title">개인정보와 빈 목록</h2>
+    <dl class="sg-list">
+      <dt>연락처</dt>
+      <dd>
+        <MaskedText
+          masked="010-****-5678"
+          :full="revealedPhone"
+          @reveal="revealedPhone = '010-1234-5678'"
+        />
+      </dd>
+      <dt>이메일</dt>
+      <dd><MaskedText masked="ho***@mail.example" :revealable="false" /></dd>
+    </dl>
+    <EmptyState text="검색 결과가 없습니다">
+      <Button label="검색 지우기" severity="secondary" size="small" />
+    </EmptyState>
   </section>
 
   <section class="sg-section">

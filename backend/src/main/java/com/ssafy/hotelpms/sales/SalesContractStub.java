@@ -81,6 +81,16 @@ public class SalesContractStub implements
     }
 
     @Override
+    public List<ReservationView> findByGuest(long guestId) {
+        return List.of();
+    }
+
+    @Override
+    public List<GuestStayCount> countStays(Collection<Long> guestIds) {
+        return List.of();
+    }
+
+    @Override
     public List<NightRate> findNightRates(long reservationId) {
         return List.of();
     }

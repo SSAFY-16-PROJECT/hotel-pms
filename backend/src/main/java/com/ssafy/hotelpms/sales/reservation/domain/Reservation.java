@@ -1,0 +1,110 @@
+package com.ssafy.hotelpms.sales.reservation.domain;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import jakarta.persistence.Version;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.OffsetDateTime;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+@Entity
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@Table(name = "reservation")
+public class Reservation {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false, unique = true, length = 20, updatable = false)
+    private String reservationNo;
+
+    @Column(nullable = false)
+    private long guestId;
+
+    @Column(nullable = false, length = 100)
+    private String bookedGuestName;
+
+    @Column(nullable = false, updatable = false)
+    private long bookedRoomTypeId;
+
+    @Column(nullable = false)
+    private long roomTypeId;
+
+    @Column(nullable = false)
+    private long ratePlanId;
+
+    @Column(nullable = false)
+    private LocalDate checkInDate;
+
+    @Column(nullable = false)
+    private LocalDate checkOutDate;
+
+    @Column(nullable = false)
+    private short adults;
+
+    @Column(nullable = false)
+    private short children;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 10, updatable = false)
+    private ReservationSource source;
+
+    @Enumerated(EnumType.STRING)
+    @Column(length = 10)
+    private BookingRoute bookingRoute;
+
+    @Column(length = 40, updatable = false)
+    private String otaReservationNo;
+
+    private Integer otaRevision;
+
+    private String specialRequest;
+
+    private LocalTime eta;
+
+    @Column(nullable = false, length = 20)
+    private String cancelPolicy;
+
+    private Short freeCancelDays;
+
+    @Column(nullable = false)
+    private long totalAmount;
+
+    private Long commissionAmount;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private ReservationStatus status;
+
+    private OffsetDateTime cancelledAt;
+
+    private String cancelReason;
+
+    @Column(unique = true, length = 64, updatable = false)
+    private String idempotencyKey;
+
+    @Column(length = 64, updatable = false)
+    private String requestHash;
+
+    @Version
+    private int version;
+
+    @Column(updatable = false)
+    private Long createdBy;
+
+    @Column(nullable = false, updatable = false)
+    private OffsetDateTime createdAt;
+
+    private OffsetDateTime updatedAt;
+}
