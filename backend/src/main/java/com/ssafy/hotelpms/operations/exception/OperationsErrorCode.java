@@ -9,6 +9,8 @@ public enum OperationsErrorCode implements ErrorCode {
 
     PHONE_IN_USE(HttpStatus.UNPROCESSABLE_CONTENT, "O008",
             "이 번호를 쓰는 게스트가 있습니다."),
+    FOLIO_CLOSED(HttpStatus.UNPROCESSABLE_CONTENT, "O010",
+            "폴리오가 닫혀 있어 기록할 수 없습니다."),
 
     ROOM_TYPE_LOCKED_BY_ASSIGNMENT(HttpStatus.UNPROCESSABLE_CONTENT, "O057",
             "배정된 예약이 있어 타입을 바꿀 수 없습니다"),

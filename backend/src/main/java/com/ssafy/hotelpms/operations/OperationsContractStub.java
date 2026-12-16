@@ -1,32 +1,12 @@
 package com.ssafy.hotelpms.operations;
 
-import com.ssafy.hotelpms.contract.folio.FolioContract;
 import com.ssafy.hotelpms.contract.reservation.ReservationEventContract;
 import org.springframework.stereotype.Component;
 
 @Component
-public class OperationsContractStub implements
-        ReservationEventContract,
-        FolioContract {
+public class OperationsContractStub implements ReservationEventContract {
 
     @Override
     public void handle(ReservationEvent event) {
-    }
-
-    @Override
-    public long openFolio(OpenFolioCommand command) {
-        return 1L;
-    }
-
-    @Override
-    public void recordPrepaid(PaymentCommand command) {
-    }
-
-    @Override
-    public void recordRefund(PaymentCommand command) {
-    }
-
-    @Override
-    public void settleAndClose(SettleCommand command) {
     }
 }

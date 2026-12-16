@@ -59,4 +59,56 @@ public class FolioItem {
 
     @Column(nullable = false, updatable = false)
     private OffsetDateTime createdAt;
+
+    // 예약 선결제: 받은 금액을 음수로 저장(FR-B7-05)
+    public static FolioItem prepaid(long folioId, long amount, PaymentMethod method, LocalDate businessDate,
+            long createdBy) {
+        requirePositive(amount);
+        return create(folioId, FolioItemCode.PREPAID, -amount, method, null, businessDate, null, null, createdBy);
+    }
+
+    public static FolioItem penalty(long folioId, FolioItemCode code, long amount, LocalDate businessDate,
+            long createdBy) {
+        if (code.getItemType() != FolioItemType.FEE) {
+            throw new IllegalArgumentException("위약금 코드가 아닙니다: " + code);
+        }
+        requirePositive(amount);
+        return create(folioId, code, amount, null, null, businessDate, null, null, createdBy);
+    }
+
+    // 환불: refItemId는 원 결제 항목, 없으면 null
+    public static FolioItem refund(long folioId, long amount, PaymentMethod method, Long refItemId,
+            String description, LocalDate businessDate, long createdBy) {
+        requirePositive(amount);
+        return create(folioId, FolioItemCode.REFUND, amount, method, null, businessDate, refItemId, description,
+                createdBy);
+    }
+
+    public boolean isPayment() {
+        return itemType == FolioItemType.PAYMENT;
+    }
+
+    private static FolioItem create(long folioId, FolioItemCode code, long amount, PaymentMethod method,
+            LocalDate stayDate, LocalDate businessDate, Long refItemId, String description, long createdBy) {
+        FolioItem item = new FolioItem();
+        item.folioId = folioId;
+        item.itemType = code.getItemType();
+        item.code = code;
+        item.amount = amount;
+        item.method = method;
+        item.stayDate = stayDate;
+        item.businessDate = businessDate;
+        item.refItemId = refItemId;
+        item.description = description;
+        item.createdBy = createdBy;
+        item.createdAt = OffsetDateTime.now();
+        return item;
+    }
+
+    // 0 이하 금액: 호출 쪽 계산 오류
+    private static void requirePositive(long amount) {
+        if (amount <= 0) {
+            throw new IllegalArgumentException("금액은 0보다 커야 합니다: " + amount);
+        }
+    }
 }

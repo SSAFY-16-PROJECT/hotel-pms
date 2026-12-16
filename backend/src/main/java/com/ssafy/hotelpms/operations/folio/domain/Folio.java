@@ -35,4 +35,23 @@ public class Folio {
     private OffsetDateTime openedAt;
 
     private OffsetDateTime closedAt;
+
+    // 예약 생성 때 개설(계약 ⑪, FR-B7-01)
+    public static Folio open(long reservationId) {
+        Folio folio = new Folio();
+        folio.reservationId = reservationId;
+        folio.status = FolioStatus.OPEN;
+        folio.openedAt = OffsetDateTime.now();
+        return folio;
+    }
+
+    public boolean isOpen() {
+        return status == FolioStatus.OPEN;
+    }
+
+    // 체크아웃·취소·노쇼 정산 뒤 닫기(FR-B7-07)
+    public void close() {
+        this.status = FolioStatus.CLOSED;
+        this.closedAt = OffsetDateTime.now();
+    }
 }
