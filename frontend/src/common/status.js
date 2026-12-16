@@ -79,6 +79,10 @@ export const STATUS = {
     OPEN: { label: '열림', severity: 'info' },
     CLOSED: { label: '닫힘', severity: 'secondary' },
   },
+  sale: {
+    ON: { label: '판매 중', severity: 'success' },
+    OFF: { label: '판매 중단', severity: 'secondary' },
+  },
   reservationSource: {
     FRONT: { label: '프론트', severity: 'secondary' },
     MOCK_OTA: { label: 'OTA', severity: 'secondary' },
