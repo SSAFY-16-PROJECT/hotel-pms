@@ -1,6 +1,7 @@
 <!-- SAL-02 객실 타입·요금제 -->
 <script setup>
 import { onMounted, ref } from 'vue'
+import Button from 'primevue/button'
 import Column from 'primevue/column'
 import DataTable from 'primevue/datatable'
 import PageHeader from '@/common/components/PageHeader.vue'
@@ -8,12 +9,15 @@ import StatusBadge from '@/common/components/StatusBadge.vue'
 import { formatPercent, formatRoomCount } from '@/common/format'
 import { fetchRatePlans } from '@/api/ratePlans'
 import { fetchRoomTypes } from '@/api/roomTypes'
+import RoomTypeFormDialog from './RoomTypeFormDialog.vue'
 import SalesTabs from './SalesTabs.vue'
 import { cancelPolicyText } from './productFormat'
 
 const roomTypes = ref([])
 const ratePlans = ref([])
 const loading = ref(true)
+const dialogVisible = ref(false)
+const editingType = ref(null)
 
 async function load() {
   loading.value = true
@@ -26,11 +30,34 @@ async function load() {
   }
 }
 
+async function reloadTypes() {
+  roomTypes.value = await fetchRoomTypes()
+}
+
+function openCreate() {
+  editingType.value = null
+  dialogVisible.value = true
+}
+
+function openEdit(type) {
+  editingType.value = type
+  dialogVisible.value = true
+}
+
+async function reloadAfterConflict() {
+  await reloadTypes()
+  editingType.value = roomTypes.value.find((type) => type.id === editingType.value?.id) ?? null
+}
+
 onMounted(load)
 </script>
 
 <template>
-  <PageHeader title="객실 타입·요금제" />
+  <PageHeader title="객실 타입·요금제">
+    <template #actions>
+      <Button label="새 객실 타입" icon="pi pi-plus" severity="secondary" @click="openCreate" />
+    </template>
+  </PageHeader>
   <SalesTabs />
 
   <section class="product-section">
@@ -42,7 +69,9 @@ onMounted(load)
       :loading="loading"
       data-key="id"
       size="small"
-      class="product-table"
+      row-hover
+      class="product-table is-clickable"
+      @row-click="openEdit($event.data)"
     >
       <template #empty>등록된 객실 타입이 없습니다</template>
       <Column field="code" header="코드" />
@@ -99,6 +128,14 @@ onMounted(load)
       </Column>
     </DataTable>
   </section>
+
+  <RoomTypeFormDialog
+    v-model:visible="dialogVisible"
+    :room-type="editingType"
+    :rate-plans="ratePlans"
+    @saved="reloadTypes"
+    @stale="reloadAfterConflict"
+  />
 </template>
 
 <style scoped>
@@ -121,6 +158,10 @@ onMounted(load)
 
 .product-muted {
   color: var(--p-pms-muted);
+}
+
+.product-table.is-clickable :deep(tbody tr) {
+  cursor: pointer;
 }
 
 .product-table :deep(.product-number) {
