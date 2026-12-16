@@ -16,4 +16,8 @@ public interface FolioRepository extends JpaRepository<Folio, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT f FROM Folio f WHERE f.reservationId = :reservationId")
     Optional<Folio> findByReservationIdForUpdate(@Param("reservationId") long reservationId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT f FROM Folio f WHERE f.id = :id")
+    Optional<Folio> findByIdForUpdate(@Param("id") long id);
 }

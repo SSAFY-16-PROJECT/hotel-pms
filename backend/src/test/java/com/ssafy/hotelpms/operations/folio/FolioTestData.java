@@ -22,6 +22,12 @@ class FolioTestData {
 
     void prepareBase() {
         jdbcTemplate.update("""
+                INSERT INTO hotel_setting (id, hotel_code, name, current_business_date,
+                                           check_in_time, check_out_time, night_audit_time, version)
+                VALUES (1, 'HSD', '호텔 싸피', DATE '2026-12-04', '15:00', '11:00', '02:00', 0)
+                ON CONFLICT (id) DO UPDATE SET current_business_date = DATE '2026-12-04'
+                """);
+        jdbcTemplate.update("""
                 INSERT INTO room_type (id, code, rank, name_ko, name_en, base_occupancy, max_occupancy, on_sale)
                 VALUES (1, 'STD', 1, '스탠다드', 'Standard', 2, 3, true)
                 ON CONFLICT DO NOTHING

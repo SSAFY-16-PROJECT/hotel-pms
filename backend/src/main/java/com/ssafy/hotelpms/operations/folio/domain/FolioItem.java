@@ -76,6 +76,32 @@ public class FolioItem {
         return create(folioId, code, amount, null, null, businessDate, null, null, createdBy);
     }
 
+    // 부대 매출: INCIDENTAL 코드만(FR-B7-02)
+    public static FolioItem incidental(long folioId, FolioItemCode code, long amount, String description,
+            LocalDate businessDate, long createdBy) {
+        if (code.getItemType() != FolioItemType.INCIDENTAL) {
+            throw new IllegalArgumentException("부대 매출 코드가 아닙니다: " + code);
+        }
+        requirePositive(amount);
+        return create(folioId, code, amount, null, null, businessDate, null, description, createdBy);
+    }
+
+    // 보상·할인: 원 항목 없는 음수 조정(D-46)
+    public static FolioItem compensation(long folioId, long amount, String description, LocalDate businessDate,
+            long createdBy) {
+        requirePositive(amount);
+        return create(folioId, FolioItemCode.ADJUSTMENT, -amount, null, null, businessDate, null, description,
+                createdBy);
+    }
+
+    // 직접 받은 결제: 음수로 저장(FR-B7-04)
+    public static FolioItem payment(long folioId, long amount, PaymentMethod method, String description,
+            LocalDate businessDate, long createdBy) {
+        requirePositive(amount);
+        return create(folioId, FolioItemCode.PAYMENT, -amount, method, null, businessDate, null, description,
+                createdBy);
+    }
+
     // 환불: refItemId는 원 결제 항목, 없으면 null
     public static FolioItem refund(long folioId, long amount, PaymentMethod method, Long refItemId,
             String description, LocalDate businessDate, long createdBy) {
