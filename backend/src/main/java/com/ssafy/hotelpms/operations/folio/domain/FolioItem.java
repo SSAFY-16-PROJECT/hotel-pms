@@ -102,6 +102,13 @@ public class FolioItem {
                 createdBy);
     }
 
+    // 되돌리기 조정: 원 항목의 반대 부호 전액, 부분 조정 없음(D-46)
+    public static FolioItem reversal(long folioId, FolioItem original, String description, LocalDate businessDate,
+            long createdBy) {
+        return create(folioId, FolioItemCode.ADJUSTMENT, -original.amount, null, null, businessDate, original.id,
+                description, createdBy);
+    }
+
     // 환불: refItemId는 원 결제 항목, 없으면 null
     public static FolioItem refund(long folioId, long amount, PaymentMethod method, Long refItemId,
             String description, LocalDate businessDate, long createdBy) {

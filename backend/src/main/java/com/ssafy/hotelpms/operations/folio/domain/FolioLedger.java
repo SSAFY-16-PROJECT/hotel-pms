@@ -46,6 +46,10 @@ public final class FolioLedger {
         return items;
     }
 
+    public Optional<FolioItem> find(long itemId) {
+        return Optional.ofNullable(itemsById.get(itemId));
+    }
+
     public long balance() {
         return balance;
     }

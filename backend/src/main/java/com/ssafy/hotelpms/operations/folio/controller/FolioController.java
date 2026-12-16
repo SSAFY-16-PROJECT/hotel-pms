@@ -4,9 +4,11 @@ import com.ssafy.hotelpms.common.auth.dto.LoginUser;
 import com.ssafy.hotelpms.common.auth.resolver.CurrentUser;
 import com.ssafy.hotelpms.common.response.BaseResponse;
 import com.ssafy.hotelpms.operations.folio.dto.AddFolioItemRequest;
+import com.ssafy.hotelpms.operations.folio.dto.AdjustmentRequest;
 import com.ssafy.hotelpms.operations.folio.dto.FolioItemResult;
 import com.ssafy.hotelpms.operations.folio.dto.FolioResponse;
 import com.ssafy.hotelpms.operations.folio.dto.PaymentRequest;
+import com.ssafy.hotelpms.operations.folio.dto.RefundRequest;
 import com.ssafy.hotelpms.operations.folio.service.FolioCommandService;
 import com.ssafy.hotelpms.operations.folio.service.FolioQueryService;
 import jakarta.validation.Valid;
@@ -42,5 +44,17 @@ public class FolioController {
     public BaseResponse<FolioItemResult> recordPayment(@CurrentUser LoginUser user, @PathVariable long id,
             @RequestBody @Valid PaymentRequest request) {
         return BaseResponse.success(folioCommandService.recordPayment(user, id, request));
+    }
+
+    @PostMapping("/folios/{id}/refunds")
+    public BaseResponse<FolioItemResult> recordRefund(@CurrentUser LoginUser user, @PathVariable long id,
+            @RequestBody @Valid RefundRequest request) {
+        return BaseResponse.success(folioCommandService.recordRefund(user, id, request));
+    }
+
+    @PostMapping("/folios/{id}/adjustments")
+    public BaseResponse<FolioItemResult> adjust(@CurrentUser LoginUser user, @PathVariable long id,
+            @RequestBody @Valid AdjustmentRequest request) {
+        return BaseResponse.success(folioCommandService.adjust(user, id, request));
     }
 }
