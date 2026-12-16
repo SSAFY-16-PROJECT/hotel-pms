@@ -1,7 +1,12 @@
 package com.ssafy.hotelpms.operations.folio;
 
+import com.ssafy.hotelpms.common.auth.domain.Role;
+import com.ssafy.hotelpms.common.auth.dto.LoginUser;
+import com.ssafy.hotelpms.contract.reservation.ReservationQueryContract.ReservationView;
+import java.time.LocalDate;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpSession;
 
 // 테스트 데이터 구분: 게스트 번호 +8210280…, 예약번호 R-FOL-…
 // folio_item 삭제 불가(트리거): 정리 없이 새 번호로 누적
@@ -50,5 +55,41 @@ class FolioTestData {
                 FROM rate_plan WHERE code = 'FOLIO_TEST'
                 RETURNING id
                 """, Long.class, "R-FOL-%05d".formatted(sequence), guestId, status);
+    }
+
+    long systemUser() {
+        jdbcTemplate.update("""
+                INSERT INTO app_user (login_id, password_hash, name, role, active)
+                VALUES ('folio-system', NULL, '시스템', 'SYSTEM', true) ON CONFLICT (login_id) DO NOTHING
+                """);
+        return jdbcTemplate.queryForObject("SELECT id FROM app_user WHERE login_id = 'folio-system'", Long.class);
+    }
+
+    MockHttpSession login(String loginId) {
+        long id = user(loginId);
+        MockHttpSession session = new MockHttpSession();
+        session.setAttribute(LoginUser.SESSION_KEY, new LoginUser(id, loginId, loginId, Role.ADMIN));
+        return session;
+    }
+
+    long insertFolio(long reservationId, String status) {
+        return jdbcTemplate.queryForObject("""
+                INSERT INTO folio (reservation_id, status, opened_at) VALUES (?, ?, now()) RETURNING id
+                """, Long.class, reservationId, status);
+    }
+
+    long insertItem(long folioId, String itemType, String code, long amount, String method, String stayDate,
+            String businessDate, Long refItemId, String description, long createdBy) {
+        return jdbcTemplate.queryForObject("""
+                INSERT INTO folio_item (folio_id, item_type, code, amount, method, stay_date, business_date,
+                                        ref_item_id, description, created_by, created_at)
+                VALUES (?, ?, ?, ?, ?, ?::date, ?::date, ?, ?, ?, now()) RETURNING id
+                """, Long.class, folioId, itemType, code, amount, method, stayDate, businessDate, refItemId,
+                description, createdBy);
+    }
+
+    static ReservationView view(long reservationId, String status, String checkIn, String checkOut) {
+        return new ReservationView(reservationId, "R-FOL", status, "FRONT", null, 1, "폴리오", 1, 1, "FLEX",
+                LocalDate.parse(checkIn), LocalDate.parse(checkOut), 2, 0, null, null, "FREE_CANCEL", 630000, 0);
     }
 }
