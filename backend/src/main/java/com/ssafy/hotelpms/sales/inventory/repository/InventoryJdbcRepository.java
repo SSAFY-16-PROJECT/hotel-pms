@@ -1,6 +1,7 @@
 package com.ssafy.hotelpms.sales.inventory.repository;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -20,6 +21,13 @@ public class InventoryJdbcRepository {
                         stayDate)
                 .stream()
                 .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+    }
+
+    public int findRoomCount(long roomTypeId, LocalDate stayDate) {
+        List<Integer> counts = jdbcTemplate.queryForList(
+                "SELECT room_count FROM inventory WHERE room_type_id = ? AND stay_date = ?",
+                Integer.class, roomTypeId, stayDate);
+        return counts.isEmpty() ? 0 : counts.getFirst();
     }
 
     public int createEmptyRows(long roomTypeId, LocalDate from, LocalDate to) {

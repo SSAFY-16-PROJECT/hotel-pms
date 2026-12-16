@@ -4,6 +4,8 @@ import com.ssafy.hotelpms.common.exception.CommonErrorCode;
 import com.ssafy.hotelpms.common.exception.CustomException;
 import com.ssafy.hotelpms.common.response.FieldErrorResponse;
 import com.ssafy.hotelpms.sales.roomtype.dto.CreateRoomTypeRequest.BaseRate;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -12,7 +14,13 @@ import java.util.TreeMap;
 
 final class RoomTypeInputs {
 
+    private static final int OVERBOOK_RATE_SCALE = 3;
+
     private RoomTypeInputs() {
+    }
+
+    static BigDecimal overbookRate(BigDecimal value) {
+        return value.setScale(OVERBOOK_RATE_SCALE, RoundingMode.UNNECESSARY);
     }
 
     static void checkOccupancy(int baseOccupancy, int maxOccupancy) {

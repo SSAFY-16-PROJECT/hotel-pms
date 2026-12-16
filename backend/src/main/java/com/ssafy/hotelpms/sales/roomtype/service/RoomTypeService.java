@@ -4,6 +4,7 @@ import com.ssafy.hotelpms.common.audit.domain.AuditAction;
 import com.ssafy.hotelpms.common.audit.dto.AuditActor;
 import com.ssafy.hotelpms.common.audit.dto.AuditEntry;
 import com.ssafy.hotelpms.common.audit.service.AuditLogService;
+import com.ssafy.hotelpms.common.exception.CommonErrorCode;
 import com.ssafy.hotelpms.common.exception.CustomException;
 import com.ssafy.hotelpms.common.setting.service.HotelSettingService;
 import com.ssafy.hotelpms.sales.exception.SalesErrorCode;
@@ -14,11 +15,13 @@ import com.ssafy.hotelpms.sales.rate.repository.RatePlanRepository;
 import com.ssafy.hotelpms.sales.roomtype.domain.RoomType;
 import com.ssafy.hotelpms.sales.roomtype.dto.CreateRoomTypeRequest;
 import com.ssafy.hotelpms.sales.roomtype.dto.RoomTypeResponse;
+import com.ssafy.hotelpms.sales.roomtype.dto.UpdateRoomTypeRequest;
 import com.ssafy.hotelpms.sales.roomtype.repository.RoomTypeRepository;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -73,7 +76,7 @@ public class RoomTypeService {
                 request.baseOccupancy().shortValue(),
                 request.maxOccupancy().shortValue(),
                 RoomTypeInputs.blankToNull(request.description()),
-                request.overbookRate(),
+                RoomTypeInputs.overbookRate(request.overbookRate()),
                 request.onSale()));
 
         LocalDate lastDate = businessDate.plusDays(OPEN_DAYS - 1);
@@ -86,6 +89,46 @@ public class RoomTypeService {
         auditLogService.record(new AuditEntry(
                 AuditActor.user(actorId), AuditAction.CREATE, AUDIT_TARGET, type.getId(), null, after, null));
         return RoomTypeResponse.of(type, 0);
+    }
+
+    @Transactional
+    public RoomTypeResponse updateRoomType(long actorId, long roomTypeId, UpdateRoomTypeRequest request) {
+        LocalDate businessDate = businessDate();
+        RoomType type = roomTypeRepository.findByIdForUpdate(roomTypeId)
+                .orElseThrow(() -> new CustomException(CommonErrorCode.NOT_FOUND));
+        if (type.getVersion() != request.version()) {
+            throw new CustomException(CommonErrorCode.STALE_VERSION);
+        }
+        RoomTypeInputs.checkOccupancy(request.baseOccupancy(), request.maxOccupancy());
+        short rank = request.rank().shortValue();
+        if (roomTypeRepository.existsByRankAndIdNot(rank, roomTypeId)) {
+            throw new CustomException(SalesErrorCode.RANK_DUPLICATE);
+        }
+
+        Map<String, Object> before = auditFields(type);
+        type.update(
+                request.nameKo().strip(),
+                request.nameEn().strip(),
+                rank,
+                request.baseOccupancy().shortValue(),
+                request.maxOccupancy().shortValue(),
+                RoomTypeInputs.blankToNull(request.description()),
+                RoomTypeInputs.overbookRate(request.overbookRate()),
+                request.onSale());
+        try {
+            roomTypeRepository.flush();
+        } catch (DataIntegrityViolationException e) {
+            throw duplicateError(e);
+        }
+
+        Map<String, Object> after = auditFields(type);
+        before.keySet().removeIf(key -> Objects.equals(before.get(key), after.get(key)));
+        after.keySet().retainAll(before.keySet());
+        if (!before.isEmpty()) {
+            auditLogService.record(new AuditEntry(
+                    AuditActor.user(actorId), AuditAction.UPDATE, AUDIT_TARGET, roomTypeId, before, after, null));
+        }
+        return RoomTypeResponse.of(type, inventoryJdbcRepository.findRoomCount(roomTypeId, businessDate));
     }
 
     private RoomType saveNew(RoomType type) {

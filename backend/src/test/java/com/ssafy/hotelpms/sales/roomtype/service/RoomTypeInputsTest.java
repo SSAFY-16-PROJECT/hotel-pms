@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.ssafy.hotelpms.common.exception.CustomException;
 import com.ssafy.hotelpms.common.response.FieldErrorResponse;
 import com.ssafy.hotelpms.sales.roomtype.dto.CreateRoomTypeRequest.BaseRate;
+import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -46,6 +47,14 @@ class RoomTypeInputsTest {
         expectBaseRatesError(new BaseRate(1L, 120_000L), new BaseRate(null, 108_000L));
         expectBaseRatesError(new BaseRate(1L, 120_000L), new BaseRate(2L, null));
         expectBaseRatesError(new BaseRate(1L, 120_000L), null);
+    }
+
+    @Test
+    @DisplayName("허용률: 소수 셋째 자리로 맞춰 같은 값이면 equals도 같음")
+    void overbookRate_normalizesScale() {
+        assertThat(RoomTypeInputs.overbookRate(new BigDecimal("0.05"))).isEqualTo(new BigDecimal("0.050"));
+        assertThat(RoomTypeInputs.overbookRate(new BigDecimal("0"))).isEqualTo(new BigDecimal("0.000"));
+        assertThat(RoomTypeInputs.overbookRate(new BigDecimal("0.125"))).isEqualTo(new BigDecimal("0.125"));
     }
 
     @Test

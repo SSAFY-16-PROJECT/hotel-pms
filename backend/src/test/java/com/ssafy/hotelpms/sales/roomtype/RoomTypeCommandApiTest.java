@@ -1,9 +1,12 @@
 package com.ssafy.hotelpms.sales.roomtype;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyShort;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doReturn;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -183,6 +186,135 @@ class RoomTypeCommandApiTest {
         assertThat(testTypeCount()).isZero();
     }
 
+    @Test
+    @DisplayName("수정: 바뀐 칸 저장, 코드는 그대로, 버전 +1, 바뀐 칸만 감사 로그")
+    void updateRoomType_savesChangesAndRecordsChangedFields() throws Exception {
+        long typeId = data.insertRoomType("T90", 90, "0.050", true);
+        data.setRoomCount(typeId, RoomTypeTestData.BUSINESS_DATE, 50);
+
+        update(typeId, updateBody(" 새 이름 ", 92, 2, 4, "퀸 침대 1", "0.1", false, 0))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(typeId))
+                .andExpect(jsonPath("$.data.code").value("T90"))
+                .andExpect(jsonPath("$.data.nameKo").value("새 이름"))
+                .andExpect(jsonPath("$.data.nameEn").value("T90 English"))
+                .andExpect(jsonPath("$.data.rank").value(92))
+                .andExpect(jsonPath("$.data.maxOccupancy").value(4))
+                .andExpect(jsonPath("$.data.description").value("퀸 침대 1"))
+                .andExpect(jsonPath("$.data.overbookRate").value(0.1))
+                .andExpect(jsonPath("$.data.onSale").value(false))
+                .andExpect(jsonPath("$.data.roomCount").value(50))
+                .andExpect(jsonPath("$.data.overbookAllowance").value(5))
+                .andExpect(jsonPath("$.data.version").value(1));
+
+        assertThat(data.roomTypeId("T90")).isEqualTo(typeId);
+        Map<String, Object> audit = lastAudit();
+        assertThat(audit).containsEntry("action", "UPDATE")
+                .containsEntry("target_id", typeId)
+                .containsEntry("before_keys", "description,maxOccupancy,nameKo,onSale,overbookRate,rank")
+                .containsEntry("after_name_ko", "새 이름");
+    }
+
+    @Test
+    @DisplayName("수정: 값이 같으면 버전과 감사 로그 그대로, 허용률 0.05와 0.050은 같은 값")
+    void updateRoomType_sameValues_keepsVersion() throws Exception {
+        long typeId = data.insertRoomType("T90", 90, "0.050", true);
+        long lastAuditId = lastAuditId();
+
+        update(typeId, updateBody("T90 한글", 90, 2, 3, " ", "0.05", true, 0))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.version").value(0));
+
+        assertThat(lastAuditId()).isEqualTo(lastAuditId);
+    }
+
+    @Test
+    @DisplayName("수정: 판매를 꺼도 재고와 요금 행은 그대로")
+    void updateRoomType_closeSale_keepsInventoryAndRates() throws Exception {
+        create(body("T90", 90, 2, 3, "0.050", true, baseRates())).andExpect(status().isOk());
+        long typeId = data.roomTypeId("T90");
+
+        update(typeId, updateBody("테스트 타입", 90, 2, 3, "싱글 침대 2", "0.050", false, 0))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.onSale").value(false));
+
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM inventory WHERE room_type_id = ?", Long.class, typeId)).isEqualTo(365);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM daily_rate WHERE room_type_id = ?", Long.class, typeId))
+                .isEqualTo(365L * data.ratePlanIds().size());
+    }
+
+    @Test
+    @DisplayName("수정: 없는 id 404, 옛 버전 409, 다른 타입의 순위 422 S010, 입력 오류 400. 저장하지 않음")
+    void updateRoomType_rejected_keepsType() throws Exception {
+        long typeId = data.insertRoomType("T90", 90, "0.050", true);
+        data.insertRoomType("T91", 91, "0.050", true);
+
+        update(999_999L, updateBody("새 이름", 90, 2, 3, null, "0.050", true, 0))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("C003"));
+        update(typeId, updateBody("새 이름", 90, 2, 3, null, "0.050", true, 1))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("C004"));
+        expectRule(update(typeId, updateBody("새 이름", 91, 2, 3, null, "0.050", true, 0)),
+                "S010", "이미 쓰는 순위입니다");
+        expectFieldError(update(typeId, updateBody("새 이름", 90, 3, 2, null, "0.050", true, 0)),
+                "maxOccupancy", "최대 인원은 기준 인원보다 작을 수 없습니다");
+        expectFieldError(update(typeId, updateBody("새 이름", 90, 2, 3, null, "0.050", true, 0)
+                        .replace(",\"version\":0", "")),
+                "version", "버전 값이 없습니다. 새로고침 후 다시 시도하십시오");
+
+        assertThat(jdbcTemplate.queryForMap("SELECT name_ko, version FROM room_type WHERE id = ?", typeId))
+                .containsEntry("name_ko", "T90 한글")
+                .containsEntry("version", 0);
+    }
+
+    @Test
+    @DisplayName("수정: 확인 뒤 같은 순위가 먼저 저장돼도 DB 제약을 422 S010으로")
+    void updateRoomType_concurrentRankDuplicate_returnsRuleError() throws Exception {
+        long typeId = data.insertRoomType("T90", 90, "0.050", true);
+        data.insertRoomType("T91", 91, "0.050", true);
+        doReturn(false).when(roomTypeRepository).existsByRankAndIdNot(anyShort(), anyLong());
+
+        expectRule(update(typeId, updateBody("새 이름", 91, 2, 3, null, "0.050", true, 0)),
+                "S010", "이미 쓰는 순위입니다");
+    }
+
+    @Test
+    @DisplayName("수정: 하우스키핑은 403")
+    void updateRoomType_housekeeping_forbidden() throws Exception {
+        long typeId = data.insertRoomType("T90", 90, "0.050", true);
+        MockHttpSession housekeeper = data.login("room-type-cmd-hk", Role.HOUSEKEEPING);
+
+        mockMvc.perform(put("/api/room-types/{id}", typeId).session(housekeeper)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(updateBody("새 이름", 90, 2, 3, null, "0.050", true, 0)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("A002"));
+    }
+
+    private ResultActions update(long id, String body) throws Exception {
+        return mockMvc.perform(put("/api/room-types/{id}", id).session(admin)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body));
+    }
+
+    private static String updateBody(String nameKo, int rank, int baseOccupancy, int maxOccupancy,
+            String description, String overbookRate, boolean onSale, int version) {
+        String descriptionJson = description == null ? "null" : "\"" + description + "\"";
+        return """
+                {"code":"X99","nameKo":"%s","nameEn":"T90 English","rank":%d,
+                 "baseOccupancy":%d,"maxOccupancy":%d,"description":%s,
+                 "overbookRate":%s,"onSale":%b,"version":%d}
+                """.formatted(nameKo, rank, baseOccupancy, maxOccupancy, descriptionJson, overbookRate, onSale,
+                version);
+    }
+
+    private long lastAuditId() {
+        return jdbcTemplate.queryForObject("SELECT coalesce(max(id), 0) FROM audit_log", Long.class);
+    }
+
     private ResultActions create(String body) throws Exception {
         return mockMvc.perform(post("/api/room-types").session(admin)
                 .contentType(MediaType.APPLICATION_JSON)
@@ -227,8 +359,9 @@ class RoomTypeCommandApiTest {
 
     private Map<String, Object> lastAudit() {
         return jdbcTemplate.queryForMap("""
-                SELECT action, target_id, after ->> 'code' AS after_code,
-                       after -> 'baseRates' ->> ? AS after_nr_amount
+                SELECT action, target_id, after ->> 'code' AS after_code, after ->> 'nameKo' AS after_name_ko,
+                       after -> 'baseRates' ->> ? AS after_nr_amount,
+                       (SELECT string_agg(k, ',' ORDER BY k) FROM jsonb_object_keys(before) k) AS before_keys
                 FROM audit_log WHERE target_type = 'ROOM_TYPE' AND actor_id = ?
                 ORDER BY id DESC LIMIT 1
                 """, String.valueOf(data.ratePlanId("RT_NR")), adminId);

@@ -65,4 +65,16 @@ public class RoomType {
         type.onSale = onSale;
         return type;
     }
+
+    public void update(String nameKo, String nameEn, short rank, short baseOccupancy, short maxOccupancy,
+            String description, BigDecimal overbookRate, boolean onSale) {
+        this.nameKo = nameKo;
+        this.nameEn = nameEn;
+        this.rank = rank;
+        this.baseOccupancy = baseOccupancy;
+        this.maxOccupancy = maxOccupancy;
+        this.description = description;
+        this.overbookRate = overbookRate;
+        this.onSale = onSale;
+    }
 }
