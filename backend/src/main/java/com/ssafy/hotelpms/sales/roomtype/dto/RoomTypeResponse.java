@@ -20,10 +20,6 @@ public record RoomTypeResponse(
         int version) {
 
     public static RoomTypeResponse of(RoomType type, int roomCount) {
-        int overbookAllowance = BigDecimal.valueOf(roomCount)
-                .multiply(type.getOverbookRate())
-                .setScale(0, RoundingMode.FLOOR)
-                .intValue();
         return new RoomTypeResponse(
                 type.getId(),
                 type.getCode(),
@@ -36,7 +32,14 @@ public record RoomTypeResponse(
                 type.getOverbookRate(),
                 type.isOnSale(),
                 roomCount,
-                overbookAllowance,
+                overbookAllowance(roomCount, type.getOverbookRate()),
                 type.getVersion());
+    }
+
+    static int overbookAllowance(int roomCount, BigDecimal overbookRate) {
+        return BigDecimal.valueOf(roomCount)
+                .multiply(overbookRate)
+                .setScale(0, RoundingMode.FLOOR)
+                .intValue();
     }
 }
