@@ -7,4 +7,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface RatePlanRepository extends JpaRepository<RatePlan, Long> {
 
     List<RatePlan> findAllByOrderByIdAsc();
+
+    boolean existsByCode(String code);
 }
