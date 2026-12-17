@@ -70,11 +70,11 @@
 
 | ID | 이름 | 메서드와 경로 | 화면 | 담당 | 상태 |
 | --- | --- | --- | --- | --- | --- |
-| [SA-07](2_판매.md#sa-07-요금재고-달력-조회) | 요금·재고 달력 조회 | `GET /api/inventory` | SAL-01 | 정기주 | 계획 |
-| [SA-08](2_판매.md#sa-08-요금-일괄-변경-미리보기) | 요금 일괄 변경 미리보기 | `POST /api/rates/bulk/preview` | SAL-P01 | 정기주 | 계획 |
-| [SA-09](2_판매.md#sa-09-요금-일괄-변경) | 요금 일괄 변경 | `POST /api/rates/bulk` | SAL-P01 | 정기주 | 계획 |
-| [SA-10](2_판매.md#sa-10-판매-중지-설정) | 판매 중지 설정 | `PUT /api/inventory/stop-sell` | SAL-P02 | 정기주 | 계획 |
-| [SA-11](2_판매.md#sa-11-최소-숙박-설정) | 최소 숙박 설정 | `PUT /api/inventory/min-stay` | SAL-P03 | 정기주 | 계획 |
+| [SA-07](2_판매.md#sa-07-요금재고-달력-조회) | 요금·재고 달력 조회 | `GET /api/inventory` | SAL-01 | 정기주 | 구현됨 |
+| [SA-08](2_판매.md#sa-08-요금-일괄-변경-미리보기) | 요금 일괄 변경 미리보기 | `POST /api/rates/bulk/preview` | SAL-P01 | 정기주 | 구현됨 |
+| [SA-09](2_판매.md#sa-09-요금-일괄-변경) | 요금 일괄 변경 | `POST /api/rates/bulk` | SAL-P01 | 정기주 | 구현됨 |
+| [SA-10](2_판매.md#sa-10-판매-중지-설정) | 판매 중지 설정 | `PUT /api/inventory/stop-sell` | SAL-P02 | 정기주 | 구현됨 |
+| [SA-11](2_판매.md#sa-11-최소-숙박-설정) | 최소 숙박 설정 | `PUT /api/inventory/min-stay` | SAL-P03 | 정기주 | 구현됨 |
 
 **2.4 가용성**
 
