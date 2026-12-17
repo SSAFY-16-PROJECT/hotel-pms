@@ -51,4 +51,13 @@ public class RatePlan {
         plan.onSale = onSale;
         return plan;
     }
+
+    public void update(String nameKo, String nameEn, CancelPolicy cancelPolicy, Short freeCancelDays,
+            boolean onSale) {
+        this.nameKo = nameKo;
+        this.nameEn = nameEn;
+        this.cancelPolicy = cancelPolicy;
+        this.freeCancelDays = freeCancelDays;
+        this.onSale = onSale;
+    }
 }

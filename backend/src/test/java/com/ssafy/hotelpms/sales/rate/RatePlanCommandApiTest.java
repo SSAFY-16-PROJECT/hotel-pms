@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doReturn;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -178,6 +179,102 @@ class RatePlanCommandApiTest {
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("A002"));
         assertThat(testPlanCount()).isZero();
+    }
+
+    @Test
+    @DisplayName("수정: 이름, 취소 정책, 판매 저장, 코드와 요금은 그대로, 바뀐 칸만 감사 로그")
+    void updateRatePlan_savesChangesAndRecordsChangedFields() throws Exception {
+        create(body("RPT1", "FREE_CANCEL", "3", true, baseRates())).andExpect(status().isOk());
+        long planId = planId("RPT1");
+        long rates = testRateCount();
+
+        update(planId, updateBody(" 새 이름 ", "NON_REFUNDABLE", "null", false))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(planId))
+                .andExpect(jsonPath("$.data.code").value("RPT1"))
+                .andExpect(jsonPath("$.data.nameKo").value("새 이름"))
+                .andExpect(jsonPath("$.data.nameEn").value("Early Bird"))
+                .andExpect(jsonPath("$.data.cancelPolicy").value("NON_REFUNDABLE"))
+                .andExpect(jsonPath("$.data.freeCancelDays").doesNotExist())
+                .andExpect(jsonPath("$.data.onSale").value(false));
+
+        assertThat(planId("RPT1")).isEqualTo(planId);
+        assertThat(testRateCount()).isEqualTo(rates);
+        assertThat(jdbcTemplate.queryForMap("""
+                SELECT action, target_id, after ->> 'nameKo' AS after_name_ko,
+                       (SELECT string_agg(k, ',' ORDER BY k) FROM jsonb_object_keys(before) k) AS before_keys
+                FROM audit_log WHERE target_type = 'RATE_PLAN' AND actor_id = ?
+                ORDER BY id DESC LIMIT 1
+                """, adminId))
+                .containsEntry("action", "UPDATE")
+                .containsEntry("target_id", planId)
+                .containsEntry("before_keys", "cancelPolicy,freeCancelDays,nameKo,onSale")
+                .containsEntry("after_name_ko", "새 이름");
+    }
+
+    @Test
+    @DisplayName("수정: 값이 같으면 감사 로그를 남기지 않음")
+    void updateRatePlan_sameValues_noAudit() throws Exception {
+        create(body("RPT1", "FREE_CANCEL", "3", true, baseRates())).andExpect(status().isOk());
+        long planId = planId("RPT1");
+        long lastAuditId = lastAuditId();
+
+        update(planId, updateBody("얼리버드", "FREE_CANCEL", "3", true)).andExpect(status().isOk());
+
+        assertThat(lastAuditId()).isEqualTo(lastAuditId);
+    }
+
+    @Test
+    @DisplayName("수정: 없는 id 404, 입력 오류 400. 저장하지 않음")
+    void updateRatePlan_rejected_keepsPlan() throws Exception {
+        create(body("RPT1", "FREE_CANCEL", "3", true, baseRates())).andExpect(status().isOk());
+        long planId = planId("RPT1");
+
+        update(999_999L, updateBody("새 이름", "FREE_CANCEL", "3", true))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("C003"));
+        expectFieldError(update(planId, updateBody("새 이름", "FREE_CANCEL", "null", true)),
+                "freeCancelDays", "무료 취소 기한을 입력하십시오");
+        expectFieldError(update(planId, updateBody("새 이름", "NON_REFUNDABLE", "3", true)),
+                "freeCancelDays", "환불 불가 요금제는 무료 취소 기한을 비워 두십시오");
+        expectFieldError(update(planId, updateBody(" ", "FREE_CANCEL", "3", true)),
+                "nameKo", "한글 이름을 입력하십시오");
+
+        assertThat(jdbcTemplate.queryForMap(
+                "SELECT name_ko, cancel_policy, free_cancel_days FROM rate_plan WHERE id = ?", planId))
+                .containsEntry("name_ko", "얼리버드")
+                .containsEntry("cancel_policy", "FREE_CANCEL")
+                .containsEntry("free_cancel_days", 3);
+    }
+
+    @Test
+    @DisplayName("수정: 하우스키핑은 403")
+    void updateRatePlan_housekeeping_forbidden() throws Exception {
+        create(body("RPT1", "FREE_CANCEL", "3", true, baseRates())).andExpect(status().isOk());
+        MockHttpSession housekeeper = data.login("rate-plan-cmd-hk", Role.HOUSEKEEPING);
+
+        mockMvc.perform(put("/api/rate-plans/{id}", planId("RPT1")).session(housekeeper)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(updateBody("새 이름", "FREE_CANCEL", "3", true)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("A002"));
+    }
+
+    private ResultActions update(long id, String body) throws Exception {
+        return mockMvc.perform(put("/api/rate-plans/{id}", id).session(admin)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body));
+    }
+
+    private static String updateBody(String nameKo, String cancelPolicy, String freeCancelDays, boolean onSale) {
+        return """
+                {"code":"X99","nameKo":"%s","nameEn":"Early Bird","cancelPolicy":"%s",
+                 "freeCancelDays":%s,"onSale":%b}
+                """.formatted(nameKo, cancelPolicy, freeCancelDays, onSale);
+    }
+
+    private long lastAuditId() {
+        return jdbcTemplate.queryForObject("SELECT coalesce(max(id), 0) FROM audit_log", Long.class);
     }
 
     private ResultActions create(String body) throws Exception {

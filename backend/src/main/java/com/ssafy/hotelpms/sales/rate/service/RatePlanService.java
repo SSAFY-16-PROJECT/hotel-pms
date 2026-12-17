@@ -4,12 +4,14 @@ import com.ssafy.hotelpms.common.audit.domain.AuditAction;
 import com.ssafy.hotelpms.common.audit.dto.AuditActor;
 import com.ssafy.hotelpms.common.audit.dto.AuditEntry;
 import com.ssafy.hotelpms.common.audit.service.AuditLogService;
+import com.ssafy.hotelpms.common.exception.CommonErrorCode;
 import com.ssafy.hotelpms.common.exception.CustomException;
 import com.ssafy.hotelpms.common.setting.service.HotelSettingService;
 import com.ssafy.hotelpms.sales.exception.SalesErrorCode;
 import com.ssafy.hotelpms.sales.rate.domain.RatePlan;
 import com.ssafy.hotelpms.sales.rate.dto.CreateRatePlanRequest;
 import com.ssafy.hotelpms.sales.rate.dto.RatePlanResponse;
+import com.ssafy.hotelpms.sales.rate.dto.UpdateRatePlanRequest;
 import com.ssafy.hotelpms.sales.rate.repository.DailyRateJdbcRepository;
 import com.ssafy.hotelpms.sales.rate.repository.RatePlanRepository;
 import com.ssafy.hotelpms.sales.roomtype.domain.RoomType;
@@ -18,6 +20,7 @@ import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -71,6 +74,30 @@ public class RatePlanService {
         after.put("baseRates", baseRates);
         auditLogService.record(new AuditEntry(
                 AuditActor.user(actorId), AuditAction.CREATE, AUDIT_TARGET, plan.getId(), null, after, null));
+        return RatePlanResponse.from(plan);
+    }
+
+    @Transactional
+    public RatePlanResponse updateRatePlan(long actorId, long ratePlanId, UpdateRatePlanRequest request) {
+        RatePlan plan = ratePlanRepository.findById(ratePlanId)
+                .orElseThrow(() -> new CustomException(CommonErrorCode.NOT_FOUND));
+        Short freeCancelDays = RatePlanInputs.freeCancelDays(request.cancelPolicy(), request.freeCancelDays());
+
+        Map<String, Object> before = auditFields(plan);
+        plan.update(
+                request.nameKo().strip(),
+                request.nameEn().strip(),
+                request.cancelPolicy(),
+                freeCancelDays,
+                request.onSale());
+
+        Map<String, Object> after = auditFields(plan);
+        before.keySet().removeIf(key -> Objects.equals(before.get(key), after.get(key)));
+        after.keySet().retainAll(before.keySet());
+        if (!before.isEmpty()) {
+            auditLogService.record(new AuditEntry(
+                    AuditActor.user(actorId), AuditAction.UPDATE, AUDIT_TARGET, ratePlanId, before, after, null));
+        }
         return RatePlanResponse.from(plan);
     }
 
