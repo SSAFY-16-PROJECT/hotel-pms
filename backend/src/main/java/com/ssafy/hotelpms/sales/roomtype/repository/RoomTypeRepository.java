@@ -13,6 +13,8 @@ public interface RoomTypeRepository extends JpaRepository<RoomType, Long> {
 
     List<RoomType> findAllByOrderByRankAsc();
 
+    Optional<RoomType> findByCode(String code);
+
     boolean existsByCode(String code);
 
     boolean existsByRank(short rank);
