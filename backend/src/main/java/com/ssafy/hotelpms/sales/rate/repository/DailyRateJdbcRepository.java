@@ -1,10 +1,14 @@
 package com.ssafy.hotelpms.sales.rate.repository;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 @Repository
@@ -12,6 +16,7 @@ import org.springframework.stereotype.Repository;
 public class DailyRateJdbcRepository {
 
     private final JdbcTemplate jdbcTemplate;
+    private final NamedParameterJdbcTemplate namedJdbcTemplate;
 
     public int createRates(long roomTypeId, long ratePlanId, LocalDate from, LocalDate to, long amount) {
         return jdbcTemplate.update("""
@@ -41,5 +46,47 @@ public class DailyRateJdbcRepository {
                             .put(rs.getLong("rate_plan_id"), rs.getLong("amount"));
                 }, roomTypeId, from, to);
         return amounts;
+    }
+
+    public List<RateRow> lockRates(long roomTypeId, Collection<Long> ratePlanIds, Collection<LocalDate> dates) {
+        return findRates(roomTypeId, ratePlanIds, dates, " FOR UPDATE");
+    }
+
+    public List<RateRow> findRates(long roomTypeId, Collection<Long> ratePlanIds, Collection<LocalDate> dates) {
+        return findRates(roomTypeId, ratePlanIds, dates, "");
+    }
+
+    public void updateAmounts(long roomTypeId, List<RateRow> rows, long actorId) {
+        jdbcTemplate.batchUpdate("""
+                UPDATE daily_rate SET amount = ?, updated_by = ?, updated_at = now()
+                WHERE room_type_id = ? AND rate_plan_id = ? AND stay_date = ?
+                """, rows, rows.size(), (ps, row) -> {
+                    ps.setLong(1, row.amount());
+                    ps.setLong(2, actorId);
+                    ps.setLong(3, roomTypeId);
+                    ps.setLong(4, row.ratePlanId());
+                    ps.setObject(5, row.date());
+                });
+    }
+
+    private List<RateRow> findRates(long roomTypeId, Collection<Long> ratePlanIds, Collection<LocalDate> dates,
+            String lock) {
+        if (ratePlanIds.isEmpty() || dates.isEmpty()) {
+            return List.of();
+        }
+        MapSqlParameterSource params = new MapSqlParameterSource()
+                .addValue("roomTypeId", roomTypeId)
+                .addValue("ratePlanIds", ratePlanIds)
+                .addValue("dates", dates);
+        return namedJdbcTemplate.query("""
+                SELECT stay_date, rate_plan_id, amount
+                FROM daily_rate
+                WHERE room_type_id = :roomTypeId AND rate_plan_id IN (:ratePlanIds) AND stay_date IN (:dates)
+                ORDER BY stay_date, rate_plan_id
+                """ + lock, params, (rs, rowNum) -> new RateRow(
+                        rs.getObject("stay_date", LocalDate.class), rs.getLong("rate_plan_id"), rs.getLong("amount")));
+    }
+
+    public record RateRow(LocalDate date, long ratePlanId, long amount) {
     }
 }
