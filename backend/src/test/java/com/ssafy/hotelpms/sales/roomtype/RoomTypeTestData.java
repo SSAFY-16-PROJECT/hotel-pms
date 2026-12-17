@@ -6,18 +6,18 @@ import java.util.List;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 
-class RoomTypeTestData {
+public class RoomTypeTestData {
 
-    static final String BUSINESS_DATE = "2026-12-04";
-    static final String TEST_TYPES = "(SELECT id FROM room_type WHERE rank >= 90)";
+    public static final String BUSINESS_DATE = "2026-12-04";
+    public static final String TEST_TYPES = "(SELECT id FROM room_type WHERE rank >= 90)";
 
     private final JdbcTemplate jdbcTemplate;
 
-    RoomTypeTestData(JdbcTemplate jdbcTemplate) {
+    public RoomTypeTestData(JdbcTemplate jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
     }
 
-    void resetBase() {
+    public void resetBase() {
         jdbcTemplate.update("""
                 INSERT INTO hotel_setting (id, hotel_code, name, current_business_date,
                                            check_in_time, check_out_time, night_audit_time, version)
@@ -38,13 +38,13 @@ class RoomTypeTestData {
         deleteTestTypes();
     }
 
-    void deleteTestTypes() {
+    public void deleteTestTypes() {
         jdbcTemplate.update("DELETE FROM daily_rate WHERE room_type_id IN " + TEST_TYPES);
         jdbcTemplate.update("DELETE FROM inventory WHERE room_type_id IN " + TEST_TYPES);
         jdbcTemplate.update("DELETE FROM room_type WHERE rank >= 90");
     }
 
-    void ensureRatePlans() {
+    public void ensureRatePlans() {
         jdbcTemplate.update("""
                 INSERT INTO rate_plan (code, name_ko, name_en, cancel_policy, free_cancel_days, on_sale)
                 VALUES ('RT_FLEX', '무료 취소', 'Flexible', 'FREE_CANCEL', 3, true),
@@ -53,19 +53,19 @@ class RoomTypeTestData {
                 """);
     }
 
-    List<Long> ratePlanIds() {
+    public List<Long> ratePlanIds() {
         return jdbcTemplate.queryForList("SELECT id FROM rate_plan ORDER BY id", Long.class);
     }
 
-    long ratePlanId(String code) {
+    public long ratePlanId(String code) {
         return jdbcTemplate.queryForObject("SELECT id FROM rate_plan WHERE code = ?", Long.class, code);
     }
 
-    long roomTypeId(String code) {
+    public long roomTypeId(String code) {
         return jdbcTemplate.queryForObject("SELECT id FROM room_type WHERE code = ?", Long.class, code);
     }
 
-    long insertRoomType(String code, int rank, String overbookRate, boolean onSale) {
+    public long insertRoomType(String code, int rank, String overbookRate, boolean onSale) {
         return jdbcTemplate.queryForObject("""
                 INSERT INTO room_type (code, rank, name_ko, name_en, base_occupancy, max_occupancy,
                                        overbook_rate, on_sale)
@@ -73,7 +73,7 @@ class RoomTypeTestData {
                 """, Long.class, code, rank, code + " 한글", code + " English", overbookRate, onSale);
     }
 
-    void setRoomCount(long roomTypeId, String stayDate, int roomCount) {
+    public void setRoomCount(long roomTypeId, String stayDate, int roomCount) {
         jdbcTemplate.update("""
                 INSERT INTO inventory (room_type_id, stay_date, room_count, out_of_order_count, sold_count,
                                        stop_sell, min_stay)
@@ -82,7 +82,7 @@ class RoomTypeTestData {
                 """, roomTypeId, stayDate, roomCount);
     }
 
-    MockHttpSession login(String loginId, Role role) {
+    public MockHttpSession login(String loginId, Role role) {
         jdbcTemplate.update("""
                 INSERT INTO app_user (login_id, password_hash, name, role, active)
                 VALUES (?, 'unused', ?, ?, true) ON CONFLICT (login_id) DO NOTHING
@@ -92,7 +92,7 @@ class RoomTypeTestData {
         return session;
     }
 
-    long userId(String loginId) {
+    public long userId(String loginId) {
         return jdbcTemplate.queryForObject("SELECT id FROM app_user WHERE login_id = ?", Long.class, loginId);
     }
 }

@@ -39,4 +39,25 @@ public class RatePlan {
 
     @Column(nullable = false)
     private boolean onSale;
+
+    public static RatePlan create(String code, String nameKo, String nameEn, CancelPolicy cancelPolicy,
+            Short freeCancelDays, boolean onSale) {
+        RatePlan plan = new RatePlan();
+        plan.code = code;
+        plan.nameKo = nameKo;
+        plan.nameEn = nameEn;
+        plan.cancelPolicy = cancelPolicy;
+        plan.freeCancelDays = freeCancelDays;
+        plan.onSale = onSale;
+        return plan;
+    }
+
+    public void update(String nameKo, String nameEn, CancelPolicy cancelPolicy, Short freeCancelDays,
+            boolean onSale) {
+        this.nameKo = nameKo;
+        this.nameEn = nameEn;
+        this.cancelPolicy = cancelPolicy;
+        this.freeCancelDays = freeCancelDays;
+        this.onSale = onSale;
+    }
 }
