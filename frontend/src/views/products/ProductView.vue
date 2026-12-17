@@ -9,6 +9,7 @@ import StatusBadge from '@/common/components/StatusBadge.vue'
 import { formatPercent, formatRoomCount } from '@/common/format'
 import { fetchRatePlans } from '@/api/ratePlans'
 import { fetchRoomTypes } from '@/api/roomTypes'
+import RatePlanFormDialog from './RatePlanFormDialog.vue'
 import RoomTypeFormDialog from './RoomTypeFormDialog.vue'
 import SalesTabs from './SalesTabs.vue'
 import { cancelPolicyText } from './productFormat'
@@ -16,8 +17,10 @@ import { cancelPolicyText } from './productFormat'
 const roomTypes = ref([])
 const ratePlans = ref([])
 const loading = ref(true)
-const dialogVisible = ref(false)
+const typeDialogVisible = ref(false)
 const editingType = ref(null)
+const planDialogVisible = ref(false)
+const editingPlan = ref(null)
 
 async function load() {
   loading.value = true
@@ -34,14 +37,18 @@ async function reloadTypes() {
   roomTypes.value = await fetchRoomTypes()
 }
 
-function openCreate() {
-  editingType.value = null
-  dialogVisible.value = true
+async function reloadPlans() {
+  ratePlans.value = await fetchRatePlans()
 }
 
-function openEdit(type) {
+function openType(type) {
   editingType.value = type
-  dialogVisible.value = true
+  typeDialogVisible.value = true
+}
+
+function openPlan(plan) {
+  editingPlan.value = plan
+  planDialogVisible.value = true
 }
 
 async function reloadAfterConflict() {
@@ -55,7 +62,8 @@ onMounted(load)
 <template>
   <PageHeader title="객실 타입·요금제">
     <template #actions>
-      <Button label="새 객실 타입" icon="pi pi-plus" severity="secondary" @click="openCreate" />
+      <Button label="새 객실 타입" icon="pi pi-plus" severity="secondary" @click="openType(null)" />
+      <Button label="새 요금제" icon="pi pi-plus" severity="secondary" @click="openPlan(null)" />
     </template>
   </PageHeader>
   <SalesTabs />
@@ -71,7 +79,7 @@ onMounted(load)
       size="small"
       row-hover
       class="product-table is-clickable"
-      @row-click="openEdit($event.data)"
+      @row-click="openType($event.data)"
     >
       <template #empty>등록된 객실 타입이 없습니다</template>
       <Column field="code" header="코드" />
@@ -109,7 +117,9 @@ onMounted(load)
       :loading="loading"
       data-key="id"
       size="small"
-      class="product-table"
+      row-hover
+      class="product-table is-clickable"
+      @row-click="openPlan($event.data)"
     >
       <template #empty>등록된 요금제가 없습니다</template>
       <Column field="code" header="코드" />
@@ -130,11 +140,17 @@ onMounted(load)
   </section>
 
   <RoomTypeFormDialog
-    v-model:visible="dialogVisible"
+    v-model:visible="typeDialogVisible"
     :room-type="editingType"
     :rate-plans="ratePlans"
     @saved="reloadTypes"
     @stale="reloadAfterConflict"
+  />
+  <RatePlanFormDialog
+    v-model:visible="planDialogVisible"
+    :rate-plan="editingPlan"
+    :room-types="roomTypes"
+    @saved="reloadPlans"
   />
 </template>
 
