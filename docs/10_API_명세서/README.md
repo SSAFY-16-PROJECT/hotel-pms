@@ -54,15 +54,15 @@
 
 | ID | 이름 | 메서드와 경로 | 화면 | 담당 | 상태 |
 | --- | --- | --- | --- | --- | --- |
-| [SA-01](2_판매.md#sa-01-객실-타입-목록) | 객실 타입 목록 | `GET /api/room-types` | SAL-01, SAL-02, RSV-P01, ROM-01, ROM-03, ROM-P03 | 정기주 | 계획 |
-| [SA-02](2_판매.md#sa-02-객실-타입-등록) | 객실 타입 등록 | `POST /api/room-types` | SAL-P04 | 정기주 | 계획 |
-| [SA-03](2_판매.md#sa-03-객실-타입-수정) | 객실 타입 수정 | `PUT /api/room-types/{id}` | SAL-P04 | 정기주 | 계획 |
+| [SA-01](2_판매.md#sa-01-객실-타입-목록) | 객실 타입 목록 | `GET /api/room-types` | SAL-01, SAL-02, RSV-P01, ROM-01, ROM-03, ROM-P03 | 정기주 | 구현됨 |
+| [SA-02](2_판매.md#sa-02-객실-타입-등록) | 객실 타입 등록 | `POST /api/room-types` | SAL-P04 | 정기주 | 구현됨 |
+| [SA-03](2_판매.md#sa-03-객실-타입-수정) | 객실 타입 수정 | `PUT /api/room-types/{id}` | SAL-P04 | 정기주 | 구현됨 |
 
 **2.2 요금제**
 
 | ID | 이름 | 메서드와 경로 | 화면 | 담당 | 상태 |
 | --- | --- | --- | --- | --- | --- |
-| [SA-04](2_판매.md#sa-04-요금제-목록) | 요금제 목록 | `GET /api/rate-plans` | SAL-02, SAL-P01 | 정기주 | 계획 |
+| [SA-04](2_판매.md#sa-04-요금제-목록) | 요금제 목록 | `GET /api/rate-plans` | SAL-02, SAL-P01 | 정기주 | 구현됨 |
 | [SA-05](2_판매.md#sa-05-요금제-등록) | 요금제 등록 | `POST /api/rate-plans` | SAL-P05 | 정기주 | 계획 |
 | [SA-06](2_판매.md#sa-06-요금제-수정) | 요금제 수정 | `PUT /api/rate-plans/{id}` | SAL-P05 | 정기주 | 계획 |
 

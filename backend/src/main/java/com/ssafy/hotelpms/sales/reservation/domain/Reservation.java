@@ -1,5 +1,6 @@
 package com.ssafy.hotelpms.sales.reservation.domain;
 
+import com.ssafy.hotelpms.sales.rate.domain.CancelPolicy;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -73,8 +74,9 @@ public class Reservation {
 
     private LocalTime eta;
 
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
-    private String cancelPolicy;
+    private CancelPolicy cancelPolicy;
 
     private Short freeCancelDays;
 
