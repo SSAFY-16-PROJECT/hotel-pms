@@ -89,15 +89,34 @@ public class GuestService {
         String nameEn = GuestNames.normalizeEn(request.nameEn());
         GuestInputs.requireName(nameKo, nameEn);
         String phone = request.phone() == null ? guest.getPhone() : GuestInputs.requirePhone(request.phone());
+        String email = request.email() == null ? guest.getEmail() : GuestInputs.blankToNull(request.email());
+        saveUpdate(actorId, guest, nameKo, nameEn, upperOrNull(request.nationality()), phone, email,
+                GuestInputs.blankToNull(request.preferenceMemo()));
+        return toDetail(guest);
+    }
+
+    // 체크인 때 연락처·신분증 이름 고침(OP-08, FR-B2-04). null인 칸은 그대로
+    @Transactional
+    public Guest correctAtCheckIn(long actorId, long guestId, String rawPhone, String nameKo, String nameEn) {
+        Guest guest = guestRepository.findByIdForUpdate(guestId)
+                .orElseThrow(() -> new CustomException(CommonErrorCode.NOT_FOUND));
+        String phone = rawPhone == null ? guest.getPhone() : GuestInputs.requirePhone(rawPhone);
+        saveUpdate(actorId, guest,
+                nameKo == null ? guest.getNameKo() : GuestNames.normalizeKo(nameKo),
+                nameEn == null ? guest.getNameEn() : GuestNames.normalizeEn(nameEn),
+                guest.getNationality(), phone, guest.getEmail(), guest.getPreferenceMemo());
+        return guest;
+    }
+
+    // 감사 로그: 바뀐 칸만, 연락처는 저장 전에 가림(BR-14)
+    private void saveUpdate(long actorId, Guest guest, String nameKo, String nameEn, String nationality,
+            String phone, String email, String preferenceMemo) {
         boolean isPhoneChanged = !phone.equals(guest.getPhone());
-        if (isPhoneChanged && guestRepository.existsByPhoneAndIdNot(phone, guestId)) {
+        if (isPhoneChanged && guestRepository.existsByPhoneAndIdNot(phone, guest.getId())) {
             throw new CustomException(OperationsErrorCode.PHONE_IN_USE);
         }
-        String email = request.email() == null ? guest.getEmail() : GuestInputs.blankToNull(request.email());
-
         Map<String, Object> before = auditFields(guest);
-        guest.update(nameKo, nameEn, upperOrNull(request.nationality()), phone, email,
-                GuestInputs.blankToNull(request.preferenceMemo()));
+        guest.update(nameKo, nameEn, nationality, phone, email, preferenceMemo);
         // 동시 수정 대비: 확인 뒤 같은 번호가 먼저 저장된 경우
         try {
             guestRepository.flush();
@@ -113,9 +132,9 @@ public class GuestService {
         after.keySet().retainAll(before.keySet());
         if (!before.isEmpty()) {
             auditLogService.record(new AuditEntry(
-                    AuditActor.user(actorId), AuditAction.UPDATE, AUDIT_TARGET, guestId, before, after, null));
+                    AuditActor.user(actorId), AuditAction.UPDATE, AUDIT_TARGET, guest.getId(), before, after,
+                    null));
         }
-        return toDetail(guest);
     }
 
     // 감사 로그: 조회마다 VIEW_PII(BR-14)

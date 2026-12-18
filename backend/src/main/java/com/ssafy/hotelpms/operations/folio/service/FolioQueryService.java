@@ -11,6 +11,7 @@ import com.ssafy.hotelpms.operations.folio.domain.Folio;
 import com.ssafy.hotelpms.operations.folio.domain.FolioAmounts;
 import com.ssafy.hotelpms.operations.folio.domain.FolioItem;
 import com.ssafy.hotelpms.operations.folio.domain.FolioLedger;
+import com.ssafy.hotelpms.operations.folio.dto.FolioBrief;
 import com.ssafy.hotelpms.operations.folio.dto.FolioItemResponse;
 import com.ssafy.hotelpms.operations.folio.dto.FolioResponse;
 import com.ssafy.hotelpms.operations.folio.dto.FolioSummaryResponse;
@@ -57,6 +58,24 @@ public class FolioQueryService {
                 amounts.balance(), unpostedNights, amounts.unpostedAmount(), amounts.projectedBalance(),
                 amounts.amountDue(), amounts.remainingPrepaid(), amounts.maxRefund(), folio.getPreauthAmount(),
                 summary.incidentals(), FolioSummaryResponse.from(summary), items);
+    }
+
+    // 폴리오가 없으면 null
+    @Transactional(readOnly = true)
+    public FolioBrief findBrief(ReservationView reservation) {
+        return folioRepository.findByReservationId(reservation.reservationId())
+                .map(folio -> {
+                    FolioLedger ledger = FolioLedger.of(
+                            folioItemRepository.findByFolioIdOrderByBusinessDateAscIdAsc(folio.getId()));
+                    FolioAmounts amounts = FolioAmounts.of(ledger.balance(),
+                            findUnpostedNights(reservation, ledger).stream()
+                                    .mapToLong(UnpostedNight::roomAmount).sum());
+                    return new FolioBrief(folio.getId(), folio.getStatus().name(), amounts.balance(),
+                            amounts.amountDue(), ledger.prepaidTotal(),
+                            ledger.firstPrepaidMethod().map(Enum::name).orElse(null), folio.getPreauthAmount(),
+                            ledger.summary().incidentals());
+                })
+                .orElse(null);
     }
 
     // 미전기 박: 체크아웃일 전 박 중 객실료 항목이 없는 박(FR-B7-03)

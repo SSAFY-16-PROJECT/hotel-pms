@@ -8,6 +8,7 @@ import com.ssafy.hotelpms.contract.inventory.RoomCountContract;
 import com.ssafy.hotelpms.contract.inventory.RoomCountContract.RoomCount;
 import com.ssafy.hotelpms.contract.query.RoomTypeQueryContract.RoomTypeItem;
 import com.ssafy.hotelpms.contract.reservation.ReservationQueryContract.ReservationView;
+import com.ssafy.hotelpms.operations.assignment.domain.AssignmentCoverage;
 import com.ssafy.hotelpms.operations.assignment.domain.CandidateMode;
 import com.ssafy.hotelpms.operations.assignment.domain.RoomAssignment;
 import com.ssafy.hotelpms.operations.assignment.domain.UnavailableReason;
@@ -137,9 +138,8 @@ public class RoomCandidateService {
     }
 
     private Room currentRoom(long reservationId, LocalDate night) {
-        return roomAssignmentRepository.findValidByReservationId(reservationId).stream()
-                .filter(assignment -> assignment.covers(night))
-                .findFirst()
+        return AssignmentCoverage.of(roomAssignmentRepository.findValidByReservationId(reservationId))
+                .on(night)
                 .flatMap(assignment -> roomRepository.findById(assignment.getRoomId()))
                 .orElse(null);
     }
