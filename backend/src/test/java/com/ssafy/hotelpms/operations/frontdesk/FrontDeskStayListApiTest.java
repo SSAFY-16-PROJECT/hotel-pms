@@ -6,9 +6,13 @@ import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
+import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -21,6 +25,7 @@ import com.ssafy.hotelpms.sales.SalesContractStub;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -66,7 +71,7 @@ class FrontDeskStayListApiTest {
         guestId = data.guest("한지우", null);
         frontDesk = new ArrayList<>();
         doAnswer(invocation -> List.copyOf(frontDesk)).when(salesContract).findFrontDesk(DEC_04);
-        doReturn(List.of()).when(salesContract).findNightRates(anyLong());
+        doReturn(Map.of()).when(salesContract).findNightRates(anyCollection());
     }
 
     @Test
@@ -131,7 +136,7 @@ class FrontDeskStayListApiTest {
     }
 
     @Test
-    @DisplayName("투숙 중: 영업일 밤 호실, 남은 박, 원장 잔액, 받을 금액(미전기 객실료 포함), OC·OD")
+    @DisplayName("투숙 중: 영업일 밤 호실, 남은 박, 원장 잔액, 받을 금액(미전기 객실료, 계약 ⑤ 묶음 조회 한 번), OC·OD")
     void inHouse_fields() throws Exception {
         long reservationId = reservation("IN_HOUSE", "2026-12-02", "2026-12-06");
         data.assignment(reservationId, data.room("7101", STD, "CLEAN"), "2026-12-02", "2026-12-04");
@@ -141,8 +146,8 @@ class FrontDeskStayListApiTest {
         data.item(folioId, "PAYMENT", "PREPAID", -400000, "CARD", null, "2026-11-20", adminId);
         data.item(folioId, "ROOM_CHARGE", "ROOM", 100000, null, "2026-12-02", "2026-12-02", adminId);
         data.item(folioId, "ROOM_CHARGE", "ROOM", 100000, null, "2026-12-03", "2026-12-03", adminId);
-        doReturn(List.of(night("2026-12-02"), night("2026-12-03"), night("2026-12-04"), night("2026-12-05")))
-                .when(salesContract).findNightRates(reservationId);
+        doReturn(Map.of(reservationId, List.of(night("2026-12-02"), night("2026-12-03"), night("2026-12-04"),
+                night("2026-12-05")))).when(salesContract).findNightRates(anyCollection());
         reservation("CONFIRMED", "2026-12-04", "2026-12-05");
         reservation("CHECKED_OUT", "2026-12-01", "2026-12-04");
 
@@ -161,10 +166,14 @@ class FrontDeskStayListApiTest {
                 .andExpect(jsonPath("$.data[0].amountDue").value(0))
                 .andExpect(jsonPath("$.data[0].hkStatus").value("CLEANING"))
                 .andExpect(jsonPath("$.data[0].roomStatusCode").value("OD"));
+        // 미전기 객실료는 묶음 조회 한 번, 예약별 조회는 부르지 않음
+        verify(salesContract, times(1)).findNightRates(anyCollection());
+        verify(salesContract, never()).findNightRates(anyLong());
 
         // 미전기 2박(12/4·12/5, 박당 150,000) + 원장 −200,000 = 받을 금액 100,000
-        doReturn(List.of(night("2026-12-02"), night("2026-12-03"), nightOf("2026-12-04", 150000),
-                nightOf("2026-12-05", 150000))).when(salesContract).findNightRates(reservationId);
+        doReturn(Map.of(reservationId, List.of(night("2026-12-02"), night("2026-12-03"),
+                nightOf("2026-12-04", 150000), nightOf("2026-12-05", 150000))))
+                .when(salesContract).findNightRates(anyCollection());
         inHouse().andExpect(jsonPath("$.data[0].amountDue").value(100000));
     }
 
