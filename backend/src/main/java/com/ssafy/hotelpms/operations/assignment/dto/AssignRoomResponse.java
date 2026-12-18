@@ -1,5 +1,6 @@
 package com.ssafy.hotelpms.operations.assignment.dto;
 
+import com.ssafy.hotelpms.operations.assignment.domain.TypeChange;
 import java.time.LocalDate;
 
 // OP-07 응답
@@ -9,7 +10,7 @@ public record AssignRoomResponse(
         String roomTypeCode,
         String bookedRoomTypeCode,
         boolean upgraded,
-        String typeChange,
+        TypeChange typeChange,
         AssignmentItem assignment,
         Long releasedAssignmentId) {
 

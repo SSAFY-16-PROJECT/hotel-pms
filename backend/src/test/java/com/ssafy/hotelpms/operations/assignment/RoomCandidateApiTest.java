@@ -1,11 +1,14 @@
 package com.ssafy.hotelpms.operations.assignment;
 
+import static com.ssafy.hotelpms.operations.assignment.AssignmentTestData.DLX;
 import static com.ssafy.hotelpms.operations.assignment.AssignmentTestData.STD;
+import static com.ssafy.hotelpms.operations.assignment.AssignmentTestData.STE;
 import static com.ssafy.hotelpms.operations.assignment.AssignmentTestData.SUP;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -13,8 +16,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.jayway.jsonpath.JsonPath;
 import com.ssafy.hotelpms.TestcontainersConfiguration;
 import com.ssafy.hotelpms.common.auth.domain.Role;
+import com.ssafy.hotelpms.contract.inventory.RoomCountContract.RoomCount;
 import com.ssafy.hotelpms.contract.reservation.ReservationQueryContract.ReservationView;
 import com.ssafy.hotelpms.sales.SalesContractStub;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -39,6 +44,9 @@ import org.springframework.test.web.servlet.ResultActions;
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 class RoomCandidateApiTest {
+
+    private static final LocalDate DEC_05 = LocalDate.parse("2026-12-05");
+    private static final LocalDate DEC_06 = LocalDate.parse("2026-12-06");
 
     @Autowired
     MockMvc mockMvc;
@@ -97,7 +105,6 @@ class RoomCandidateApiTest {
                 .andExpect(jsonPath("$.data.reservation.currentRoomNo").value("8111"))
                 .andExpect(jsonPath("$.data.reservation.version").value(3))
                 .andExpect(jsonPath("$.data.sameType.roomTypeCode").value("STD"))
-                .andExpect(jsonPath("$.data.upperTypes").isEmpty())
                 .andReturn().getResponse().getContentAsString();
 
         assertThat(testRoomNos(json, "$.data.sameType.rooms[*].roomNo")).containsExactly("8001", "8101", "8102");
@@ -206,6 +213,72 @@ class RoomCandidateApiTest {
     }
 
     @Test
+    @DisplayName("상위 타입: 순위 순, 최대 인원이 예약 인원보다 작으면 제외, 남은 수 0이면 호실 없음")
+    void findCandidates_upperTypes_filteredByOccupancyAndRemaining() throws Exception {
+        views.put(reservationId, AssignmentTestData.view(reservationId, guestId, "CONFIRMED", STD, STD,
+                "2026-12-05", "2026-12-07", 3, 1, 3));
+        data.room("8201", SUP, "INSPECTED");
+        data.room("8301", DLX, "DIRTY");
+        data.room("8302", DLX, "INSPECTED");
+        data.room("8401", STE, "INSPECTED");
+        doReturn(List.of(new RoomCount(DEC_05, 12, 0, 10), new RoomCount(DEC_06, 12, 1, 10)))
+                .when(salesContract).findCounts(DLX, DEC_05, DEC_06);
+        doReturn(List.of(new RoomCount(DEC_05, 4, 0, 3), new RoomCount(DEC_06, 4, 0, 4)))
+                .when(salesContract).findCounts(STE, DEC_05, DEC_06);
+
+        String json = candidates().andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+        assertThat(upperCodes(json)).containsExactly("DLX", "STE");
+        assertThat(readList(json, "$.data.upperTypes[?(@.roomTypeCode == 'DLX')].remaining")).containsExactly(1);
+        assertThat(readList(json, "$.data.upperTypes[?(@.roomTypeCode == 'DLX')].maxOccupancy"))
+                .containsExactly(4);
+        assertThat(testRoomNos(json, "$.data.upperTypes[?(@.roomTypeCode == 'DLX')].rooms[*].roomNo"))
+                .containsExactly("8302", "8301");
+        assertThat(readList(json, "$.data.upperTypes[?(@.roomTypeCode == 'STE')].remaining")).containsExactly(0);
+        assertThat(testRoomNos(json, "$.data.upperTypes[?(@.roomTypeCode == 'STE')].rooms[*].roomNo")).isEmpty();
+        int upperRooms = readList(json, "$.data.upperTypes[*].rooms[*].roomId").size();
+        assertThat((Integer) JsonPath.read(json, "$.data.upperTypeCount")).isEqualTo(upperRooms);
+    }
+
+    @Test
+    @DisplayName("업그레이드된 예약: 같은 타입 탭은 처음 예약한 타입, 현재 타입 호실은 남은 수와 관계없이 후보")
+    void findCandidates_upgradedReservation_keepsCurrentTypeRooms() throws Exception {
+        views.put(reservationId, AssignmentTestData.view(reservationId, guestId, "CONFIRMED", STD, SUP,
+                "2026-12-05", "2026-12-07", 2, 0, 3));
+        long currentRoomId = data.room("8211", SUP, "INSPECTED");
+        data.assignment(reservationId, currentRoomId, "2026-12-05", "2026-12-07");
+        data.room("8201", SUP, "INSPECTED");
+        data.room("8101", STD, "INSPECTED");
+
+        String json = candidates()
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.reservation.roomTypeCode").value("SUP"))
+                .andExpect(jsonPath("$.data.reservation.bookedRoomTypeCode").value("STD"))
+                .andExpect(jsonPath("$.data.sameType.roomTypeCode").value("STD"))
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(testRoomNos(json, "$.data.sameType.rooms[*].roomNo")).containsExactly("8101");
+        assertThat(readList(json, "$.data.upperTypes[?(@.roomTypeCode == 'SUP')].remaining")).containsExactly(0);
+        assertThat(testRoomNos(json, "$.data.upperTypes[?(@.roomTypeCode == 'SUP')].rooms[*].roomNo"))
+                .containsExactly("8201");
+    }
+
+    @Test
+    @DisplayName("하위 타입 호실은 어느 목록에도 없음")
+    void findCandidates_lowerType_hidden() throws Exception {
+        views.put(reservationId, AssignmentTestData.view(reservationId, guestId, "CONFIRMED", SUP, SUP,
+                "2026-12-05", "2026-12-07", 2, 0, 3));
+        data.room("8101", STD, "INSPECTED");
+        data.room("8201", SUP, "INSPECTED");
+
+        String json = candidates().andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+        assertThat(upperCodes(json)).containsExactly("DLX", "STE");
+        assertThat(testRoomNos(json, "$..roomNo")).doesNotContain("8101");
+        assertThat(testRoomNos(json, "$.data.sameType.rooms[*].roomNo")).containsExactly("8201");
+    }
+
+    @Test
     @DisplayName("투숙 중: 영업일부터 현재 타입, 청소 미완료는 NOT_READY")
     void findCandidates_moveMode_excludesNotReady() throws Exception {
         views.put(reservationId, AssignmentTestData.view(reservationId, guestId, "IN_HOUSE", STD, STD,
@@ -261,6 +334,14 @@ class RoomCandidateApiTest {
 
     private ResultActions candidates() throws Exception {
         return mockMvc.perform(get("/api/reservations/{id}/room-candidates", reservationId).session(admin));
+    }
+
+    // 다른 테스트가 남긴 타입(순위 90 이상)을 빼고 기본 4타입만
+    private static List<String> upperCodes(String json) {
+        return readList(json, "$.data.upperTypes[*].roomTypeCode").stream()
+                .map(String::valueOf)
+                .filter(List.of("STD", "SUP", "DLX", "STE")::contains)
+                .toList();
     }
 
     // 다른 테스트가 남긴 호실을 빼고 이 테스트 호실(80~89층)만

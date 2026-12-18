@@ -4,6 +4,8 @@ import com.ssafy.hotelpms.ai.proposal.repository.AiProposalRepository;
 import com.ssafy.hotelpms.ai.proposal.repository.AiProposalRepository.ProposedRoom;
 import com.ssafy.hotelpms.common.exception.CustomException;
 import com.ssafy.hotelpms.common.setting.service.HotelSettingService;
+import com.ssafy.hotelpms.contract.inventory.RoomCountContract;
+import com.ssafy.hotelpms.contract.inventory.RoomCountContract.RoomCount;
 import com.ssafy.hotelpms.contract.query.RoomTypeQueryContract.RoomTypeItem;
 import com.ssafy.hotelpms.contract.reservation.ReservationQueryContract.ReservationView;
 import com.ssafy.hotelpms.operations.assignment.domain.CandidateMode;
@@ -15,6 +17,7 @@ import com.ssafy.hotelpms.operations.assignment.dto.RoomCandidatesResponse.Candi
 import com.ssafy.hotelpms.operations.assignment.dto.RoomCandidatesResponse.ProposalRef;
 import com.ssafy.hotelpms.operations.assignment.dto.RoomCandidatesResponse.SameTypeGroup;
 import com.ssafy.hotelpms.operations.assignment.dto.RoomCandidatesResponse.UnavailableRoom;
+import com.ssafy.hotelpms.operations.assignment.dto.RoomCandidatesResponse.UpperTypeGroup;
 import com.ssafy.hotelpms.operations.assignment.repository.RoomAssignmentRepository;
 import com.ssafy.hotelpms.operations.frontdesk.domain.StayTimes;
 import com.ssafy.hotelpms.operations.housekeeping.dto.HousekeepingProgress;
@@ -52,6 +55,7 @@ public class RoomCandidateService {
             .thenComparing(CandidateRoom::roomNo);
 
     private final AssignmentLookups lookups;
+    private final RoomCountContract roomCountContract;
     private final RoomRepository roomRepository;
     private final RoomAssignmentRepository roomAssignmentRepository;
     private final RoomOutOfOrderRepository roomOutOfOrderRepository;
@@ -100,8 +104,36 @@ public class RoomCandidateService {
                 currentRoom == null ? null : currentRoom.getId(),
                 currentRoom == null ? null : currentRoom.getRoomNo(), reservation.version());
 
-        return new RoomCandidatesResponse(mode, fromDate, toDate, candidateReservation, sameTypeGroup, List.of(),
-                sameTypeGroup.rooms().size(), 0);
+        List<UpperTypeGroup> upperTypes = upperTypes(reservation, roomTypes, sameType, fromDate, toDate, candidates);
+        return new RoomCandidatesResponse(mode, fromDate, toDate, candidateReservation, sameTypeGroup, upperTypes,
+                sameTypeGroup.rooms().size(), upperTypes.stream().mapToInt(group -> group.rooms().size()).sum());
+    }
+
+    // 상위 타입: 순위가 더 크고 최대 인원이 예약 인원 이상(FR-B4-02, D-34)
+    private List<UpperTypeGroup> upperTypes(ReservationView reservation, Map<Long, RoomTypeItem> roomTypes,
+            RoomTypeItem baseType, LocalDate fromDate, LocalDate toDate, Candidates candidates) {
+        int guests = reservation.adults() + reservation.children();
+        return roomTypes.values().stream()
+                .filter(type -> type.rank() > baseType.rank() && type.maxOccupancy() >= guests)
+                .sorted(Comparator.comparingInt(RoomTypeItem::rank))
+                .map(type -> {
+                    int remaining = remaining(type.id(), fromDate, toDate);
+                    // 이미 그 타입이면 재고를 차지하고 있어 남은 수를 보지 않음
+                    boolean isSellable = remaining > 0 || type.id() == reservation.roomTypeId();
+                    return new UpperTypeGroup(type.id(), type.code(), type.nameKo(), type.maxOccupancy(), remaining,
+                            isSellable ? candidates.rooms(type.id()) : List.of(), candidates.unavailable(type.id()));
+                })
+                .toList();
+    }
+
+    // 기간 중 프론트 남은 수의 최솟값(BR-03). 재고 행이 없는 날은 0
+    private int remaining(long roomTypeId, LocalDate fromDate, LocalDate toDate) {
+        Map<LocalDate, Integer> byDate = roomCountContract.findCounts(roomTypeId, fromDate, toDate.minusDays(1))
+                .stream()
+                .collect(Collectors.toMap(RoomCount::stayDate,
+                        count -> count.roomCount() - count.outOfOrderCount() - count.soldCount()));
+        return Math.max(fromDate.datesUntil(toDate).mapToInt(date -> byDate.getOrDefault(date, 0)).min().orElse(0),
+                0);
     }
 
     private Room currentRoom(long reservationId, LocalDate night) {

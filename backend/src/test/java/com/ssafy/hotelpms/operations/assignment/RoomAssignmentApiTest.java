@@ -1,12 +1,15 @@
 package com.ssafy.hotelpms.operations.assignment;
 
+import static com.ssafy.hotelpms.operations.assignment.AssignmentTestData.DLX;
 import static com.ssafy.hotelpms.operations.assignment.AssignmentTestData.STD;
+import static com.ssafy.hotelpms.operations.assignment.AssignmentTestData.STE;
 import static com.ssafy.hotelpms.operations.assignment.AssignmentTestData.SUP;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -17,7 +20,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.jayway.jsonpath.JsonPath;
 import com.ssafy.hotelpms.TestcontainersConfiguration;
 import com.ssafy.hotelpms.common.auth.domain.Role;
+import com.ssafy.hotelpms.common.exception.CustomException;
+import com.ssafy.hotelpms.contract.reservation.ReservationChangeContract.RevertUpgradeCommand;
 import com.ssafy.hotelpms.contract.reservation.ReservationChangeContract.TouchCommand;
+import com.ssafy.hotelpms.contract.reservation.ReservationChangeContract.UpgradeCommand;
 import com.ssafy.hotelpms.contract.reservation.ReservationQueryContract.ReservationView;
 import com.ssafy.hotelpms.sales.SalesContractStub;
 import java.time.LocalDate;
@@ -52,6 +58,8 @@ import org.springframework.test.web.servlet.ResultActions;
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 class RoomAssignmentApiTest {
+
+    private static final LocalDate DEC_04 = LocalDate.parse("2026-12-04");
 
     @Autowired
     MockMvc mockMvc;
@@ -88,6 +96,16 @@ class RoomAssignmentApiTest {
             ReservationView view = views.get(command.reservationId());
             return AssignmentTestData.summary(view, view.roomTypeId(), view.version() + 1);
         }).when(salesContract).touchForAssignment(any());
+        doAnswer(invocation -> {
+            UpgradeCommand command = invocation.getArgument(0);
+            ReservationView view = views.get(command.reservationId());
+            return AssignmentTestData.summary(view, command.newRoomTypeId(), view.version() + 1);
+        }).when(salesContract).upgrade(any());
+        doAnswer(invocation -> {
+            RevertUpgradeCommand command = invocation.getArgument(0);
+            ReservationView view = views.get(command.reservationId());
+            return AssignmentTestData.summary(view, view.bookedRoomTypeId(), view.version() + 1);
+        }).when(salesContract).revertUpgrade(any());
 
         guestId = data.guest("김민지");
         reservationId = reservation(guestId, "CONFIRMED", STD, 2, 0);
@@ -154,6 +172,103 @@ class RoomAssignmentApiTest {
         Map<String, Object> audit = audit("RELEASE", previous);
         assertThat((String) audit.get("before")).contains("\"reservationId\": " + reservationId);
         assertThat((String) audit.get("after")).contains("\"releasedAt\"");
+    }
+
+    @Test
+    @DisplayName("업그레이드: 상위 타입 호실이면 계약 ② upgrade, 한 단계 제한 없음(STD → STE)")
+    void assign_higherType_upgrades() throws Exception {
+        long suite = data.room("8401", STE, "INSPECTED");
+
+        assign(reservationId, suite, 3)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.typeChange").value("UPGRADE"))
+                .andExpect(jsonPath("$.data.roomTypeCode").value("STE"))
+                .andExpect(jsonPath("$.data.bookedRoomTypeCode").value("STD"))
+                .andExpect(jsonPath("$.data.upgraded").value(true))
+                .andExpect(jsonPath("$.data.version").value(4));
+
+        verify(salesContract).upgrade(new UpgradeCommand(reservationId, STE, DEC_04, adminId, 3));
+        verify(salesContract, never()).touchForAssignment(any());
+        verify(salesContract, never()).revertUpgrade(any());
+        assertThat(validRooms(reservationId)).containsExactly(suite);
+    }
+
+    @Test
+    @DisplayName("되돌리기: 업그레이드된 예약을 처음 예약한 타입 호실로 다시 배정하면 revertUpgrade, 기존 배정 해제")
+    void assign_bookedTypeAfterUpgrade_reverts() throws Exception {
+        upgradedToSup();
+        long supRoom = data.room("8201", SUP, "INSPECTED");
+        long previous = data.assignment(reservationId, supRoom, "2026-12-05", "2026-12-07");
+
+        assign(reservationId, roomId, 3)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.typeChange").value("REVERT"))
+                .andExpect(jsonPath("$.data.roomTypeCode").value("STD"))
+                .andExpect(jsonPath("$.data.upgraded").value(false))
+                .andExpect(jsonPath("$.data.releasedAssignmentId").value(previous));
+
+        verify(salesContract).revertUpgrade(new RevertUpgradeCommand(reservationId, DEC_04, adminId, 3));
+        assertThat(validRooms(reservationId)).containsExactly(roomId);
+    }
+
+    @Test
+    @DisplayName("업그레이드된 예약: 같은 상위 타입 다른 호실은 버전만, 더 높은 타입은 다시 upgrade")
+    void assign_upgradedReservation_changesByRoomType() throws Exception {
+        upgradedToSup();
+        long supRoom = data.room("8201", SUP, "INSPECTED");
+        long deluxe = data.room("8301", DLX, "INSPECTED");
+
+        assign(reservationId, supRoom, 3)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.typeChange").value("NONE"))
+                .andExpect(jsonPath("$.data.roomTypeCode").value("SUP"))
+                .andExpect(jsonPath("$.data.upgraded").value(true));
+        assign(reservationId, deluxe, 3)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.typeChange").value("UPGRADE"));
+
+        verify(salesContract).touchForAssignment(any());
+        verify(salesContract).upgrade(new UpgradeCommand(reservationId, DLX, DEC_04, adminId, 3));
+        assertThat(validRooms(reservationId)).containsExactly(deluxe);
+    }
+
+    @Test
+    @DisplayName("상위 타입 매진: 계약 ② 거부(S003)와 막힌 날짜를 그대로 돌려주고 기존 배정 유지")
+    void assign_upgradeSoldOut_keepsAssignment() throws Exception {
+        long previous = data.assignment(reservationId, roomId, "2026-12-05", "2026-12-07");
+        long suite = data.room("8401", STE, "INSPECTED");
+        doThrow(new CustomException(SalesRejection.NO_INVENTORY, "상위 타입에 남은 객실이 없습니다.",
+                Map.of("dates", List.of("2026-12-06"))))
+                .when(salesContract).upgrade(any());
+
+        assign(reservationId, suite, 3)
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("S003"))
+                .andExpect(jsonPath("$.message").value("상위 타입에 남은 객실이 없습니다."))
+                .andExpect(jsonPath("$.data.dates[0]").value("2026-12-06"));
+
+        assertThat(validRooms(reservationId)).containsExactly(roomId);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM audit_log WHERE target_type = 'ROOM_ASSIGNMENT' AND target_id = ?",
+                Integer.class, previous)).isZero();
+    }
+
+    @Test
+    @DisplayName("되돌리기 매진: 원래 타입이 다 팔렸으면 거부하고 업그레이드 배정 유지(UC-15 3e-1)")
+    void assign_revertSoldOut_keepsUpgrade() throws Exception {
+        upgradedToSup();
+        long supRoom = data.room("8201", SUP, "INSPECTED");
+        data.assignment(reservationId, supRoom, "2026-12-05", "2026-12-07");
+        doThrow(new CustomException(SalesRejection.NO_INVENTORY, "원래 타입에 남은 객실이 없어 되돌릴 수 없습니다.",
+                Map.of("dates", List.of("2026-12-05"))))
+                .when(salesContract).revertUpgrade(any());
+
+        assign(reservationId, roomId, 3)
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("S003"))
+                .andExpect(jsonPath("$.message").value("원래 타입에 남은 객실이 없어 되돌릴 수 없습니다."));
+
+        assertThat(validRooms(reservationId)).containsExactly(supRoom);
     }
 
     @Test
@@ -302,6 +417,12 @@ class RoomAssignmentApiTest {
             assertThat(assignments + outOfOrders).isEqualTo(1);
             jdbcTemplate.update("DELETE FROM room_assignment WHERE reservation_id = ?", reservationId);
         }
+    }
+
+    // 처음 예약 STD, 현재 SUP(업그레이드됨)
+    private void upgradedToSup() {
+        views.put(reservationId, AssignmentTestData.view(reservationId, guestId, "CONFIRMED", STD, SUP,
+                "2026-12-05", "2026-12-07", 2, 0, 3));
     }
 
     private long reservation(long ownerId, String status, long roomTypeId, int adults, int children) {

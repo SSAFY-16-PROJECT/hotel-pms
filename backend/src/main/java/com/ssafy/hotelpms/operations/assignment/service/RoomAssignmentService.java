@@ -10,10 +10,13 @@ import com.ssafy.hotelpms.common.exception.CustomException;
 import com.ssafy.hotelpms.common.setting.service.HotelSettingService;
 import com.ssafy.hotelpms.contract.query.RoomTypeQueryContract.RoomTypeItem;
 import com.ssafy.hotelpms.contract.reservation.ReservationChangeContract;
+import com.ssafy.hotelpms.contract.reservation.ReservationChangeContract.RevertUpgradeCommand;
 import com.ssafy.hotelpms.contract.reservation.ReservationChangeContract.TouchCommand;
+import com.ssafy.hotelpms.contract.reservation.ReservationChangeContract.UpgradeCommand;
 import com.ssafy.hotelpms.contract.reservation.ReservationQueryContract.ReservationView;
 import com.ssafy.hotelpms.contract.reservation.ReservationSummary;
 import com.ssafy.hotelpms.operations.assignment.domain.RoomAssignment;
+import com.ssafy.hotelpms.operations.assignment.domain.TypeChange;
 import com.ssafy.hotelpms.operations.assignment.dto.AssignRoomCommand;
 import com.ssafy.hotelpms.operations.assignment.dto.AssignRoomResponse;
 import com.ssafy.hotelpms.operations.assignment.dto.AssignRoomResponse.AssignmentItem;
@@ -66,7 +69,9 @@ public class RoomAssignmentService {
         checkRoom(room, reservation, roomTypes, startDate, endDate);
 
         LocalDate businessDate = hotelSettingService.get().currentBusinessDate();
-        ReservationSummary summary = changeType(room, reservation, command, businessDate);
+        TypeChange typeChange = TypeChange.of(room.getRoomTypeId(), reservation.roomTypeId(),
+                reservation.bookedRoomTypeId());
+        ReservationSummary summary = changeType(typeChange, room, command, businessDate);
 
         List<RoomAssignment> released = roomAssignmentRepository.findValidByReservationId(command.reservationId());
         released.forEach(RoomAssignment::release);
@@ -77,7 +82,7 @@ public class RoomAssignmentService {
         recordAudit(command, released, created, room);
         return new AssignRoomResponse(summary.reservationId(), summary.version(),
                 codeOf(roomTypes, summary.roomTypeId()), codeOf(roomTypes, summary.bookedRoomTypeId()),
-                summary.roomTypeId() != summary.bookedRoomTypeId(), "NONE",
+                summary.roomTypeId() != summary.bookedRoomTypeId(), typeChange,
                 new AssignmentItem(created.getId(), room.getId(), room.getRoomNo(), created.getStartDate(),
                         created.getEndDate()),
                 released.isEmpty() ? null : released.getFirst().getId());
@@ -109,14 +114,17 @@ public class RoomAssignmentService {
         }
     }
 
-    // 같은 타입: 예약 버전만 올림(FR-AI0-05)
-    private ReservationSummary changeType(Room room, ReservationView reservation, AssignRoomCommand command,
+    // 같은 타입도 예약 버전을 올림(FR-AI0-05). 재고 이동과 매진 거부(S003)는 판매 쪽
+    private ReservationSummary changeType(TypeChange typeChange, Room room, AssignRoomCommand command,
             LocalDate businessDate) {
-        if (room.getRoomTypeId() != reservation.roomTypeId()) {
-            throw new UnsupportedOperationException("상위 타입 배정은 아직 지원하지 않습니다");
-        }
-        return reservationChangeContract.touchForAssignment(new TouchCommand(command.reservationId(),
-                businessDate, command.actorId(), command.expectedVersion()));
+        return switch (typeChange) {
+            case NONE -> reservationChangeContract.touchForAssignment(new TouchCommand(command.reservationId(),
+                    businessDate, command.actorId(), command.expectedVersion()));
+            case UPGRADE -> reservationChangeContract.upgrade(new UpgradeCommand(command.reservationId(),
+                    room.getRoomTypeId(), businessDate, command.actorId(), command.expectedVersion()));
+            case REVERT -> reservationChangeContract.revertUpgrade(new RevertUpgradeCommand(command.reservationId(),
+                    businessDate, command.actorId(), command.expectedVersion()));
+        };
     }
 
     // 예약별 배타 제약: 해제를 먼저 반영
