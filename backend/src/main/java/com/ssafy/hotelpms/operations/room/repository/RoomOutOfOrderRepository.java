@@ -38,6 +38,14 @@ public interface RoomOutOfOrderRepository extends JpaRepository<RoomOutOfOrder, 
     Optional<RoomOutOfOrder> findFirstOverlapping(@Param("roomId") long roomId,
             @Param("startDate") LocalDate startDate, @Param("endDate") LocalDate endDate);
 
+    @Query("""
+            SELECT o FROM RoomOutOfOrder o
+            WHERE o.releasedAt IS NULL AND o.startDate <= :lastDate AND o.endDate >= :startDate
+            ORDER BY o.roomId, o.startDate
+            """)
+    List<RoomOutOfOrder> findOverlapping(@Param("startDate") LocalDate startDate,
+            @Param("lastDate") LocalDate lastDate);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT o FROM RoomOutOfOrder o WHERE o.id = :id")
     Optional<RoomOutOfOrder> findByIdForUpdate(@Param("id") long id);

@@ -7,6 +7,17 @@ import org.springframework.http.HttpStatus;
 @Getter
 public enum OperationsErrorCode implements ErrorCode {
 
+    ROOM_ALREADY_ASSIGNED(HttpStatus.CONFLICT, "O001",
+            "방금 다른 예약에 배정된 호실입니다. 다른 호실을 선택하십시오."),
+    ROOM_OUT_OF_ORDER(HttpStatus.CONFLICT, "O002",
+            "고장 기간과 겹치는 호실입니다. 다른 호실을 선택하십시오."),
+    LOWER_ROOM_TYPE(HttpStatus.UNPROCESSABLE_CONTENT, "O003",
+            "예약 타입보다 낮은 타입의 호실은 고를 수 없습니다."),
+    OVER_MAX_OCCUPANCY(HttpStatus.UNPROCESSABLE_CONTENT, "O004",
+            "예약 인원이 이 타입의 최대 인원보다 많습니다."),
+    // 명세 이름 ROOM_INACTIVE는 O062가 먼저 씀
+    ASSIGN_ROOM_INACTIVE(HttpStatus.UNPROCESSABLE_CONTENT, "O005",
+            "사용하지 않는 호실입니다."),
     PHONE_IN_USE(HttpStatus.UNPROCESSABLE_CONTENT, "O008",
             "이 번호를 쓰는 게스트가 있습니다."),
     FOLIO_CLOSED(HttpStatus.UNPROCESSABLE_CONTENT, "O010",

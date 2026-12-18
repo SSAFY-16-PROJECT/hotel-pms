@@ -3,6 +3,7 @@ package com.ssafy.hotelpms.operations.room.repository;
 import com.ssafy.hotelpms.operations.room.domain.Room;
 import jakarta.persistence.LockModeType;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -13,6 +14,8 @@ import org.springframework.data.repository.query.Param;
 public interface RoomRepository extends JpaRepository<Room, Long> {
 
     List<Room> findAllByOrderByFloorDescRoomNoAsc();
+
+    List<Room> findByRoomTypeIdInAndActiveTrue(Collection<Long> roomTypeIds);
 
     boolean existsByRoomNo(String roomNo);
 
