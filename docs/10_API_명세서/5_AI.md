@@ -641,11 +641,11 @@ LLM 호출
 
 ## 5.5 비서 도구
 
-LLM은 SQL을 만들지 않고 아래 도구만 부른다(FR-AI3-02). 도구는 `ai/assistant`의 `@Tool` 메서드다(FR-AP-07). 판매 쪽 읽기는 계약 ⑧ `SalesQueryContract`(WBS 4.2, D-28)로만 한다. 운영 데이터는 같은 담당의 운영 서비스를 바로 부른다(계약 없음).
+LLM은 SQL을 만들지 않고 아래 도구만 부른다(FR-AI3-02). 도구는 `ai/assistant`의 `@Tool` 메서드다(FR-AP-07). 판매 쪽 읽기는 계약 ⑧ `SalesQueryContract`(WBS 4.2, D-28)로만 한다. 운영 데이터는 같은 담당의 운영 서비스를 바로 부른다(계약 없음). 도구가 부르는 메서드의 담당·이슈와 ⑧ 메서드별 규칙은 [11 AI 에이전트 설계서](../11_AI_에이전트_설계서.md) 4장, 5장.
 
 | 도구 | 종류 | 입력 | 돌려주는 것(개인정보 없음) | 쓰는 계약·조회 | 결과 화면 링크 |
 | --- | --- | --- | --- | --- | --- |
-| searchReservations 예약 검색 | 조회 | from, to, status, source, guestId, reservationNo | reservationId, reservationNo, guestId, roomTypeCode, 기간, status, source, totalAmount (최대 100건) | ⑧ `searchReservations` | RSV-01 `/reservations` 같은 필터 |
+| searchReservations 예약 검색 | 조회 | from, to(도착일), statuses, source, roomTypeCode, guestId, reservationNo | totalCount, reservationId, reservationNo, guestId, roomTypeCode, 기간, status, source, totalAmount (최대 100건) | ⑧ `searchReservations` | RSV-01 `/reservations` 같은 필터 |
 | searchGuests 게스트 검색 | 조회 | name | guestId, stayCount(재방문 수). 이름은 돌려주지 않음 | 운영 게스트 조회(GST-01과 같은 서비스) | 없음 |
 | findFrontList 오늘 도착·출발·투숙 목록 | 조회 | tab(ARRIVAL, DEPARTURE, IN_HOUSE), unassignedOnly | reservationNo, guestId, roomTypeCode, roomNo, eta, status, balance | 운영 프론트 조회(FRT-01과 같은 서비스) | FRT-01 `/front?tab=` |
 | findAvailability 기간별 가용성 | 조회 | from, to | date, roomTypeCode, totalRooms, soldRooms, availableRooms(프론트 남은 수) | ⑧ `findAvailability` | SAL-01 |
@@ -657,9 +657,9 @@ LLM은 SQL을 만들지 않고 아래 도구만 부른다(FR-AI3-02). 도구는 
 | findDailyStats 점유율·ADR·RevPAR | 조회 | from, to | businessDate, roomsSold, availableRooms, occupancy, adr, revpar, roomRevenue, penaltyRevenue | 운영 일 마감 기록의 통계 컬럼(night_audit_run, NA-02와 같은 데이터) | NA-01 |
 | proposeRoomAssignments 객실 자동 배정 실행 | 제안 생성 | 없음(영업일) | createdCount, batchId | AP-01과 같은 서비스(⑦, ⑧) | AI-01 화면 객실 배정 탭 |
 | proposeHousekeepingAssignments 청소 자동 배정 실행 | 제안 생성 | 없음(영업일) | createdCount, batchId | AP-02와 같은 서비스 | AI-01 화면 청소 배정 탭 |
-| proposeRoomMove 객실 변경 | 제안 생성 | reservationNo 또는 roomNo, toRoomNo(선택) | proposalId | 운영 배정·호실 조회 + 예약 요약(아래 메모의 새 계약) | AI-01 화면 객실 변경 탭 |
+| proposeRoomMove 객실 변경 | 제안 생성 | reservationNo 또는 roomNo, toRoomNo(선택) | proposalId | 예약번호로 찾기 ⑧ `searchReservations(reservationNo)`, 운영 배정·호실 조회, 후보 `RoomCandidateService` | AI-01 화면 객실 변경 탭 |
 | proposeOutOfOrder 호실 고장 처리 | 제안 생성 | roomNo, startDate, endDate, reason | proposalId, 묶인 ROOM_MOVE proposalId 목록 | 운영 고장 영향 조회(ROM-P01 `GET /api/rooms/{id}/out-of-order/impact`과 같은 서비스) | AI-01 화면 고장 처리 탭 |
 
-- 기간은 최대 1년, 결과는 최대 100건(FR-A9-03). ⑧이 S008 RANGE_TOO_LARGE로 거부하면 도구가 LLM에 "기간을 줄이십시오"를 돌려주고, LLM이 질문을 좁혀 달라고 답한다
+- 기간은 최대 1년, 결과는 최대 100건이고 전체 건수 `totalCount`를 함께 준다(FR-A9-03). "몇 건"은 `totalCount`로 답한다. ⑧이 S008 RANGE_TOO_LARGE로 거부하면 도구가 LLM에 "기간을 줄이십시오"를 돌려주고, LLM이 질문을 좁혀 달라고 답한다
 - 도구 호출은 질문당 5회까지다. 6번째 호출 요청이 오면 멈추고 I012
 - 이름으로 찾는 질문은 searchGuests가 서버에서 찾고 ID만 돌려준다. 직원이 친 이름 자체는 거르지 못한다(1차 알려진 한계, FR-AI3-07)
