@@ -1,5 +1,6 @@
 package com.ssafy.hotelpms.operations.frontdesk.domain;
 
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
@@ -15,12 +16,30 @@ public final class StayTimes {
     private StayTimes() {
     }
 
+    public static OffsetDateTime now() {
+        return OffsetDateTime.now(SEOUL);
+    }
+
     // ETA가 06:00 전이면 다음 날 새벽
     public static OffsetDateTime arrivalAt(LocalDate checkInDate, LocalTime eta) {
         if (eta == null) {
             return null;
         }
         LocalDate arrivalDate = eta.isBefore(EARLY_MORNING_END) ? checkInDate.plusDays(1) : checkInDate;
-        return arrivalDate.atTime(eta).atZone(SEOUL).toOffsetDateTime();
+        return at(arrivalDate, eta);
+    }
+
+    // 시각만이 아니라 날짜·시각으로 비교: 자정 넘은 새벽 도착은 얼리 체크인이 아님(FR-B4-04)
+    public static boolean isEarlyCheckIn(LocalDate checkInDate, LocalTime checkInTime, OffsetDateTime checkedInAt) {
+        return checkedInAt.isBefore(at(checkInDate, checkInTime));
+    }
+
+    public static int lateMinutes(LocalDate checkOutDate, LocalTime checkOutTime, OffsetDateTime now) {
+        OffsetDateTime due = at(checkOutDate, checkOutTime);
+        return now.isAfter(due) ? (int) Duration.between(due, now).toMinutes() : 0;
+    }
+
+    private static OffsetDateTime at(LocalDate date, LocalTime time) {
+        return date.atTime(time).atZone(SEOUL).toOffsetDateTime();
     }
 }
