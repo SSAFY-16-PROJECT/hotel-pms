@@ -1,6 +1,7 @@
 package com.ssafy.hotelpms.operations.frontdesk.service;
 
 import com.ssafy.hotelpms.common.privacy.PersonalInfoMasker;
+import com.ssafy.hotelpms.common.setting.dto.HotelSettingResponse;
 import com.ssafy.hotelpms.common.setting.service.HotelSettingService;
 import com.ssafy.hotelpms.contract.query.RoomTypeQueryContract;
 import com.ssafy.hotelpms.contract.query.RoomTypeQueryContract.RoomTypeItem;
@@ -12,11 +13,15 @@ import com.ssafy.hotelpms.contract.reservation.ReservationQueryContract.Reservat
 import com.ssafy.hotelpms.operations.assignment.domain.AssignmentCoverage;
 import com.ssafy.hotelpms.operations.assignment.domain.RoomAssignment;
 import com.ssafy.hotelpms.operations.assignment.repository.RoomAssignmentRepository;
+import com.ssafy.hotelpms.operations.folio.dto.FolioBalance;
+import com.ssafy.hotelpms.operations.folio.service.FolioQueryService;
 import com.ssafy.hotelpms.operations.frontdesk.domain.Stay;
 import com.ssafy.hotelpms.operations.frontdesk.domain.StayTimes;
 import com.ssafy.hotelpms.operations.frontdesk.dto.ArrivalItem;
 import com.ssafy.hotelpms.operations.frontdesk.dto.ArrivalItem.ArrivalRoom;
 import com.ssafy.hotelpms.operations.frontdesk.dto.ArrivalItem.SuggestedRoom;
+import com.ssafy.hotelpms.operations.frontdesk.dto.DepartureItem;
+import com.ssafy.hotelpms.operations.frontdesk.dto.InHouseItem;
 import com.ssafy.hotelpms.operations.frontdesk.repository.StayRepository;
 import com.ssafy.hotelpms.operations.guest.domain.Guest;
 import com.ssafy.hotelpms.operations.guest.domain.GuestNames;
@@ -30,6 +35,7 @@ import com.ssafy.hotelpms.operations.room.repository.RoomOutOfOrderRepository;
 import com.ssafy.hotelpms.operations.room.repository.RoomRepository;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -51,6 +57,11 @@ public class FrontDeskQueryService {
 
     private static final String CONFIRMED = "CONFIRMED";
     private static final String IN_HOUSE = "IN_HOUSE";
+    private static final String CHECKED_OUT = "CHECKED_OUT";
+
+    // 호실 번호 순: 층 → 호실 번호, 호실 없으면 맨 아래
+    private static final Comparator<Room> ROOM_ORDER = Comparator.nullsLast(
+            Comparator.comparing(Room::getFloor).thenComparing(Room::getRoomNo));
 
     // 체크인 전: 도착 일시 순(미정은 맨 아래), 이어서 체크인 완료: 체크인 시각 순
     private static final Comparator<ArrivalItem> ARRIVAL_ORDER = Comparator
@@ -75,6 +86,7 @@ public class FrontDeskQueryService {
     private final RoomOutOfOrderRepository roomOutOfOrderRepository;
     private final StayRepository stayRepository;
     private final HousekeepingQueue housekeepingQueue;
+    private final FolioQueryService folioQueryService;
     private final HotelSettingService hotelSettingService;
 
     // OP-02: 체크인일 = 영업일인 CONFIRMED·IN_HOUSE
@@ -99,8 +111,7 @@ public class FrontDeskQueryService {
                 Set.copyOf(roomAssignmentRepository.findRoomIdsWithGuestLeaving(businessDate)),
                 housekeepingQueue.findOpenByRoom(businessDate),
                 salesQueryContract.findOpenOverbookings(),
-                stayRepository.findAllById(reservationIds).stream()
-                        .collect(Collectors.toMap(Stay::getReservationId, Function.identity())));
+                stays(reservationIds));
         FreeRooms freeRooms = new FreeRooms(context, reservations);
         return reservations.stream()
                 .sorted(SUGGESTION_ORDER)
@@ -115,6 +126,120 @@ public class FrontDeskQueryService {
                 .filter(reservation -> CONFIRMED.equals(reservation.status())
                         || IN_HOUSE.equals(reservation.status()))
                 .toList();
+    }
+
+    // OP-03: 체크아웃일 = 영업일인 IN_HOUSE·CHECKED_OUT(조기 퇴실 포함)
+    // IN_HOUSE는 호실 번호 순, 이어서 CHECKED_OUT은 체크아웃 시각 순
+    @Transactional(readOnly = true)
+    public List<DepartureItem> findDepartures() {
+        HotelSettingResponse setting = hotelSettingService.get();
+        LocalDate businessDate = setting.currentBusinessDate();
+        List<ReservationView> reservations = departuresOf(reservationQueryContract.findFrontDesk(businessDate),
+                businessDate);
+        if (reservations.isEmpty()) {
+            return List.of();
+        }
+        List<Long> reservationIds = reservations.stream().map(ReservationView::reservationId).toList();
+        Map<Long, AssignmentCoverage> coverages = coverages(reservationIds);
+        Map<Long, Room> rooms = roomsOf(coverages.values());
+        Map<Long, Guest> guests = guests(reservations);
+        Map<Long, RoomTypeItem> roomTypes = roomTypes();
+        Map<Long, FolioBalance> balances = folioQueryService.findBalances(reservations);
+        Map<Long, Stay> stays = stays(reservationIds);
+        OffsetDateTime now = StayTimes.now();
+
+        Comparator<Row<DepartureItem>> order = Comparator
+                .comparing((Row<DepartureItem> row) -> !IN_HOUSE.equals(row.item().status()))
+                .thenComparing(Row::roomOrder, ROOM_ORDER)
+                .thenComparing(row -> row.item().checkedOutAt(), Comparator.nullsLast(Comparator.naturalOrder()))
+                .thenComparing(row -> row.item().reservationNo());
+        return reservations.stream()
+                .map(reservation -> {
+                    // 마지막 유효 배정 호실
+                    Room room = Optional.ofNullable(coverages.get(reservation.reservationId()))
+                            .flatMap(AssignmentCoverage::last)
+                            .map(assignment -> rooms.get(assignment.getRoomId()))
+                            .orElse(null);
+                    boolean isInHouse = IN_HOUSE.equals(reservation.status());
+                    Guest guest = guests.get(reservation.guestId());
+                    Optional<FolioBalance> balance = Optional.ofNullable(balances.get(reservation.reservationId()));
+                    Stay stay = stays.get(reservation.reservationId());
+                    DepartureItem item = new DepartureItem(reservation.reservationId(), reservation.reservationNo(),
+                            reservation.status(), reservation.source(), reservation.guestId(), nameOf(guest),
+                            phoneOf(guest), room == null ? null : room.getRoomNo(),
+                            codeOf(roomTypes, reservation.roomTypeId()), reservation.checkInDate(),
+                            reservation.checkOutDate(), nights(reservation),
+                            balance.map(FolioBalance::folioId).orElse(null),
+                            balance.map(FolioBalance::balance).orElse(0L),
+                            isInHouse ? StayTimes.lateMinutes(reservation.checkOutDate(), setting.checkOutTime(), now)
+                                    : 0,
+                            !isInHouse && stay != null ? stay.getCheckedOutAt() : null);
+                    return new Row<>(item, isInHouse ? room : null);
+                })
+                .sorted(order)
+                .map(Row::item)
+                .toList();
+    }
+
+    // OP-04: IN_HOUSE 전부, 호실 번호 순
+    @Transactional(readOnly = true)
+    public List<InHouseItem> findInHouse() {
+        LocalDate businessDate = hotelSettingService.get().currentBusinessDate();
+        List<ReservationView> reservations = inHouseOf(reservationQueryContract.findFrontDesk(businessDate));
+        if (reservations.isEmpty()) {
+            return List.of();
+        }
+        List<Long> reservationIds = reservations.stream().map(ReservationView::reservationId).toList();
+        Map<Long, AssignmentCoverage> coverages = coverages(reservationIds);
+        Map<Long, Room> rooms = roomsOf(coverages.values());
+        Map<Long, Guest> guests = guests(reservations);
+        Map<Long, RoomTypeItem> roomTypes = roomTypes();
+        Map<Long, FolioBalance> balances = folioQueryService.findBalances(reservations);
+
+        return reservations.stream()
+                .map(reservation -> {
+                    Room room = Optional.ofNullable(coverages.get(reservation.reservationId()))
+                            .flatMap(coverage -> stayingRoom(coverage, reservation, businessDate))
+                            .map(assignment -> rooms.get(assignment.getRoomId()))
+                            .orElse(null);
+                    Guest guest = guests.get(reservation.guestId());
+                    Optional<FolioBalance> balance = Optional.ofNullable(balances.get(reservation.reservationId()));
+                    InHouseItem item = new InHouseItem(reservation.reservationId(), reservation.reservationNo(),
+                            reservation.source(), reservation.guestId(), nameOf(guest), phoneOf(guest),
+                            room == null ? null : room.getId(), room == null ? null : room.getRoomNo(),
+                            codeOf(roomTypes, reservation.roomTypeId()), reservation.checkInDate(),
+                            reservation.checkOutDate(),
+                            (int) Math.max(ChronoUnit.DAYS.between(businessDate, reservation.checkOutDate()), 0),
+                            balance.map(FolioBalance::folioId).orElse(null),
+                            balance.map(FolioBalance::balance).orElse(0L),
+                            balance.map(FolioBalance::amountDue).orElse(0L),
+                            room == null ? null : room.getHkStatus().name(),
+                            room == null ? null : isClean(room) ? "OC" : "OD");
+                    return new Row<>(item, room);
+                })
+                .sorted(Comparator.comparing((Row<InHouseItem> row) -> row.roomOrder(), ROOM_ORDER)
+                        .thenComparing(row -> row.item().reservationNo()))
+                .map(Row::item)
+                .toList();
+    }
+
+    static List<ReservationView> departuresOf(List<ReservationView> frontDesk, LocalDate businessDate) {
+        return frontDesk.stream()
+                .filter(reservation -> reservation.checkOutDate().equals(businessDate))
+                .filter(reservation -> IN_HOUSE.equals(reservation.status())
+                        || CHECKED_OUT.equals(reservation.status()))
+                .toList();
+    }
+
+    static List<ReservationView> inHouseOf(List<ReservationView> frontDesk) {
+        return frontDesk.stream().filter(reservation -> IN_HOUSE.equals(reservation.status())).toList();
+    }
+
+    // 영업일 밤의 호실. 퇴실일이면 마지막 밤 호실(OP-05와 같은 기준)
+    private static Optional<RoomAssignment> stayingRoom(AssignmentCoverage coverage, ReservationView reservation,
+            LocalDate businessDate) {
+        LocalDate lastNight = reservation.checkOutDate().minusDays(1);
+        return coverage.on(businessDate.isAfter(lastNight) ? lastNight : businessDate);
     }
 
     private ArrivalItem arrivalOf(ReservationView reservation, ArrivalContext context, FreeRooms freeRooms) {
@@ -204,6 +329,11 @@ public class FrontDeskQueryService {
                 .collect(Collectors.toMap(Room::getId, Function.identity()));
     }
 
+    private Map<Long, Stay> stays(Collection<Long> reservationIds) {
+        return stayRepository.findAllById(reservationIds).stream()
+                .collect(Collectors.toMap(Stay::getReservationId, Function.identity()));
+    }
+
     private Map<Long, Guest> guests(List<ReservationView> reservations) {
         return guestRepository.findAllById(reservations.stream().map(ReservationView::guestId).distinct().toList())
                 .stream()
@@ -222,6 +352,19 @@ public class FrontDeskQueryService {
                 .collect(Collectors.toMap(RoomTypeItem::id, Function.identity()));
     }
 
+    private static String nameOf(Guest guest) {
+        return guest == null ? null : GuestNames.displayName(guest.getNameKo(), guest.getNameEn());
+    }
+
+    // 가린 연락처(0.5). 뒤 4자리는 보임
+    private static String phoneOf(Guest guest) {
+        return guest == null ? null : PersonalInfoMasker.maskPhone(guest.getPhone());
+    }
+
+    private static int nights(ReservationView reservation) {
+        return (int) ChronoUnit.DAYS.between(reservation.checkInDate(), reservation.checkOutDate());
+    }
+
     private static boolean isClean(Room room) {
         return room.getHkStatus() == HkStatus.CLEAN || room.getHkStatus() == HkStatus.INSPECTED;
     }
@@ -229,6 +372,10 @@ public class FrontDeskQueryService {
     private static String codeOf(Map<Long, RoomTypeItem> roomTypes, long roomTypeId) {
         RoomTypeItem type = roomTypes.get(roomTypeId);
         return type == null ? null : type.code();
+    }
+
+    // 정렬용: 행과 그 행의 호실
+    private record Row<T>(T item, Room roomOrder) {
     }
 
     private record ArrivalContext(

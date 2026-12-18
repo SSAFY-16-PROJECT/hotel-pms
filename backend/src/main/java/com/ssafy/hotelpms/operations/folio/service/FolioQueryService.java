@@ -11,6 +11,7 @@ import com.ssafy.hotelpms.operations.folio.domain.Folio;
 import com.ssafy.hotelpms.operations.folio.domain.FolioAmounts;
 import com.ssafy.hotelpms.operations.folio.domain.FolioItem;
 import com.ssafy.hotelpms.operations.folio.domain.FolioLedger;
+import com.ssafy.hotelpms.operations.folio.dto.FolioBalance;
 import com.ssafy.hotelpms.operations.folio.dto.FolioBrief;
 import com.ssafy.hotelpms.operations.folio.dto.FolioItemResponse;
 import com.ssafy.hotelpms.operations.folio.dto.FolioResponse;
@@ -18,8 +19,10 @@ import com.ssafy.hotelpms.operations.folio.dto.FolioSummaryResponse;
 import com.ssafy.hotelpms.operations.folio.dto.UnpostedNight;
 import com.ssafy.hotelpms.operations.folio.repository.FolioItemRepository;
 import com.ssafy.hotelpms.operations.folio.repository.FolioRepository;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -76,6 +79,28 @@ public class FolioQueryService {
                             ledger.summary().incidentals());
                 })
                 .orElse(null);
+    }
+
+    // 프론트 목록(OP-03·04): 예약별 원장 잔액과 받을 금액. 폴리오가 없는 예약은 빠짐
+    // 미전기 객실료는 계약 ⑤를 예약마다 부름(행 80개 이하)
+    @Transactional(readOnly = true)
+    public Map<Long, FolioBalance> findBalances(Collection<ReservationView> reservations) {
+        if (reservations.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, ReservationView> byId = reservations.stream()
+                .collect(Collectors.toMap(ReservationView::reservationId, Function.identity()));
+        List<Folio> folios = folioRepository.findByReservationIdIn(byId.keySet());
+        Map<Long, List<FolioItem>> items = folioItemRepository.findByFolioIdInOrderByBusinessDateAscIdAsc(
+                        folios.stream().map(Folio::getId).toList()).stream()
+                .collect(Collectors.groupingBy(FolioItem::getFolioId));
+        return folios.stream().collect(Collectors.toMap(Folio::getReservationId, folio -> {
+            FolioLedger ledger = FolioLedger.of(items.getOrDefault(folio.getId(), List.of()));
+            FolioAmounts amounts = FolioAmounts.of(ledger.balance(),
+                    findUnpostedNights(byId.get(folio.getReservationId()), ledger).stream()
+                            .mapToLong(UnpostedNight::roomAmount).sum());
+            return new FolioBalance(folio.getId(), amounts.balance(), amounts.amountDue());
+        }));
     }
 
     // 미전기 박: 체크아웃일 전 박 중 객실료 항목이 없는 박(FR-B7-03)
