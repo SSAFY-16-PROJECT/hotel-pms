@@ -36,6 +36,23 @@ public interface RoomAssignmentRepository extends JpaRepository<RoomAssignment, 
             """)
     List<RoomAssignment> findValidByReservationId(@Param("reservationId") long reservationId);
 
+    @Query("""
+            SELECT a FROM RoomAssignment a
+            WHERE a.reservationId IN :reservationIds AND a.releasedAt IS NULL
+            ORDER BY a.reservationId, a.startDate
+            """)
+    List<RoomAssignment> findValidByReservationIds(@Param("reservationIds") Collection<Long> reservationIds);
+
+    // 오늘 퇴실할 손님이 아직 체크아웃 전인 호실(투숙 여부는 stay로 판단). "이전 손님 퇴실 지연"
+    @Query(value = """
+            SELECT DISTINCT ra.room_id
+            FROM room_assignment ra
+            JOIN stay s ON s.reservation_id = ra.reservation_id
+            WHERE ra.released_at IS NULL AND ra.end_date = :businessDate
+              AND s.checked_in_at IS NOT NULL AND s.checked_out_at IS NULL
+            """, nativeQuery = true)
+    List<Long> findRoomIdsWithGuestLeaving(@Param("businessDate") LocalDate businessDate);
+
     // 배정 이력: 해제된 배정 포함
     List<RoomAssignment> findByReservationIdOrderByAssignedAtAscIdAsc(long reservationId);
 
