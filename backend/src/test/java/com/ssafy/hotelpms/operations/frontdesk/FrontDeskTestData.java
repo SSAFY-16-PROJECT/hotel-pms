@@ -127,13 +127,19 @@ class FrontDeskTestData {
                 """, Long.class, reservationId, preauthAmount);
     }
 
-    void item(long folioId, String itemType, String code, long amount, String method, String stayDate,
+    long item(long folioId, String itemType, String code, long amount, String method, String stayDate,
             String businessDate, long createdBy) {
-        jdbcTemplate.update("""
+        return item(folioId, itemType, code, amount, method, stayDate, businessDate, null, null, createdBy);
+    }
+
+    long item(long folioId, String itemType, String code, long amount, String method, String stayDate,
+            String businessDate, Long refItemId, String description, long createdBy) {
+        return jdbcTemplate.queryForObject("""
                 INSERT INTO folio_item (folio_id, item_type, code, amount, method, stay_date, business_date,
-                                        created_by, created_at)
-                VALUES (?, ?, ?, ?, ?, ?::date, ?::date, ?, now())
-                """, folioId, itemType, code, amount, method, stayDate, businessDate, createdBy);
+                                        ref_item_id, description, created_by, created_at)
+                VALUES (?, ?, ?, ?, ?, ?::date, ?::date, ?, ?, ?, now()) RETURNING id
+                """, Long.class, folioId, itemType, code, amount, method, stayDate, businessDate, refItemId,
+                description, createdBy);
     }
 
     MockHttpSession login(String loginId, Role role) {

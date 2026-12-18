@@ -43,6 +43,11 @@ public final class AssignmentCoverage {
         return assignments.stream().filter(assignment -> assignment.covers(night)).findFirst();
     }
 
+    // 시작일 순
+    public List<RoomAssignment> assignments() {
+        return assignments;
+    }
+
     public Optional<RoomAssignment> last() {
         return assignments.isEmpty() ? Optional.empty() : Optional.of(assignments.getLast());
     }

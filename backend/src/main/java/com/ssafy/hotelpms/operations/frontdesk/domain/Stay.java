@@ -47,4 +47,8 @@ public class Stay {
         stay.earlyDeparture = false;
         return stay;
     }
+
+    public void checkOut(OffsetDateTime checkedOutAt) {
+        this.checkedOutAt = checkedOutAt;
+    }
 }
