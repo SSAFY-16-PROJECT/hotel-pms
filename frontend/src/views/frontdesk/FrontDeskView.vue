@@ -13,6 +13,7 @@ import PageHeader from '@/common/components/PageHeader.vue'
 import { formatBusinessDate } from '@/common/format'
 import { fetchArrivals, fetchDepartures, fetchFrontSummary, fetchInHouse } from '@/api/frontdesk'
 import FrontSummaryLine from './FrontSummaryLine.vue'
+import ArrivalTable from './ArrivalTable.vue'
 import FrontWarningBands from './FrontWarningBands.vue'
 import { FRONT_TABS, PENDING_SCREENS } from './frontDeskLinks'
 
@@ -255,6 +256,14 @@ onBeforeUnmount(() => {
       <Button label="새 예약" text size="small" disabled />
     </span>
   </EmptyState>
+  <ArrivalTable
+    v-else-if="tab === 'arrivals' && summary"
+    :rows="rows"
+    :business-date="summary.businessDate"
+    :night-audit-running="summary.nightAuditRunning"
+    :loading="loading"
+    @changed="load({ quiet: true })"
+  />
 </template>
 
 <style scoped>
