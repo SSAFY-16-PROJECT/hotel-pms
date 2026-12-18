@@ -1,11 +1,14 @@
 package com.ssafy.hotelpms.sales.inventory.repository;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 @Repository
@@ -13,6 +16,7 @@ import org.springframework.stereotype.Repository;
 public class InventoryJdbcRepository {
 
     private final JdbcTemplate jdbcTemplate;
+    private final NamedParameterJdbcTemplate namedJdbcTemplate;
 
     public Map<Long, Integer> findRoomCounts(LocalDate stayDate) {
         return jdbcTemplate.query(
@@ -30,6 +34,22 @@ public class InventoryJdbcRepository {
         return counts.isEmpty() ? 0 : counts.getFirst();
     }
 
+    public List<InventoryRow> findRows(long roomTypeId, LocalDate from, LocalDate to) {
+        return jdbcTemplate.query("""
+                SELECT stay_date, room_count, out_of_order_count, sold_count, stop_sell, min_stay
+                FROM inventory
+                WHERE room_type_id = ? AND stay_date BETWEEN ? AND ?
+                ORDER BY stay_date
+                """, (rs, rowNum) -> new InventoryRow(
+                        rs.getObject("stay_date", LocalDate.class),
+                        rs.getInt("room_count"),
+                        rs.getInt("out_of_order_count"),
+                        rs.getInt("sold_count"),
+                        rs.getBoolean("stop_sell"),
+                        rs.getInt("min_stay")),
+                roomTypeId, from, to);
+    }
+
     public int createEmptyRows(long roomTypeId, LocalDate from, LocalDate to) {
         return jdbcTemplate.update("""
                 INSERT INTO inventory (room_type_id, stay_date, room_count, out_of_order_count, sold_count,
@@ -37,5 +57,49 @@ public class InventoryJdbcRepository {
                 SELECT ?, d::date, 0, 0, 0, false, 1
                 FROM generate_series(?::date, ?::date, interval '1 day') AS d
                 """, roomTypeId, from, to);
+    }
+
+    public List<InventoryRow> lockRows(long roomTypeId, Collection<LocalDate> dates) {
+        if (dates.isEmpty()) {
+            return List.of();
+        }
+        return namedJdbcTemplate.query("""
+                SELECT stay_date, room_count, out_of_order_count, sold_count, stop_sell, min_stay
+                FROM inventory
+                WHERE room_type_id = :roomTypeId AND stay_date IN (:dates)
+                ORDER BY stay_date
+                FOR UPDATE
+                """, new MapSqlParameterSource("roomTypeId", roomTypeId).addValue("dates", dates),
+                (rs, rowNum) -> new InventoryRow(
+                        rs.getObject("stay_date", LocalDate.class),
+                        rs.getInt("room_count"),
+                        rs.getInt("out_of_order_count"),
+                        rs.getInt("sold_count"),
+                        rs.getBoolean("stop_sell"),
+                        rs.getInt("min_stay")));
+    }
+
+    public void updateStopSell(long roomTypeId, Collection<LocalDate> dates, boolean stopSell) {
+        update(roomTypeId, dates, "stop_sell", stopSell);
+    }
+
+    public void updateMinStay(long roomTypeId, Collection<LocalDate> dates, int minStay) {
+        update(roomTypeId, dates, "min_stay", minStay);
+    }
+
+    private void update(long roomTypeId, Collection<LocalDate> dates, String column, Object value) {
+        if (dates.isEmpty()) {
+            return;
+        }
+        namedJdbcTemplate.update("UPDATE inventory SET " + column + """
+                 = :value, updated_at = now()
+                WHERE room_type_id = :roomTypeId AND stay_date IN (:dates)
+                """, new MapSqlParameterSource("roomTypeId", roomTypeId)
+                .addValue("dates", dates)
+                .addValue("value", value));
+    }
+
+    public record InventoryRow(
+            LocalDate date, int roomCount, int outOfOrderCount, int soldCount, boolean stopSell, int minStay) {
     }
 }

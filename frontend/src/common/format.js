@@ -41,6 +41,11 @@ export function formatDate(iso) {
   return date ? `${date.year}.${monthDay(date)}` : EMPTY
 }
 
+export function formatMonthDay(iso) {
+  const date = parseDate(iso)
+  return date ? monthDay(date) : EMPTY
+}
+
 export function formatShortDate(iso) {
   const date = parseDate(iso)
   return date ? `${pad(date.month)}.${pad(date.day)}` : EMPTY

@@ -36,7 +36,7 @@ public record RoomTypeResponse(
                 type.getVersion());
     }
 
-    static int overbookAllowance(int roomCount, BigDecimal overbookRate) {
+    public static int overbookAllowance(int roomCount, BigDecimal overbookRate) {
         return BigDecimal.valueOf(roomCount)
                 .multiply(overbookRate)
                 .setScale(0, RoundingMode.FLOOR)

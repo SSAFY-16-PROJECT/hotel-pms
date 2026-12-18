@@ -1,0 +1,549 @@
+<!-- SAL-01 요금·재고 달력 -->
+<script setup>
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import Button from 'primevue/button'
+import SelectButton from 'primevue/selectbutton'
+import PageHeader from '@/common/components/PageHeader.vue'
+import StatusBadge from '@/common/components/StatusBadge.vue'
+import { formatMonthDay, formatTime } from '@/common/format'
+import { fetchInventoryCalendar } from '@/api/inventory'
+import { fetchRoomTypes } from '@/api/roomTypes'
+import { useHotelStore } from '@/stores/hotel'
+import SalesTabs from '../products/SalesTabs.vue'
+import { addDays, formatSelection, isWeekend } from './inventoryDates'
+import MinStayDialog from './MinStayDialog.vue'
+import RateBulkDialog from './RateBulkDialog.vue'
+import StopSellDialog from './StopSellDialog.vue'
+
+const PERIOD_DAYS = 14
+const OPEN_DAYS = 365
+const AMOUNT = new Intl.NumberFormat('ko-KR')
+
+const route = useRoute()
+const router = useRouter()
+const hotel = useHotelStore()
+
+const roomTypes = ref([])
+const calendar = ref(null)
+const loading = ref(false)
+const selection = ref(null)
+const selectedPlanId = ref(null)
+const rateDialogVisible = ref(false)
+const stopSellDialogVisible = ref(false)
+const minStayDialogVisible = ref(false)
+let anchor = null
+let dragging = false
+
+const typeCode = computed(() => route.query.type ?? roomTypes.value[0]?.code ?? null)
+const businessDate = computed(
+  () => calendar.value?.businessDate ?? hotel.setting?.currentBusinessDate ?? null,
+)
+const from = computed(() => route.query.from ?? businessDate.value)
+const to = computed(() => (from.value ? addDays(from.value, PERIOD_DAYS - 1) : null))
+const days = computed(() => calendar.value?.days ?? [])
+const ratePlans = computed(() => calendar.value?.ratePlans ?? [])
+const summary = computed(() => calendar.value?.roomType ?? null)
+const lastDate = computed(() =>
+  businessDate.value ? addDays(businessDate.value, OPEN_DAYS) : null,
+)
+const canPrev = computed(() => !!from.value && from.value > businessDate.value)
+const canNext = computed(() => !!to.value && to.value < lastDate.value)
+const selectedDays = computed(() =>
+  selection.value
+    ? days.value.filter((day) => day.date >= selection.value.from && day.date <= selection.value.to)
+    : [],
+)
+const allStopped = computed(
+  () => selectedDays.value.length > 0 && selectedDays.value.every((day) => day.stopSell),
+)
+const firstMinStay = computed(() => selectedDays.value[0]?.minStay ?? 1)
+const typeOptions = computed(() => roomTypes.value.map((type) => type.code))
+const lastSentText = computed(() =>
+  calendar.value?.lastAriSentAt
+    ? `OTA 전송 빈 칸 = ${formatTime(calendar.value.lastAriSentAt)} 완료`
+    : 'OTA 전송 빈 칸 = 보낼 것 없음',
+)
+
+async function load() {
+  if (!typeCode.value || !from.value) {
+    return
+  }
+  loading.value = true
+  try {
+    calendar.value = await fetchInventoryCalendar({
+      type: typeCode.value,
+      from: from.value,
+      to: to.value,
+    })
+  } finally {
+    loading.value = false
+  }
+}
+
+async function init() {
+  if (!hotel.setting) {
+    await hotel.load()
+  }
+  roomTypes.value = await fetchRoomTypes()
+  await load()
+}
+
+function changeQuery(query) {
+  clearSelection()
+  router.replace({ query: { ...route.query, ...query } })
+}
+
+function changeType(code) {
+  if (code) {
+    changeQuery({ type: code })
+  }
+}
+
+function move(step) {
+  let next = addDays(from.value, step * PERIOD_DAYS)
+  if (next < businessDate.value) {
+    next = businessDate.value
+  }
+  changeQuery({ from: next })
+}
+
+function isPast(date) {
+  return date < businessDate.value
+}
+
+function isSelected(date) {
+  return !!selection.value && date >= selection.value.from && date <= selection.value.to
+}
+
+function clearSelection() {
+  selection.value = null
+  selectedPlanId.value = null
+  anchor = null
+}
+
+function selectRange(start, end) {
+  const [low, high] = start <= end ? [start, end] : [end, start]
+  selection.value = { from: low < businessDate.value ? businessDate.value : low, to: high }
+}
+
+function pressDate(event, date) {
+  if (isPast(date)) {
+    return
+  }
+  selectedPlanId.value = null
+  if (event.shiftKey && anchor) {
+    selectRange(anchor, date)
+    return
+  }
+  if (selection.value && selection.value.from === date && selection.value.to === date) {
+    clearSelection()
+    return
+  }
+  anchor = date
+  dragging = true
+  selectRange(date, date)
+}
+
+function enterDate(date) {
+  if (dragging && !isPast(date)) {
+    selectRange(anchor, date)
+  }
+}
+
+function stopDragging() {
+  dragging = false
+}
+
+function pressRate(date, ratePlanId) {
+  if (isPast(date)) {
+    return
+  }
+  anchor = date
+  selectRange(date, date)
+  selectedPlanId.value = ratePlanId
+}
+
+function rateOf(day, ratePlanId) {
+  return day.rates.find((rate) => rate.ratePlanId === ratePlanId)?.amount ?? null
+}
+
+function formatAmount(amount) {
+  return amount === null ? '요금 없음' : AMOUNT.format(amount)
+}
+
+function columnClass(day) {
+  return {
+    'is-weekend': isWeekend(day.date),
+    'is-past': isPast(day.date),
+    'is-selected': isSelected(day.date),
+  }
+}
+
+watch(() => [route.query.type, route.query.from], load)
+
+onMounted(() => {
+  window.addEventListener('mouseup', stopDragging)
+  init()
+})
+
+onBeforeUnmount(() => window.removeEventListener('mouseup', stopDragging))
+</script>
+
+<template>
+  <PageHeader title="요금·재고">
+    <template #actions>
+      <Button
+        label="판매 중지"
+        severity="secondary"
+        :disabled="!selection"
+        @click="stopSellDialogVisible = true"
+      />
+      <Button
+        label="최소 숙박"
+        severity="secondary"
+        :disabled="!selection"
+        @click="minStayDialogVisible = true"
+      />
+      <Button label="요금 변경" :disabled="!selection" @click="rateDialogVisible = true" />
+    </template>
+  </PageHeader>
+  <SalesTabs />
+
+  <div class="inventory-toolbar">
+    <SelectButton
+      :model-value="typeCode"
+      :options="typeOptions"
+      :allow-empty="false"
+      aria-label="객실 타입"
+      @update:model-value="changeType"
+    />
+    <span v-if="summary" class="inventory-summary tabular-nums">
+      {{ summary.code }} {{ summary.roomCount }}실, OTA 허용치 {{ summary.overbookAllowance }}실
+    </span>
+    <div class="inventory-period">
+      <Button
+        icon="pi pi-chevron-left"
+        text
+        rounded
+        aria-label="이전 2주"
+        :disabled="!canPrev || loading"
+        @click="move(-1)"
+      />
+      <span class="inventory-period-text tabular-nums">
+        {{ from ? `${formatMonthDay(from)} – ${formatMonthDay(to)}` : '' }}
+      </span>
+      <Button
+        icon="pi pi-chevron-right"
+        text
+        rounded
+        aria-label="다음 2주"
+        :disabled="!canNext || loading"
+        @click="move(1)"
+      />
+    </div>
+    <span class="inventory-selection tabular-nums">
+      {{
+        selection
+          ? `${formatSelection(selection.from, selection.to)} 선택`
+          : '날짜 머리를 눌러 고르십시오'
+      }}
+    </span>
+  </div>
+
+  <div class="inventory-grid-wrap" :class="{ 'is-loading': loading }">
+    <table class="inventory-grid tabular-nums">
+      <thead>
+        <tr>
+          <th class="inventory-label" scope="col">날짜</th>
+          <th
+            v-for="day in days"
+            :key="day.date"
+            v-tooltip.top="isPast(day.date) ? '지난 날짜는 수정할 수 없습니다' : null"
+            scope="col"
+            :class="['inventory-date', columnClass(day)]"
+            @mousedown.prevent="pressDate($event, day.date)"
+            @mouseenter="enterDate(day.date)"
+          >
+            {{ formatMonthDay(day.date) }}
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th class="inventory-label" scope="row">실제 객실</th>
+          <td v-for="day in days" :key="day.date" :class="columnClass(day)">
+            <span
+              v-if="day.outOfOrderCount > 0"
+              v-tooltip.top="`고장 ${day.outOfOrderCount}실 차감`"
+              class="inventory-ooo"
+              >{{ day.actualRooms }}</span
+            >
+            <span v-else>{{ day.actualRooms }}</span>
+          </td>
+        </tr>
+        <tr>
+          <th class="inventory-label" scope="row">판매</th>
+          <td v-for="day in days" :key="day.date" :class="columnClass(day)">{{ day.soldCount }}</td>
+        </tr>
+        <tr>
+          <th class="inventory-label" scope="row">남은 수</th>
+          <td v-for="day in days" :key="day.date" :class="columnClass(day)">
+            <span :class="{ 'inventory-over': day.frontAvailable < 0 }">{{
+              day.frontAvailable < 0 ? `−${-day.frontAvailable}` : day.frontAvailable
+            }}</span>
+          </td>
+        </tr>
+        <tr>
+          <th class="inventory-label inventory-sub" scope="row">OTA 남은 수</th>
+          <td v-for="day in days" :key="day.date" :class="['inventory-sub', columnClass(day)]">
+            {{ day.otaAvailable }}
+          </td>
+        </tr>
+        <tr v-for="plan in ratePlans" :key="plan.id" class="inventory-rate-row">
+          <th class="inventory-label" scope="row">{{ plan.nameKo }}</th>
+          <td
+            v-for="day in days"
+            :key="day.date"
+            :class="[
+              columnClass(day),
+              {
+                'is-rate-selected': isSelected(day.date) && selectedPlanId === plan.id,
+                'is-empty': rateOf(day, plan.id) === null,
+              },
+            ]"
+            @click="pressRate(day.date, plan.id)"
+          >
+            {{ formatAmount(rateOf(day, plan.id)) }}
+          </td>
+        </tr>
+        <tr>
+          <th class="inventory-label" scope="row">판매 중지</th>
+          <td v-for="day in days" :key="day.date" :class="columnClass(day)">
+            <span v-if="day.stopSell" class="inventory-strong">중지</span>
+            <span v-else class="inventory-muted">–</span>
+          </td>
+        </tr>
+        <tr>
+          <th class="inventory-label" scope="row">최소 숙박</th>
+          <td v-for="day in days" :key="day.date" :class="columnClass(day)">
+            <span :class="{ 'inventory-strong': day.minStay > 1 }">{{ day.minStay }}박</span>
+          </td>
+        </tr>
+        <tr>
+          <th class="inventory-label" scope="row">OTA 전송</th>
+          <td v-for="day in days" :key="day.date" :class="columnClass(day)">
+            <span v-if="day.ari?.status === 'RETRY_WAIT'" class="inventory-warn"
+              >재시도 {{ day.ari.attempts }}/5</span
+            >
+            <StatusBadge
+              v-else-if="['PENDING', 'SENDING', 'FAILED'].includes(day.ari?.status)"
+              type="ari"
+              :code="day.ari.status"
+            />
+          </td>
+        </tr>
+      </tbody>
+    </table>
+    <p v-if="!loading && calendar && days.length === 0" class="inventory-empty">
+      이 기간에 열린 재고가 없습니다
+    </p>
+  </div>
+
+  <ul class="inventory-legend">
+    <li><span class="inventory-over">−1</span> 초과 (OTA는 0부터)</li>
+    <li><span class="inventory-ooo">9</span> 고장 차감</li>
+    <li>요금 1박(원)</li>
+    <li>{{ lastSentText }}</li>
+  </ul>
+
+  <RateBulkDialog
+    v-model:visible="rateDialogVisible"
+    :room-type="summary"
+    :rate-plans="ratePlans"
+    :range="selection"
+    :rate-plan-id="selectedPlanId"
+    @saved="load"
+  />
+  <StopSellDialog
+    v-model:visible="stopSellDialogVisible"
+    :room-type="summary"
+    :range="selection"
+    :stopped="allStopped"
+    @saved="load"
+  />
+  <MinStayDialog
+    v-model:visible="minStayDialogVisible"
+    :room-type="summary"
+    :range="selection"
+    :min-stay="firstMinStay"
+    @saved="load"
+  />
+</template>
+
+<style scoped>
+.inventory-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.inventory-summary {
+  font-size: 13px;
+  color: var(--p-pms-text);
+}
+
+.inventory-period {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.inventory-period-text {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--p-pms-strong);
+}
+
+.inventory-selection {
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--p-pms-muted);
+}
+
+.inventory-grid-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--p-pms-line-head);
+  border-radius: 2px;
+}
+
+.inventory-grid-wrap.is-loading {
+  opacity: 0.6;
+}
+
+.inventory-grid {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  color: var(--p-pms-text);
+}
+
+.inventory-grid th,
+.inventory-grid td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--p-pms-line-row);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.inventory-grid tbody tr:last-child th,
+.inventory-grid tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.inventory-grid .inventory-label {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--p-surface-0);
+  text-align: left;
+  font-weight: 500;
+  color: var(--p-pms-head);
+}
+
+.inventory-date {
+  font-weight: 500;
+  color: var(--p-pms-head);
+  border-bottom-color: var(--p-pms-line-head);
+  cursor: pointer;
+  user-select: none;
+}
+
+.inventory-grid .is-weekend {
+  background: var(--p-pms-subtle);
+}
+
+.inventory-grid .is-past {
+  color: var(--p-pms-muted);
+  opacity: 0.6;
+}
+
+.inventory-date.is-past {
+  cursor: not-allowed;
+}
+
+.inventory-grid .is-selected {
+  background: var(--p-primary-50);
+}
+
+.inventory-rate-row td {
+  cursor: pointer;
+}
+
+.inventory-rate-row td.is-past {
+  cursor: default;
+}
+
+.inventory-grid .is-rate-selected {
+  box-shadow: inset 0 0 0 1px var(--p-primary-color);
+}
+
+.inventory-rate-row td.is-empty {
+  color: var(--p-pms-muted);
+}
+
+.inventory-sub {
+  font-size: 12px;
+  color: var(--p-pms-muted);
+}
+
+.inventory-grid .inventory-label.inventory-sub {
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.inventory-ooo {
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+
+.inventory-over {
+  color: var(--p-pms-danger);
+  font-weight: 600;
+}
+
+.inventory-strong {
+  font-weight: 600;
+  color: var(--p-pms-strong);
+}
+
+.inventory-muted {
+  color: var(--p-pms-muted);
+}
+
+.inventory-warn {
+  color: var(--p-pms-warn);
+  font-weight: 500;
+}
+
+.inventory-empty {
+  margin: 0;
+  padding: 24px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--p-pms-muted);
+}
+
+.inventory-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  color: var(--p-pms-muted);
+}
+</style>

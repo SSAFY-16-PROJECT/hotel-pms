@@ -83,6 +83,12 @@ export const STATUS = {
     ON: { label: '판매 중', severity: 'success' },
     OFF: { label: '판매 중단', severity: 'secondary' },
   },
+  ari: {
+    PENDING: { label: '대기', severity: 'secondary' },
+    SENDING: { label: '대기', severity: 'secondary' },
+    RETRY_WAIT: { label: '재시도', severity: 'warn' },
+    FAILED: { label: '실패', severity: 'danger' },
+  },
   reservationSource: {
     FRONT: { label: '프론트', severity: 'secondary' },
     MOCK_OTA: { label: 'OTA', severity: 'secondary' },
