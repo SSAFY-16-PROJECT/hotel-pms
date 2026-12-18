@@ -86,6 +86,16 @@ public class SalesContractStub implements
     }
 
     @Override
+    public List<ReservationView> findFrontDesk(LocalDate businessDate) {
+        return List.of();
+    }
+
+    @Override
+    public List<ReservationView> findStaying(LocalDate from, LocalDate to) {
+        return List.of();
+    }
+
+    @Override
     public List<ReservationView> findByGuest(long guestId) {
         return List.of();
     }
