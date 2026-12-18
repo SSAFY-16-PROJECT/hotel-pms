@@ -49,14 +49,13 @@ public record InventoryCalendarResponse(
 
         public static Day of(InventoryRow row, BigDecimal overbookRate, List<Long> ratePlanIds,
                 Map<Long, Long> amounts, Long overbookingCaseId, Ari ari) {
-            int actualRooms = row.roomCount() - row.outOfOrderCount();
             int allowance = RoomTypeResponse.overbookAllowance(row.roomCount(), overbookRate);
-            int otaAvailable = row.stopSell() ? 0 : Math.max(0, actualRooms + allowance - row.soldCount());
+            int otaAvailable = row.stopSell() ? 0 : Math.max(0, row.frontAvailable() + allowance);
             List<DayRate> rates = ratePlanIds.stream()
                     .map(id -> new DayRate(id, amounts.get(id)))
                     .toList();
-            return new Day(row.date(), row.roomCount(), row.outOfOrderCount(), actualRooms, row.soldCount(),
-                    actualRooms - row.soldCount(), otaAvailable, row.stopSell(), row.minStay(), rates,
+            return new Day(row.date(), row.roomCount(), row.outOfOrderCount(), row.actualRooms(), row.soldCount(),
+                    row.frontAvailable(), otaAvailable, row.stopSell(), row.minStay(), rates,
                     overbookingCaseId, ari);
         }
     }
