@@ -59,6 +59,11 @@ public class SalesContractStub implements
     }
 
     @Override
+    public ReservationSummary touchForAssignment(TouchCommand command) {
+        return summary(command.reservationId(), "CONFIRMED");
+    }
+
+    @Override
     public void reduceForOutOfOrder(OutOfOrderCommand command) {
     }
 

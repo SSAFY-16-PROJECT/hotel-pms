@@ -12,6 +12,8 @@ public interface ReservationChangeContract {
 
     ReservationSummary revertUpgrade(RevertUpgradeCommand command);
 
+    ReservationSummary touchForAssignment(TouchCommand command);
+
     record DepartEarlyCommand(
             long reservationId,
             LocalDate businessDate,
@@ -36,6 +38,13 @@ public interface ReservationChangeContract {
     }
 
     record RevertUpgradeCommand(
+            long reservationId,
+            LocalDate businessDate,
+            long actorId,
+            Integer expectedVersion) {
+    }
+
+    record TouchCommand(
             long reservationId,
             LocalDate businessDate,
             long actorId,
