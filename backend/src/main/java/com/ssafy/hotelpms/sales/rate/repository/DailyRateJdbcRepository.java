@@ -48,6 +48,20 @@ public class DailyRateJdbcRepository {
         return amounts;
     }
 
+    public Map<Long, Map<Long, Map<LocalDate, Long>>> findAmountsByType(LocalDate from, LocalDate to) {
+        Map<Long, Map<Long, Map<LocalDate, Long>>> amounts = new HashMap<>();
+        jdbcTemplate.query("""
+                SELECT room_type_id, rate_plan_id, stay_date, amount
+                FROM daily_rate
+                WHERE stay_date BETWEEN ? AND ?
+                """, rs -> {
+                    amounts.computeIfAbsent(rs.getLong("room_type_id"), id -> new HashMap<>())
+                            .computeIfAbsent(rs.getLong("rate_plan_id"), id -> new HashMap<>())
+                            .put(rs.getObject("stay_date", LocalDate.class), rs.getLong("amount"));
+                }, from, to);
+        return amounts;
+    }
+
     public List<RateRow> lockRates(long roomTypeId, Collection<Long> ratePlanIds, Collection<LocalDate> dates) {
         return findRates(roomTypeId, ratePlanIds, dates, " FOR UPDATE");
     }

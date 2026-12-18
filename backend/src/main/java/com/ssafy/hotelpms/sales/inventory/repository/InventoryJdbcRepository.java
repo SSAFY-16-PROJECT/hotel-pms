@@ -99,7 +99,33 @@ public class InventoryJdbcRepository {
                 .addValue("value", value));
     }
 
+    public Map<Long, List<InventoryRow>> findRowsByType(LocalDate from, LocalDate to) {
+        return jdbcTemplate.query("""
+                SELECT room_type_id, stay_date, room_count, out_of_order_count, sold_count, stop_sell, min_stay
+                FROM inventory
+                WHERE stay_date BETWEEN ? AND ?
+                ORDER BY room_type_id, stay_date
+                """, (rs, rowNum) -> Map.entry(rs.getLong("room_type_id"), new InventoryRow(
+                        rs.getObject("stay_date", LocalDate.class),
+                        rs.getInt("room_count"),
+                        rs.getInt("out_of_order_count"),
+                        rs.getInt("sold_count"),
+                        rs.getBoolean("stop_sell"),
+                        rs.getInt("min_stay"))),
+                from, to).stream()
+                .collect(Collectors.groupingBy(Map.Entry::getKey,
+                        Collectors.mapping(Map.Entry::getValue, Collectors.toList())));
+    }
+
     public record InventoryRow(
             LocalDate date, int roomCount, int outOfOrderCount, int soldCount, boolean stopSell, int minStay) {
+
+        public int actualRooms() {
+            return roomCount - outOfOrderCount;
+        }
+
+        public int frontAvailable() {
+            return actualRooms() - soldCount;
+        }
     }
 }
