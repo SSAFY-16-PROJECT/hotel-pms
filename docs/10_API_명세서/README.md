@@ -400,7 +400,7 @@
 
 지금 계약(08 ①~⑫)은 쓰기 위주라 화면에 보일 값을 읽을 방법이 모자란다. 새 계약 4개(⑬~⑯)와 기존 계약에 더할 메서드다. 08에 같은 내용을 옮겨 두었다.
 
-12/18 기준 코드에 넣은 것: ⑬ 전체, ⑭ `findReservations`(#26), ⑭ `findByGuest`·`countStays`(#27), ⑭ `findFrontDesk`·`findStaying`(#30), ③ `findCounts`(#26), ⑫ 두 줄 모두(#27), ② `touchForAssignment`(#29). 동작과 구현 위치는 08 3장 끝 '코드 반영 현황'에 있다.
+12/18 기준 코드에 넣은 것: ⑬ 전체, ⑭ `findReservations`(#26), ⑭ `findByGuest`·`countStays`(#27), ⑭ `findFrontDesk`·`findStaying`(#30), ⑤ 묶음 `findNightRates`(#30), ③ `findCounts`(#26), ⑫ 두 줄 모두(#27), ② `touchForAssignment`(#29). 동작과 구현 위치는 08 3장 끝 '코드 반영 현황'에 있다.
 
 새 계약
 
@@ -424,6 +424,7 @@
 | ② | `touchForAssignment` | 타입이 같은 배정·객실 변경도 예약 버전을 올린다(FR-AI0-05) | OP-07, OP-14 |
 | ② | Command에 `reason` | 판매 쪽 감사 로그 사유에 제안 번호(D-38) | AP-06, AP-07 |
 | ② | `upgrade`의 상위 타입 판단을 처음 예약한 타입(booked) 기준으로 | 업그레이드한 뒤 다시 바꿀 때 | OP-07, OP-14 |
+| ⑤ | `findNightRates(Collection<Long> reservationIds)` → 예약 id별 박별 요금 | 투숙 중 목록의 받을 금액을 예약마다 읽지 않게(최대 80건, 30초 주기). 일 마감 객실료 전기도 | OP-04, OP-66 |
 | ③ | `findCounts(roomTypeId, from, to)` → 날짜별 `roomCount, outOfOrderCount, soldCount` | 고장 영향 계산. ⑧은 100건 상한 | OP-52, OP-53 |
 | ③ | 안에서 Outbox 적재와 오버부킹 재계산까지 한다고 명시. `SOLD_OUT` 거부에 상세 `{roomTypeCode, dates}` | 0.2 상세 data | OP-53~57 |
 | ④ | EventType `STAY_EXTENDED`, `STAY_SHORTENED`. 연장할 호실이 비어 있지 않으면 거부 `ROOM_OCCUPIED` | 투숙 중 OTA 변경 반영(D-54) | CH-13 |
