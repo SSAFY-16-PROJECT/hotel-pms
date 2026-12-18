@@ -238,6 +238,15 @@ class CheckInApiTest {
         expectFieldError(checkIn(id, """
                 { "version": 3, "idChecked": true, "identity": "OTHER", "actualGuest": { "name": "박지훈" } }
                 """), "actualGuest.phone");
+        expectFieldError(checkIn(id, """
+                { "version": 3, "idChecked": true, "identity": "OTHER",
+                  "actualGuest": { "name": "박지훈", "phone": "없는 번호" } }
+                """), "actualGuest.phone")
+                .andExpect(jsonPath("$.data[0].message").value("전화번호를 확인하십시오"));
+        expectFieldError(checkIn(id, """
+                { "version": 3, "idChecked": true, "identity": "OTHER",
+                  "actualGuest": { "name": "%s", "phone": "%s" } }
+                """.formatted("박".repeat(51), data.newPhone())), "actualGuest.name");
 
         long actualGuestId = longAt(checkIn(id, """
                 { "version": 3, "idChecked": true, "identity": "OTHER",

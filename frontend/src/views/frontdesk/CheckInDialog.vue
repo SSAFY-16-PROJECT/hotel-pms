@@ -291,7 +291,7 @@ function onAssigned() {
             label="실제 투숙객 이름"
             for-id="checkin-actual-name"
             required
-            :error="fieldErrors['actualGuest.name'] || fieldErrors.name"
+            :error="fieldErrors['actualGuest.name']"
           >
             <InputText id="checkin-actual-name" v-model="actualName" maxlength="100" fluid />
           </FormField>

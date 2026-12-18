@@ -29,6 +29,7 @@ import com.ssafy.hotelpms.operations.frontdesk.dto.CheckInResponse;
 import com.ssafy.hotelpms.operations.frontdesk.repository.StayRepository;
 import com.ssafy.hotelpms.operations.guest.domain.Guest;
 import com.ssafy.hotelpms.operations.guest.domain.GuestNames;
+import com.ssafy.hotelpms.operations.guest.domain.PhoneNumbers;
 import com.ssafy.hotelpms.operations.guest.repository.GuestRepository;
 import com.ssafy.hotelpms.operations.guest.service.GuestService;
 import com.ssafy.hotelpms.operations.nightaudit.service.NightAuditGuard;
@@ -50,6 +51,9 @@ public class CheckInService {
 
     private static final String CONFIRMED = "CONFIRMED";
     private static final String EARLY_CHECK_IN_DESCRIPTION = "얼리 체크인";
+    private static final int PHONE_MAX_LENGTH = 30;
+    private static final int NAME_KO_MAX_LENGTH = 50;
+    private static final int NAME_EN_MAX_LENGTH = 100;
 
     private final ReservationQueryContract reservationQueryContract;
     private final ReservationStatusContract reservationStatusContract;
@@ -171,8 +175,17 @@ public class CheckInService {
         if (FrontDeskInputs.isBlank(actualGuest.phone())) {
             throw FrontDeskInputs.invalidField("actualGuest.phone", "실제 투숙객 연락처를 입력하십시오");
         }
+        // 계약 ⑫ 검사보다 먼저: 오류가 화면의 실제 투숙객 칸을 가리키게
+        String phone = PhoneNumbers.normalize(actualGuest.phone());
+        if (phone == null || phone.length() > PHONE_MAX_LENGTH) {
+            throw FrontDeskInputs.invalidField("actualGuest.phone", "전화번호를 확인하십시오");
+        }
         String name = actualGuest.name().strip();
         boolean isKorean = GuestNames.isKorean(name);
+        int maxLength = isKorean ? NAME_KO_MAX_LENGTH : NAME_EN_MAX_LENGTH;
+        if (name.length() > maxLength) {
+            throw FrontDeskInputs.invalidField("actualGuest.name", maxLength + "자 이내로 입력하십시오");
+        }
         return guestContract.findOrCreate(new GuestInput(isKorean ? name : null, isKorean ? null : name,
                 actualGuest.phone(), actualGuest.nationality(), null));
     }
