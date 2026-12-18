@@ -162,21 +162,21 @@
 
 | ID | 이름 | 메서드와 경로 | 화면 | 담당 | 상태 |
 | --- | --- | --- | --- | --- | --- |
-| [OP-05](4_운영_프론트.md#op-05-예약-운영-정보) | 예약 운영 정보 | `GET /api/reservations/{id}/stay` | RSV-03, RSV-P03, FRT-P02, FRT-P03 | 이종규 | 계획 |
+| [OP-05](4_운영_프론트.md#op-05-예약-운영-정보) | 예약 운영 정보 | `GET /api/reservations/{id}/stay` | RSV-03, RSV-P03, FRT-P02, FRT-P03 | 이종규 | 구현됨 |
 
 **4.3 호실 배정**
 
 | ID | 이름 | 메서드와 경로 | 화면 | 담당 | 상태 |
 | --- | --- | --- | --- | --- | --- |
-| [OP-06](4_운영_프론트.md#op-06-배정-후보-호실) | 배정 후보 호실 | `GET /api/reservations/{id}/room-candidates` | RSV-P04, FRT-P01 | 이종규 | 계획 |
-| [OP-07](4_운영_프론트.md#op-07-호실-배정) | 호실 배정 | `PUT /api/reservations/{id}/assignment` | FRT-P01 | 이종규 | 계획 |
+| [OP-06](4_운영_프론트.md#op-06-배정-후보-호실) | 배정 후보 호실 | `GET /api/reservations/{id}/room-candidates` | RSV-P04, FRT-P01 | 이종규 | 구현됨 |
+| [OP-07](4_운영_프론트.md#op-07-호실-배정) | 호실 배정 | `PUT /api/reservations/{id}/assignment` | FRT-P01 | 이종규 | 구현됨 |
 
 **4.4 체크인·체크아웃**
 
 | ID | 이름 | 메서드와 경로 | 화면 | 담당 | 상태 |
 | --- | --- | --- | --- | --- | --- |
-| [OP-08](4_운영_프론트.md#op-08-체크인) | 체크인 | `POST /api/reservations/{id}/check-in` | FRT-P02 | 이종규 | 계획 |
-| [OP-09](4_운영_프론트.md#op-09-체크아웃) | 체크아웃 | `POST /api/reservations/{id}/check-out` | FRT-P03 | 이종규 | 계획 |
+| [OP-08](4_운영_프론트.md#op-08-체크인) | 체크인 | `POST /api/reservations/{id}/check-in` | FRT-P02 | 이종규 | 구현됨 |
+| [OP-09](4_운영_프론트.md#op-09-체크아웃) | 체크아웃 | `POST /api/reservations/{id}/check-out` | FRT-P03 | 이종규 | 구현됨 |
 
 **4.5 연장·조기 퇴실·객실 변경**
 
@@ -197,7 +197,7 @@
 | [OP-17](4_운영_프론트.md#op-17-결제-입력) | 결제 입력 | `POST /api/folios/{id}/payments` | RSV-P06 | 이종규 | 계획 |
 | [OP-18](4_운영_프론트.md#op-18-환불-입력) | 환불 입력 | `POST /api/folios/{id}/refunds` | RSV-P07 | 이종규 | 계획 |
 | [OP-19](4_운영_프론트.md#op-19-항목-조정) | 항목 조정 | `POST /api/folios/{id}/adjustments` | RSV-P08 | 이종규 | 계획 |
-| [OP-20](4_운영_프론트.md#op-20-영수증) | 영수증 | `GET /api/folios/{id}/receipt` | RSV-03, FRT-P03 | 이종규 | 계획 |
+| [OP-20](4_운영_프론트.md#op-20-영수증) | 영수증 | `GET /api/folios/{id}/receipt` | RSV-03, FRT-P03 | 이종규 | 구현됨 |
 
 **4.7 게스트**
 
@@ -400,7 +400,7 @@
 
 지금 계약(08 ①~⑫)은 쓰기 위주라 화면에 보일 값을 읽을 방법이 모자란다. 새 계약 4개(⑬~⑯)와 기존 계약에 더할 메서드다. 08에 같은 내용을 옮겨 두었다.
 
-12/15 기준 코드에 넣은 것: ⑬ 전체, ⑭ `findReservations`(#26), ⑭ `findByGuest`·`countStays`(#27), ③ `findCounts`(#26), ⑫ 두 줄 모두(#27). 동작과 구현 위치는 08 3장 끝 '코드 반영 현황'에 있다.
+12/18 기준 코드에 넣은 것: ⑬ 전체, ⑭ `findReservations`(#26), ⑭ `findByGuest`·`countStays`(#27), ③ `findCounts`(#26), ⑫ 두 줄 모두(#27), ② `touchForAssignment`(#29). 동작과 구현 위치는 08 3장 끝 '코드 반영 현황'에 있다.
 
 새 계약
 
@@ -505,11 +505,11 @@ ERD(03)와 마이그레이션
 | StayLink 상품은 ARI 항목을 처음 받을 때 활성이 된다 | FR-A5-06에 활성 신호가 없음. PMS는 판매 시작한 매핑만 ARI를 보냄 | CH-22 |
 | 예약 생성·변경·취소 요청에 화면이 본 금액을 싣고, 서버 계산과 다르면 409 S019 | 화면을 연 뒤 요금이 바뀌었는데 모르고 확정하는 것을 막음 | SA-16, SA-18, SA-20 |
 | 환불 예정액은 StayLink 서버 날짜로 계산한다. 시연은 무료 취소 기한이 넉넉한 예약으로 한다 | StayLink는 PMS 영업일을 모름. 시드 영업일과 실제 날짜가 다르면 두 금액이 다를 수 있음 | OT-07 |
+| 한 칸으로 받은 실제 투숙객 이름은 한글이 있으면 `name_ko`, 없으면 `name_en`(대문자·공백 하나)에 넣는다 | guest 이름이 두 칸인데 OP-08은 한 칸으로 받음 | OP-08 (#29) |
 
 ### 8.4 구현 때 정할 것
 
 - 일 마감 RUNNING 기록과 마감 트랜잭션 잠금 사이 틈. 체크인 등이 C006을 판단하는 방법과 함께 정한다(4.13)
-- 하나로 받은 이름(OP-08 실제 투숙객)을 `name_ko`, `name_en` 중 어디에 넣을지
 - `spring_ai_chat_memory`는 문장만 저장해 비서의 표·제안 카드는 같은 화면 세션에서만 다시 보인다
 - 계약의 문자열 값(`method`, `penaltyCode`, `status`, `source`)을 enum으로 바꿀지(08)
 - SENT 전송 행을 7일 뒤 지우므로 CH-01 `lastSentAt`은 7일 넘게 보낸 것이 없으면 null
