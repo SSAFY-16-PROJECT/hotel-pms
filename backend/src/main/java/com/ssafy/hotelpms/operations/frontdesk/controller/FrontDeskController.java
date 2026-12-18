@@ -3,8 +3,10 @@ package com.ssafy.hotelpms.operations.frontdesk.controller;
 import com.ssafy.hotelpms.common.response.BaseResponse;
 import com.ssafy.hotelpms.operations.frontdesk.dto.ArrivalItem;
 import com.ssafy.hotelpms.operations.frontdesk.dto.DepartureItem;
+import com.ssafy.hotelpms.operations.frontdesk.dto.FrontDeskSummaryResponse;
 import com.ssafy.hotelpms.operations.frontdesk.dto.InHouseItem;
 import com.ssafy.hotelpms.operations.frontdesk.service.FrontDeskQueryService;
+import com.ssafy.hotelpms.operations.frontdesk.service.FrontDeskSummaryService;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -18,6 +20,12 @@ import org.springframework.web.bind.annotation.RestController;
 public class FrontDeskController {
 
     private final FrontDeskQueryService frontDeskQueryService;
+    private final FrontDeskSummaryService frontDeskSummaryService;
+
+    @GetMapping("/summary")
+    public BaseResponse<FrontDeskSummaryResponse> findSummary() {
+        return BaseResponse.success(frontDeskSummaryService.findSummary());
+    }
 
     @GetMapping("/arrivals")
     public BaseResponse<List<ArrivalItem>> findArrivals() {
