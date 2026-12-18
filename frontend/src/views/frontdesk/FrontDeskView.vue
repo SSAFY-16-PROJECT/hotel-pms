@@ -14,7 +14,9 @@ import { formatBusinessDate } from '@/common/format'
 import { fetchArrivals, fetchDepartures, fetchFrontSummary, fetchInHouse } from '@/api/frontdesk'
 import FrontSummaryLine from './FrontSummaryLine.vue'
 import ArrivalTable from './ArrivalTable.vue'
+import DepartureTable from './DepartureTable.vue'
 import FrontWarningBands from './FrontWarningBands.vue'
+import InHouseTable from './InHouseTable.vue'
 import { FRONT_TABS, PENDING_SCREENS } from './frontDeskLinks'
 
 const REFRESH_MS = 30_000
@@ -264,6 +266,14 @@ onBeforeUnmount(() => {
     :loading="loading"
     @changed="load({ quiet: true })"
   />
+  <DepartureTable
+    v-else-if="tab === 'departures' && summary"
+    :rows="rows"
+    :night-audit-running="summary.nightAuditRunning"
+    :loading="loading"
+    @changed="load({ quiet: true })"
+  />
+  <InHouseTable v-else-if="tab === 'inhouse'" :rows="rows" :loading="loading" />
 </template>
 
 <style scoped>
