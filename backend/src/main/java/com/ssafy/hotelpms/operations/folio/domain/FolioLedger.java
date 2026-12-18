@@ -90,6 +90,20 @@ public final class FolioLedger {
                 .findFirst();
     }
 
+    public long prepaidTotal() {
+        return -items.stream()
+                .filter(item -> item.getCode() == FolioItemCode.PREPAID)
+                .mapToLong(FolioItem::getAmount)
+                .sum();
+    }
+
+    public Optional<PaymentMethod> firstPrepaidMethod() {
+        return items.stream()
+                .filter(item -> item.getCode() == FolioItemCode.PREPAID)
+                .map(FolioItem::getMethod)
+                .findFirst();
+    }
+
     public boolean isRoomChargePosted(LocalDate stayDate) {
         return items.stream()
                 .anyMatch(item -> item.getItemType() == FolioItemType.ROOM_CHARGE

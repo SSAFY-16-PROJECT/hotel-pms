@@ -1,0 +1,45 @@
+package com.ssafy.hotelpms.operations.housekeeping.repository;
+
+import com.ssafy.hotelpms.operations.housekeeping.domain.HousekeepingTask;
+import com.ssafy.hotelpms.operations.housekeeping.domain.HousekeepingTaskStatus;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+public interface HousekeepingTaskRepository extends JpaRepository<HousekeepingTask, Long> {
+
+    @Query("""
+            SELECT t FROM HousekeepingTask t
+            WHERE t.businessDate = :businessDate
+              AND t.status IN (com.ssafy.hotelpms.operations.housekeeping.domain.HousekeepingTaskStatus.UNASSIGNED,
+                               com.ssafy.hotelpms.operations.housekeeping.domain.HousekeepingTaskStatus.ASSIGNED,
+                               com.ssafy.hotelpms.operations.housekeeping.domain.HousekeepingTaskStatus.IN_PROGRESS)
+            ORDER BY t.id
+            """)
+    List<HousekeepingTask> findOpenByBusinessDate(@Param("businessDate") LocalDate businessDate);
+
+    Optional<HousekeepingTask> findFirstByRoomIdAndStatusOrderByDoneAtDesc(long roomId,
+            HousekeepingTaskStatus status);
+
+    // 담당자 없이 미배정으로 시작(D-25). 같은 날 이미 있으면 그대로
+    @Modifying(flushAutomatically = true)
+    @Query(value = """
+            INSERT INTO housekeeping_task (room_id, task_type, business_date, status, created_at, version)
+            VALUES (:roomId, 'CHECKOUT', :businessDate, 'UNASSIGNED', now(), 0)
+            ON CONFLICT (room_id, business_date, task_type) DO NOTHING
+            """, nativeQuery = true)
+    int insertCheckoutIfAbsent(@Param("roomId") long roomId, @Param("businessDate") LocalDate businessDate);
+
+    @Modifying(flushAutomatically = true)
+    @Query(value = """
+            UPDATE housekeeping_task
+            SET status = 'SKIPPED', skip_reason = 'SUPERSEDED', version = version + 1
+            WHERE room_id = :roomId AND business_date = :businessDate AND task_type = 'STAYOVER'
+              AND status IN ('UNASSIGNED', 'ASSIGNED')
+            """, nativeQuery = true)
+    int supersedeStayover(@Param("roomId") long roomId, @Param("businessDate") LocalDate businessDate);
+}

@@ -37,6 +37,8 @@ spring:
 pms:
   guest:
     ota-temp-email-domain: guest.staylink.test
+  housekeeping:
+    minutes-per-task: 30
   ai:
     daily-call-limit: ${AI_DAILY_CALL_LIMIT:300}
     max-tokens-per-request: 4000

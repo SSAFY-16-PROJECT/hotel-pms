@@ -7,8 +7,25 @@ import org.springframework.http.HttpStatus;
 @Getter
 public enum OperationsErrorCode implements ErrorCode {
 
+    ROOM_ALREADY_ASSIGNED(HttpStatus.CONFLICT, "O001",
+            "방금 다른 예약에 배정된 호실입니다. 다른 호실을 선택하십시오."),
+    ROOM_OUT_OF_ORDER(HttpStatus.CONFLICT, "O002",
+            "고장 기간과 겹치는 호실입니다. 다른 호실을 선택하십시오."),
+    LOWER_ROOM_TYPE(HttpStatus.UNPROCESSABLE_CONTENT, "O003",
+            "예약 타입보다 낮은 타입의 호실은 고를 수 없습니다."),
+    OVER_MAX_OCCUPANCY(HttpStatus.UNPROCESSABLE_CONTENT, "O004",
+            "예약 인원이 이 타입의 최대 인원보다 많습니다."),
+    // 명세 이름 ROOM_INACTIVE는 O062가 먼저 씀
+    ASSIGN_ROOM_INACTIVE(HttpStatus.UNPROCESSABLE_CONTENT, "O005",
+            "사용하지 않는 호실입니다."),
+    ROOM_NOT_READY(HttpStatus.UNPROCESSABLE_CONTENT, "O006",
+            "청소가 끝나지 않아 체크인할 수 없습니다. 다른 호실을 배정하거나 청소 완료 후 다시 시도하십시오."),
+    NOT_FULLY_ASSIGNED(HttpStatus.UNPROCESSABLE_CONTENT, "O007",
+            "숙박 기간 전체에 호실을 배정해야 체크인할 수 있습니다."),
     PHONE_IN_USE(HttpStatus.UNPROCESSABLE_CONTENT, "O008",
             "이 번호를 쓰는 게스트가 있습니다."),
+    BALANCE_NOT_ZERO(HttpStatus.UNPROCESSABLE_CONTENT, "O009",
+            "잔액이 0원이 아니어서 체크아웃할 수 없습니다."),
     FOLIO_CLOSED(HttpStatus.UNPROCESSABLE_CONTENT, "O010",
             "폴리오가 닫혀 있어 기록할 수 없습니다."),
     FOLIO_NOT_IN_HOUSE(HttpStatus.UNPROCESSABLE_CONTENT, "O011",
@@ -21,6 +38,8 @@ public enum OperationsErrorCode implements ErrorCode {
             "조정할 수 없는 항목입니다."),
     ALREADY_ADJUSTED(HttpStatus.CONFLICT, "O015",
             "이미 조정된 항목입니다. 다시 불러오십시오."),
+    RECEIPT_NOT_READY(HttpStatus.UNPROCESSABLE_CONTENT, "O020",
+            "체크아웃한 뒤에 영수증을 볼 수 있습니다."),
 
     ROOM_TYPE_LOCKED_BY_ASSIGNMENT(HttpStatus.UNPROCESSABLE_CONTENT, "O057",
             "배정된 예약이 있어 타입을 바꿀 수 없습니다"),

@@ -44,4 +44,26 @@ public class RoomAssignment {
 
     @Column(updatable = false)
     private Long aiProposalId;
+
+    public static RoomAssignment create(long reservationId, long roomId, LocalDate startDate, LocalDate endDate,
+            long assignedBy, Long aiProposalId) {
+        RoomAssignment assignment = new RoomAssignment();
+        assignment.reservationId = reservationId;
+        assignment.roomId = roomId;
+        assignment.startDate = startDate;
+        assignment.endDate = endDate;
+        assignment.assignedBy = assignedBy;
+        assignment.assignedAt = OffsetDateTime.now();
+        assignment.aiProposalId = aiProposalId;
+        return assignment;
+    }
+
+    public boolean covers(LocalDate night) {
+        return !night.isBefore(startDate) && night.isBefore(endDate);
+    }
+
+    // 한 번도 쓰지 않은 배정만(D-34)
+    public void release() {
+        this.releasedAt = OffsetDateTime.now();
+    }
 }
