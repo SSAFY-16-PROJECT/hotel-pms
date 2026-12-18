@@ -69,6 +69,11 @@ class FrontDeskTestData {
                 """, Long.class, nameKo, nameEn, phoneOf(SEQUENCE.incrementAndGet()));
     }
 
+    // 아직 아무 게스트도 쓰지 않는 번호(화면 입력 형식)
+    String newPhone() {
+        return "010-2799-%04d".formatted(SEQUENCE.incrementAndGet());
+    }
+
     String phone(long guestId) {
         return jdbcTemplate.queryForObject("SELECT phone FROM guest WHERE id = ?", String.class, guestId);
     }

@@ -18,6 +18,10 @@ public enum OperationsErrorCode implements ErrorCode {
     // 명세 이름 ROOM_INACTIVE는 O062가 먼저 씀
     ASSIGN_ROOM_INACTIVE(HttpStatus.UNPROCESSABLE_CONTENT, "O005",
             "사용하지 않는 호실입니다."),
+    ROOM_NOT_READY(HttpStatus.UNPROCESSABLE_CONTENT, "O006",
+            "청소가 끝나지 않아 체크인할 수 없습니다. 다른 호실을 배정하거나 청소 완료 후 다시 시도하십시오."),
+    NOT_FULLY_ASSIGNED(HttpStatus.UNPROCESSABLE_CONTENT, "O007",
+            "숙박 기간 전체에 호실을 배정해야 체크인할 수 있습니다."),
     PHONE_IN_USE(HttpStatus.UNPROCESSABLE_CONTENT, "O008",
             "이 번호를 쓰는 게스트가 있습니다."),
     FOLIO_CLOSED(HttpStatus.UNPROCESSABLE_CONTENT, "O010",

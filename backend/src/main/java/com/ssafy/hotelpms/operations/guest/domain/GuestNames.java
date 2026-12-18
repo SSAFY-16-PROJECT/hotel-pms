@@ -20,6 +20,12 @@ public final class GuestNames {
         return nameKo != null ? nameKo : nameEn;
     }
 
+    // 한 칸으로 받은 이름: 한글이 있으면 한글 이름, 없으면 영문 이름(OP-08 실제 투숙객)
+    public static boolean isKorean(String name) {
+        return name != null && name.codePoints()
+                .anyMatch(codePoint -> Character.UnicodeScript.of(codePoint) == Character.UnicodeScript.HANGUL);
+    }
+
     // 이름 확인: 영문은 대문자·공백 하나, 한글은 공백 제거. 둘 중 하나라도 같으면 같은 이름(FR-B2-05)
     public static boolean isSameName(String bookedName, String nameKo, String nameEn) {
         if (bookedName == null || bookedName.isBlank()) {

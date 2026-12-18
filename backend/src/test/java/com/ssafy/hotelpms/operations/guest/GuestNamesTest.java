@@ -17,6 +17,15 @@ class GuestNamesTest {
     }
 
     @Test
+    @DisplayName("한 칸 이름: 한글이 하나라도 있으면 한글 이름")
+    void isKorean_hangul_true() {
+        assertThat(GuestNames.isKorean("박지훈")).isTrue();
+        assertThat(GuestNames.isKorean("Park 지훈")).isTrue();
+        assertThat(GuestNames.isKorean("JOHN SMITH")).isFalse();
+        assertThat(GuestNames.isKorean(null)).isFalse();
+    }
+
+    @Test
     @DisplayName("다른 이름: 한글·영문 모두 다름")
     void isSameName_different_false() {
         assertThat(GuestNames.isSameName("김민지", "김민수", "KIM MINSU")).isFalse();
