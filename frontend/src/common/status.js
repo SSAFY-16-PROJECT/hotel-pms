@@ -65,6 +65,12 @@ export const STATUS = {
     REJECTED: { label: '거절', severity: 'secondary' },
     EXPIRED: { label: '만료', severity: 'secondary' },
   },
+  // 승인함 객실 배정 '확인' 열. 행마다 색 하나(UI 규칙 1)
+  proposalCheck: {
+    PASS: { label: '통과', severity: 'info' },
+    CLEANING_NEEDED: { label: '청소 대기', severity: 'warn' },
+    UPGRADE: { label: '업그레이드', severity: 'info' },
+  },
   overbooking: {
     OPEN: { label: '처리 필요', severity: 'danger' },
     RESOLVED: { label: '해소', severity: 'success' },
