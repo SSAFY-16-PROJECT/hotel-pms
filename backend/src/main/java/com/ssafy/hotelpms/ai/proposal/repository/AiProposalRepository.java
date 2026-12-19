@@ -23,6 +23,14 @@ public interface AiProposalRepository extends JpaRepository<AiProposal, Long>, J
             """, nativeQuery = true)
     int expireRoomAssign(@Param("reservationId") long reservationId);
 
+    // 객실 자동 배정 다시 실행(AP-01): 그 영업일의 대기 중 배정 제안을 모두 만료
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(value = """
+            UPDATE ai_proposal SET status = 'EXPIRED'
+            WHERE status = 'PROPOSED' AND kind = 'ROOM_ASSIGN' AND target_business_date = :businessDate
+            """, nativeQuery = true)
+    int expireRoomAssignOn(@Param("businessDate") LocalDate businessDate);
+
     List<AiProposal> findByStatus(ProposalStatus status);
 
     List<AiProposal> findByBatchIdOrderByIdAsc(UUID batchId);

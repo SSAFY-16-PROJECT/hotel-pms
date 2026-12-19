@@ -22,7 +22,9 @@ public enum AiErrorCode implements ErrorCode {
     ASSIGNEE_NOT_AVAILABLE(HttpStatus.UNPROCESSABLE_CONTENT, "I006",
             "사용 중인 하우스키핑 계정이 아닙니다. 다른 담당자를 고르십시오."),
     APPLY_FAILED(HttpStatus.UNPROCESSABLE_CONTENT, "I007",
-            "적용하지 못했습니다.");
+            "적용하지 못했습니다."),
+    NO_UNASSIGNED_ARRIVALS(HttpStatus.UNPROCESSABLE_CONTENT, "I008",
+            "미배정 도착 예약이 없습니다.");
 
     private final HttpStatus status;
     private final String code;

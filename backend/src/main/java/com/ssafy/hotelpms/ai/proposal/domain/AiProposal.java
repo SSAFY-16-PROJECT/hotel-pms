@@ -74,4 +74,23 @@ public class AiProposal {
 
     @Column(nullable = false, updatable = false)
     private OffsetDateTime createdAt;
+
+    // 제안 만들기(AP-01·AP-02·비서). 상태 바꾸기는 저장소의 조건부 UPDATE로만 함
+    public static AiProposal propose(ProposalTarget target, String sourceFeature, UUID batchId, String payload,
+            String reason, OffsetDateTime expiresAt) {
+        AiProposal proposal = new AiProposal();
+        proposal.kind = target.kind();
+        proposal.sourceFeature = sourceFeature;
+        proposal.batchId = batchId;
+        proposal.targetType = target.type();
+        proposal.targetId = target.id();
+        proposal.targetVersion = target.version();
+        proposal.targetBusinessDate = target.businessDate();
+        proposal.payload = payload;
+        proposal.reason = reason;
+        proposal.status = ProposalStatus.PROPOSED;
+        proposal.expiresAt = expiresAt;
+        proposal.createdAt = OffsetDateTime.now();
+        return proposal;
+    }
 }
