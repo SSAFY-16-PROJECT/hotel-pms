@@ -35,6 +35,35 @@ public interface AiProposalRepository extends JpaRepository<AiProposal, Long>, J
             """, nativeQuery = true)
     int expireAll(@Param("ids") Collection<Long> ids);
 
+    // 승인: PROPOSED일 때만 APPROVED(0행이면 이미 처리됨). 커밋 전에 APPLIED로 바뀜(D-37)
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(value = """
+            UPDATE ai_proposal
+            SET status = 'APPROVED', reviewed_by = :reviewedBy, reviewed_at = now(),
+                approved_payload = CAST(:approvedPayload AS jsonb)
+            WHERE id = :id AND status = 'PROPOSED'
+            """, nativeQuery = true)
+    int approve(@Param("id") long id, @Param("reviewedBy") long reviewedBy,
+            @Param("approvedPayload") String approvedPayload);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(value = """
+            UPDATE ai_proposal SET status = 'APPLIED', apply_result = :applyResult
+            WHERE id = :id AND status = 'APPROVED'
+            """, nativeQuery = true)
+    int markApplied(@Param("id") long id, @Param("applyResult") String applyResult);
+
+    // 승인 트랜잭션을 되돌린 뒤 별도 트랜잭션에서
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(value = """
+            UPDATE ai_proposal
+            SET status = 'APPLY_FAILED', reviewed_by = :reviewedBy, reviewed_at = now(),
+                approved_payload = CAST(:approvedPayload AS jsonb), apply_result = :applyResult
+            WHERE id = :id AND status = 'PROPOSED'
+            """, nativeQuery = true)
+    int markApplyFailed(@Param("id") long id, @Param("reviewedBy") long reviewedBy,
+            @Param("approvedPayload") String approvedPayload, @Param("applyResult") String applyResult);
+
     // 일 마감 ⑤: 마감하는 영업일까지가 대상인 제안
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query(value = """

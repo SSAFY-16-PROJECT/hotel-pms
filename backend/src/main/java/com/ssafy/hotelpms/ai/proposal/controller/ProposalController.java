@@ -2,11 +2,16 @@ package com.ssafy.hotelpms.ai.proposal.controller;
 
 import com.ssafy.hotelpms.ai.proposal.domain.ProposalKind;
 import com.ssafy.hotelpms.ai.proposal.domain.ProposalStatus;
+import com.ssafy.hotelpms.ai.proposal.dto.ApproveRequest;
+import com.ssafy.hotelpms.ai.proposal.dto.ApproveResponse;
 import com.ssafy.hotelpms.ai.proposal.dto.ProposalDetailResponse;
 import com.ssafy.hotelpms.ai.proposal.dto.ProposalItem;
 import com.ssafy.hotelpms.ai.proposal.dto.ProposalSummaryResponse;
+import com.ssafy.hotelpms.ai.proposal.service.ProposalApprovalService;
 import com.ssafy.hotelpms.ai.proposal.service.ProposalDetailService;
 import com.ssafy.hotelpms.ai.proposal.service.ProposalQueryService;
+import com.ssafy.hotelpms.common.auth.dto.LoginUser;
+import com.ssafy.hotelpms.common.auth.resolver.CurrentUser;
 import com.ssafy.hotelpms.common.response.BaseResponse;
 import com.ssafy.hotelpms.common.response.PageResponse;
 import java.time.LocalDate;
@@ -17,6 +22,8 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.format.annotation.DateTimeFormat.ISO;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -29,6 +36,7 @@ public class ProposalController {
 
     private final ProposalQueryService proposalQueryService;
     private final ProposalDetailService proposalDetailService;
+    private final ProposalApprovalService proposalApprovalService;
 
     @GetMapping("/summary")
     public BaseResponse<ProposalSummaryResponse> summarize() {
@@ -50,5 +58,11 @@ public class ProposalController {
     @GetMapping("/{id}")
     public BaseResponse<ProposalDetailResponse> findProposal(@PathVariable long id) {
         return BaseResponse.success(proposalDetailService.findProposal(id));
+    }
+
+    @PostMapping("/{id}/approve")
+    public BaseResponse<ApproveResponse> approve(@CurrentUser LoginUser user, @PathVariable long id,
+            @RequestBody(required = false) ApproveRequest request) {
+        return BaseResponse.success(proposalApprovalService.approve(id, user.id(), request));
     }
 }
