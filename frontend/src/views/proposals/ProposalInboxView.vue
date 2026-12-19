@@ -6,10 +6,13 @@ import Button from 'primevue/button'
 import Message from 'primevue/message'
 import EmptyState from '@/common/components/EmptyState.vue'
 import PageHeader from '@/common/components/PageHeader.vue'
-import { fetchProposals } from '@/api/proposals'
+import { notifySuccess, notifyWarn } from '@/common/notify'
+import { approveProposals, fetchProposals } from '@/api/proposals'
 import { useHotelStore } from '@/stores/hotel'
 import { useProposalStore } from '@/stores/proposals'
 import ProposalDoneTable from './ProposalDoneTable.vue'
+import ProposalPanel from './ProposalPanel.vue'
+import ProposalRejectDialog from './ProposalRejectDialog.vue'
 import ProposalTable from './ProposalTable.vue'
 import {
   DONE_STATUSES,
@@ -35,6 +38,9 @@ const loading = ref(true)
 const selected = ref([])
 const activeId = ref(null)
 const now = ref(Date.now())
+const approving = ref(false)
+const rejectVisible = ref(false)
+const rejectIds = ref([])
 let refreshTimer = null
 let requestNo = 0
 
@@ -129,6 +135,44 @@ function open(row) {
   activeId.value = row.id
 }
 
+// (5) 선택 N건 승인: 건마다 따로 처리하고 결과를 모아 보여 줌(D-37)
+async function approveSelected() {
+  approving.value = true
+  try {
+    const result = await approveProposals(selected.value)
+    if (result.appliedCount === 0) {
+      notifyWarn('적용하지 못했습니다. 각 행의 사유를 확인하십시오.')
+    } else if (result.failedCount > 0) {
+      notifyWarn(`${result.appliedCount}건 적용, ${result.failedCount}건 실패`)
+    } else {
+      notifySuccess(`${result.appliedCount}건 적용`)
+    }
+    selected.value = []
+    await load({ quiet: true })
+  } finally {
+    approving.value = false
+  }
+}
+
+function openReject(ids) {
+  rejectIds.value = ids
+  rejectVisible.value = true
+}
+
+async function afterReject() {
+  selected.value = selected.value.filter((id) => !rejectIds.value.includes(id))
+  if (rejectIds.value.includes(activeId.value)) {
+    activeId.value = null
+  }
+  await load({ quiet: true })
+}
+
+// 한 건 승인 뒤 다음 대기 제안을 자동 선택
+async function afterApprove(result) {
+  activeId.value = result.nextProposalId
+  await load({ quiet: true })
+}
+
 watch(
   () => [tab.value, batchId.value, donePage.value],
   () => load(),
@@ -169,20 +213,53 @@ onBeforeUnmount(() => clearInterval(refreshTimer))
         size="small"
         @click="clearBatch"
       />
+      <div class="proposal-actions">
+        <Button
+          label="선택 거절"
+          severity="secondary"
+          outlined
+          :disabled="selected.length === 0 || approving"
+          @click="openReject([...selected])"
+        />
+        <Button
+          :label="`선택 ${selected.length}건 승인`"
+          :disabled="selected.length === 0"
+          :loading="approving"
+          @click="approveSelected"
+        />
+      </div>
     </div>
     <Message v-if="contextStale && rows.length > 0" severity="warn" size="small" class="proposal-stale">
       객실 상태가 바뀌었을 수 있습니다. 승인 시 다시 확인합니다.
     </Message>
 
-    <EmptyState v-if="!loading && rows.length === 0" :text="emptyText(tab)" />
-    <ProposalTable
-      v-else
-      v-model:selected="selected"
+    <div :class="['proposal-body', { 'has-panel': activeId }]">
+      <div class="proposal-list">
+        <EmptyState v-if="!loading && rows.length === 0" :text="emptyText(tab)" />
+        <ProposalTable
+          v-else
+          v-model:selected="selected"
+          :kind="tab"
+          :rows="rows"
+          :loading="loading"
+          :active-id="activeId"
+          @open="open"
+        />
+      </div>
+      <ProposalPanel
+        v-if="activeId"
+        :key="activeId"
+        :proposal-id="activeId"
+        @approved="afterApprove"
+        @reject="openReject([$event.id])"
+        @changed="load({ quiet: true })"
+      />
+    </div>
+    <ProposalRejectDialog
+      v-model:visible="rejectVisible"
+      :ids="rejectIds"
       :kind="tab"
-      :rows="rows"
-      :loading="loading"
-      :active-id="activeId"
-      @open="open"
+      @rejected="afterReject"
     />
   </template>
 
@@ -233,6 +310,26 @@ onBeforeUnmount(() => clearInterval(refreshTimer))
   gap: 12px;
   min-height: 32px;
   margin-bottom: 12px;
+}
+
+.proposal-actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.proposal-body {
+  display: grid;
+  grid-template-columns: 1fr;
+  align-items: start;
+}
+
+.proposal-body.has-panel {
+  grid-template-columns: minmax(0, 1fr) 320px;
+}
+
+.proposal-list {
+  min-width: 0;
 }
 
 .proposal-context {
