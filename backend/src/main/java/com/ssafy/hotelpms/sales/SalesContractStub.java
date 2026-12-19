@@ -11,6 +11,7 @@ import com.ssafy.hotelpms.contract.reservation.ReservationSummary;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -86,6 +87,16 @@ public class SalesContractStub implements
     }
 
     @Override
+    public List<ReservationView> findFrontDesk(LocalDate businessDate) {
+        return List.of();
+    }
+
+    @Override
+    public List<ReservationView> findStaying(LocalDate from, LocalDate to) {
+        return List.of();
+    }
+
+    @Override
     public List<ReservationView> findByGuest(long guestId) {
         return List.of();
     }
@@ -98,6 +109,11 @@ public class SalesContractStub implements
     @Override
     public List<NightRate> findNightRates(long reservationId) {
         return List.of();
+    }
+
+    @Override
+    public Map<Long, List<NightRate>> findNightRates(Collection<Long> reservationIds) {
+        return Map.of();
     }
 
     @Override

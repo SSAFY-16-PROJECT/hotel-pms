@@ -9,6 +9,10 @@ public interface ReservationQueryContract {
 
     List<ReservationView> findReservations(Collection<Long> reservationIds);
 
+    List<ReservationView> findFrontDesk(LocalDate businessDate);
+
+    List<ReservationView> findStaying(LocalDate from, LocalDate to);
+
     List<ReservationView> findByGuest(long guestId);
 
     List<GuestStayCount> countStays(Collection<Long> guestIds);
