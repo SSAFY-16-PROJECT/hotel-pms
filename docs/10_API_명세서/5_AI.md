@@ -26,6 +26,7 @@
   - `target_version`이 있고 대상의 지금 version과 다름
   - `expires_at` < 지금
   - `target_business_date` < 현재 영업일(일 마감이 이미 지나간 경우의 안전장치)
+  - 대상(예약·청소 작업)을 읽지 못하면 version을 비교하지 않고 만료하지 않는다. 예약은 지우지 않으므로 계약 ⑭가 stub일 때뿐이고, 그 제안을 승인하면 적용기가 대상 없음으로 APPLY_FAILED를 남긴다(#37)
 - 일 마감은 마감하는 영업일이 `target_business_date`인 PROPOSED를 EXPIRED로 바꾼다(FR-B8-03 ⑤). 운영의 일 마감이 `ai` 패키지의 만료 메서드를 같은 트랜잭션에서 부른다
 - 만료는 감사 로그에 남기지 않는다(데이터 변경이 아님)
 
@@ -47,7 +48,9 @@ payload
 
 - 건마다 트랜잭션 하나: ① 만료 검사 ② `UPDATE ai_proposal SET status='APPROVED', reviewed_by, reviewed_at WHERE id=:id AND status='PROPOSED'` (0행이면 I001) ③ 다시 검사 ④ 종류별 적용기(`ProposalApplier`, 계약 ⑩)로 적용 ⑤ APPLIED와 `apply_result` 저장 후 커밋
 - 실패: 롤백한 뒤 별도 트랜잭션으로 APPLY_FAILED, `reviewed_by`, `reviewed_at`, `apply_result`(사유)를 쓴다(D-37). 예외는 AP-06의 "승인할 값" 문제(I003, I004, I006): 롤백하고 PROPOSED로 둔다
-- 적용기에는 `ApprovedProposal(proposalId, kind, payloadJson, businessDate, approvedBy)`를 넘긴다. `payloadJson`은 payload에 approved_payload를 덮은 값이다
+- 적용기에는 `ApprovedProposal(proposalId, kind, payloadJson, businessDate, approvedBy)`를 넘긴다. `payloadJson`은 payload에 approved_payload를 덮은 값이다. 적용기는 적용 결과 한 줄을 돌려주고, 그것이 `apply_result`다(#37에서 계약 ⑩을 `String apply`로 바꿈)
+- 적용기가 없는 종류를 승인하면 I007 "적용하지 못했습니다. 아직 적용할 수 없는 종류입니다."로 APPLY_FAILED가 된다. #37에는 ROOM_ASSIGN 적용기만 있다
+- 적용 중 계약이 C004(버전 다름)를 내거나, 그 밖의 이유로 실패한 뒤 대상 version이 바뀌어 있으면 APPLY_FAILED가 아니라 EXPIRED로 바꾸고 I002를 돌려준다(#37)
 
 | kind | 다시 검사 | 적용(계약 ⑨) |
 | --- | --- | --- |
@@ -163,7 +166,7 @@ LLM 호출
 ## 5.3 승인함
 
 ### AP-03 승인 대기 건수
-`GET /api/proposals/summary` · 계획
+`GET /api/proposals/summary` · 구현됨
 
 - 화면: COM-01 사이드바 "승인함" 배지(30초 주기, 화면 전환·제안 생성 때), AI-01 "승인 대기 N건"·종류 탭 숫자·맥락 한 줄, FRT-01 "기존 제안 N건" 확인 · 권한: 관리자 · 담당: 이종규
 - 근거: FR-AI0-05, D-36, D-42, D-43
@@ -204,10 +207,11 @@ LLM 호출
 규칙
 
 - 세기 전에 PROPOSED 행의 만료 검사를 한다(5.1). 그래서 GET이지만 EXPIRED로 바꾸는 쓰기가 있다(FR-AI0-05가 정한 동작)
+- `latestBatch`는 그 종류의 PROPOSED 제안 가운데 가장 최근에 만든 것의 묶음이다. 그 묶음의 `proposedCount`는 종류와 상관없이 센다(고장 처리와 객실 변경이 같은 묶음). 기준 날짜·시각·요청한 사람도 그 제안의 값이다(#37)
 - 감사 로그 없음
 
 ### AP-04 제안 목록
-`GET /api/proposals` · 계획
+`GET /api/proposals` · 구현됨
 
 - 화면: AI-01 종류 탭·처리 완료 탭 · 권한: 관리자 · 담당: 이종규
 - 근거: FR-AI0-01~03, FR-AI0-05, D-43, UC-22 1
@@ -289,7 +293,7 @@ LLM 호출
 - 고장 처리 탭은 같은 `batchId`의 OUT_OF_ORDER와 ROOM_MOVE를 화면이 모아 보인다. 묶음 승인은 없다(D-37)
 
 ### AP-05 제안 상세
-`GET /api/proposals/{id}` · 계획
+`GET /api/proposals/{id}` · 구현됨
 
 - 화면: AI-01 상세 패널(11)~(13), 행 선택·후보 다시 불러오기, AI-02 제안 카드 상태 갱신 · 권한: 관리자 · 담당: 이종규
 - 근거: FR-AI0-03, FR-AI1-06, D-43, UC-22 2a
@@ -351,7 +355,7 @@ LLM 호출
 - 후보 밖 다른 빈 호실은 이 API가 주지 않는다. 화면은 운영의 배정 가능 호실 조회(FRT-P01과 같은 API)로 고르게 한다. 청소 담당자 선택지는 CM-06(HOUSEKEEPING, 사용 중)
 
 ### AP-06 제안 승인
-`POST /api/proposals/{id}/approve` · 계획
+`POST /api/proposals/{id}/approve` · 구현됨
 
 - 화면: AI-01 (15) "이 제안 승인", (13) 승인할 값 · 권한: 관리자 · 담당: 이종규
 - 근거: FR-AI0-03, FR-AI0-04, BR-11, BR-14, D-37, D-38, D-43, UC-22
@@ -400,11 +404,14 @@ LLM 호출
 - 한 트랜잭션: 만료 검사 → 조건부 UPDATE(PROPOSED일 때만 APPROVED) → 다시 검사 → 적용기(계약 ⑩)로 적용(계약 ⑨, 5.1 표) → APPLIED. APPROVED는 커밋되지 않는다(D-37)
 - 실패하면 롤백한다. I003·I004·I006(승인할 값 문제)은 PROPOSED로 두어 다른 값을 고르게 한다. I007과 S 코드는 별도 트랜잭션으로 APPLY_FAILED와 사유(`apply_result`), 처리자·시각을 쓴다
 - 고친 값은 `approved_payload`에 둔다(D-43). 청소 담당자를 바꾸면 `seq`는 새 담당자의 지금 마지막 순서 + 1
+- 보낸 값이 원래 제안(1위 호실, 제안 담당자)과 같으면 `approved_payload`를 두지 않는다
+- `nextProposalId`: 같은 종류·같은 대상 영업일의 PROPOSED를 AP-04 화면 순서로 놓고 승인한 제안 다음 행. 마지막이었으면 앞쪽 첫 행(#37)
+- I003·I004 메시지의 호실 번호는 승인할 호실이다. 호실이 없으면 "그 호실"로 쓴다
 - 감사 로그: APPROVE(AI_PROPOSAL), 실행자 = 승인한 관리자, 사유 `제안 #42`. 적용된 데이터(배정, 청소 작업, 고장, 예약 타입)의 감사 로그도 각 주인 기능이 같은 실행자·사유로 남긴다(D-38)
 - 일 마감 중에도 막지 않는다(0.7의 막는 범위 밖). 잠금 순서(예약 → 재고 → 폴리오)를 지킨다
 
 ### AP-07 여러 건 승인
-`POST /api/proposals/approve` · 계획
+`POST /api/proposals/approve` · 구현됨
 
 - 화면: AI-01 (5) "선택 N건 승인" · 권한: 관리자 · 담당: 이종규
 - 근거: FR-AI0-03, FR-AI0-04, D-37, UC-22 5
@@ -454,7 +461,7 @@ LLM 호출
 - 감사 로그: 건마다 AP-06과 같다
 
 ### AP-08 거절
-`POST /api/proposals/reject` · 계획
+`POST /api/proposals/reject` · 구현됨
 
 - 화면: AI-P01 "거절"(AI-01 (4) 선택 거절, (14) 거절) · 권한: 관리자 · 담당: 이종규
 - 근거: FR-AI0-02, FR-AI0-03, UC-22 2b, BR-14
