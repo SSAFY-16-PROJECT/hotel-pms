@@ -84,3 +84,46 @@ export function targetText(item) {
   }
 }
 
+// AI-P01 거절 사유(AP-08 reason)
+export const REJECT_REASONS = [
+  { value: 'GUEST_REQUEST_MISMATCH', label: '게스트 요청과 다름' },
+  { value: 'ROOM_STATUS', label: '호실 상태 문제' },
+  { value: 'MANUAL_ASSIGN', label: '다른 호실로 직접 배정' },
+  { value: 'OTHER', label: '기타' },
+]
+
+const READINESS_LABEL = { READY: '즉시', AFTER_CLEANING: '청소 후' }
+const CHECK_LABEL = { TYPE: '타입', DATES: '기간', OUT_OF_ORDER: '고장', CLEAN: '청소' }
+
+export function readinessText(readiness) {
+  return READINESS_LABEL[readiness] ?? EMPTY
+}
+
+export function passedText(passed) {
+  return passed.length ? passed.map((code) => CHECK_LABEL[code] ?? code).join('·') : '없음'
+}
+
+// "903 청소 필요(박미숙 2번째)"
+export function cleaningText(cleaning) {
+  const who = cleaning.assigneeName
+    ? `${cleaning.assigneeName}${cleaning.seq ? ` ${cleaning.seq}번째` : ''}`
+    : '담당자 미배정'
+  return `${cleaning.roomNo} 청소 필요(${who})`
+}
+
+// 상세 패널 제목: "박지훈 → 903"
+export function panelTitle(item) {
+  const detail = item.detail ?? {}
+  switch (item.kind) {
+    case 'ROOM_ASSIGN':
+      return `${detail.guestName ?? EMPTY} → ${detail.approvedRoomNo ?? detail.roomNo ?? EMPTY}`
+    case 'HK_ASSIGN':
+      return `${roomText(detail.roomNo)} → ${detail.approvedAssigneeName ?? detail.assigneeName ?? EMPTY}`
+    case 'OUT_OF_ORDER':
+      return `${roomText(detail.roomNo)} 고장 처리`
+    case 'ROOM_MOVE':
+      return `${detail.guestName ?? EMPTY} · ${detail.fromRoomNo ?? EMPTY} → ${detail.approvedRoomNo ?? detail.roomNo ?? EMPTY}`
+    default:
+      return EMPTY
+  }
+}
