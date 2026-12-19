@@ -29,3 +29,24 @@ export async function fetchReceipt(folioId) {
   const { data } = await http.get(`/folios/${folioId}/receipt`)
   return data.data
 }
+
+// FRT-01: 요약과 탭 목록(OP-01~04). 목록은 페이지 없이 배열
+export async function fetchFrontSummary() {
+  const { data } = await http.get('/front-desk/summary')
+  return data.data
+}
+
+export async function fetchArrivals() {
+  const { data } = await http.get('/front-desk/arrivals')
+  return data.data
+}
+
+export async function fetchDepartures() {
+  const { data } = await http.get('/front-desk/departures')
+  return data.data
+}
+
+export async function fetchInHouse() {
+  const { data } = await http.get('/front-desk/in-house')
+  return data.data
+}

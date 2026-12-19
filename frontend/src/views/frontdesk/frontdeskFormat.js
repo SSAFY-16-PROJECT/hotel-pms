@@ -23,7 +23,9 @@ export function housekeepingText(housekeeping) {
   if (!housekeeping.assigneeName) {
     return '청소 담당 미배정'
   }
-  const done = housekeeping.expectedDoneAt ? ` · ${formatTime(housekeeping.expectedDoneAt)}쯤 완료 예상` : ''
+  const done = housekeeping.expectedDoneAt
+    ? ` · ${formatTime(housekeeping.expectedDoneAt)}쯤 완료 예상`
+    : ''
   return `${housekeeping.assigneeName} 순서 ${housekeeping.queuePosition}번째${done}`
 }
 
@@ -44,4 +46,37 @@ export function lateText(minutes) {
 export function isStale(error) {
   const status = error.response?.status
   return status === 409 || status === 422
+}
+
+// FRT-01 도착 칸: ETA, 없으면 미정
+export function arrivalTimeText({ eta }) {
+  if (!eta) {
+    return '미정'
+  }
+  return formatTime(eta)
+}
+
+// 06:00 전 ETA는 체크인 다음 날 새벽 도착(D-29). 도착 목록은 체크인일 = 영업일이라 영업일과 비교
+export function isNextDayArrival({ arrivalAt }, businessDate) {
+  return Boolean(arrivalAt) && arrivalAt.slice(0, 10) !== businessDate
+}
+
+// 체크인 버튼 대신 보일 호실 상태: "이전 손님 퇴실 지연", "청소 필요(박미숙)"
+export function roomWaitText(room) {
+  if (room.previousGuestStaying) {
+    return '이전 손님 퇴실 지연'
+  }
+  const label = room.hkStatus === 'CLEANING' ? '청소 중' : '청소 필요'
+  const assignee = room.housekeeping?.assigneeName
+  return assignee ? `${label}(${assignee})` : label
+}
+
+// 체크인 완료 그룹 행: "체크인 완료 3 · 모두 얼리 체크인"
+export function checkedInGroupText(rows) {
+  const early = rows.filter((row) => row.earlyCheckIn).length
+  if (early === 0) {
+    return `체크인 완료 ${rows.length}`
+  }
+  const earlyText = early === rows.length ? '모두 얼리 체크인' : `얼리 체크인 ${early}`
+  return `체크인 완료 ${rows.length} · ${earlyText}`
 }

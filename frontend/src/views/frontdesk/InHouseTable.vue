@@ -1,0 +1,157 @@
+<!-- FRT-01 투숙 중 탭: 호실 번호 순, 행 ⋯ 메뉴 -->
+<script setup>
+import { ref } from 'vue'
+import Button from 'primevue/button'
+import Column from 'primevue/column'
+import DataTable from 'primevue/datatable'
+import Menu from 'primevue/menu'
+import DateRangeText from '@/common/components/DateRangeText.vue'
+import MoneyText from '@/common/components/MoneyText.vue'
+import StatusBadge from '@/common/components/StatusBadge.vue'
+import { EMPTY, formatMoney } from '@/common/format'
+import { PENDING_SCREENS } from './frontDeskLinks'
+
+defineProps({
+  rows: { type: Array, required: true },
+  loading: { type: Boolean, default: false },
+})
+
+// 객실 변경(RSV-P04), 연장·조기 퇴실(RSV-P03), 폴리오(RSV-03 폴리오 탭). 화면이 생기면 command를 붙임
+const MENU_ITEMS = [
+  { label: '객실 변경', reason: PENDING_SCREENS.roomMove, disabled: true },
+  { label: '연장·조기 퇴실', reason: PENDING_SCREENS.stayChange, disabled: true },
+  { label: '폴리오', reason: PENDING_SCREENS.reservationDetail, disabled: true },
+]
+
+const rowMenu = ref(null)
+
+function openMenu(event) {
+  rowMenu.value.toggle(event)
+}
+</script>
+
+<template>
+  <DataTable
+    :value="rows"
+    :loading="loading"
+    data-key="reservationId"
+    size="small"
+    class="inhouse-table"
+  >
+    <Column header="호실" class="col-room">
+      <template #body="{ data }">
+        <div class="cell-main tabular-nums">{{ data.roomNo ?? EMPTY }}</div>
+        <div class="cell-sub">{{ data.roomTypeCode }}</div>
+      </template>
+    </Column>
+    <Column header="게스트" class="col-guest">
+      <template #body="{ data }">
+        <div class="cell-main">{{ data.guestName ?? EMPTY }}</div>
+        <div class="cell-sub tabular-nums">{{ data.reservationNo }}</div>
+      </template>
+    </Column>
+    <Column header="기간">
+      <template #body="{ data }">
+        <DateRangeText :from="data.checkInDate" :to="data.checkOutDate" />
+      </template>
+    </Column>
+    <Column header="남은 박" class="col-nights">
+      <template #body="{ data }">
+        <span class="tabular-nums">{{ data.nightsLeft }}박</span>
+      </template>
+    </Column>
+    <Column header="잔액" class="col-money">
+      <template #body="{ data }">
+        <div><MoneyText :value="data.balance" /></div>
+        <div v-if="data.amountDue > 0" class="cell-sub tabular-nums">
+          받을 금액 {{ formatMoney(data.amountDue) }}
+        </div>
+      </template>
+    </Column>
+    <Column header="객실 상태" class="col-status">
+      <template #body="{ data }">
+        <StatusBadge v-if="data.roomStatusCode" type="roomCode" :code="data.roomStatusCode" />
+        <span v-else class="cell-sub">{{ EMPTY }}</span>
+      </template>
+    </Column>
+    <Column header="" class="col-action">
+      <template #body>
+        <Button
+          icon="pi pi-ellipsis-h"
+          text
+          rounded
+          size="small"
+          severity="secondary"
+          aria-label="더 보기"
+          @click="openMenu"
+        />
+      </template>
+    </Column>
+  </DataTable>
+
+  <Menu ref="rowMenu" :model="MENU_ITEMS" popup>
+    <template #item="{ item }">
+      <div class="menu-item">
+        <span>{{ item.label }}</span>
+        <span v-if="item.reason" class="menu-reason">{{ item.reason }}</span>
+      </div>
+    </template>
+  </Menu>
+</template>
+
+<style scoped>
+.inhouse-table :deep(table) {
+  table-layout: fixed;
+}
+
+.inhouse-table :deep(tbody tr) {
+  height: 42px;
+}
+
+.inhouse-table :deep(.col-room) {
+  width: 90px;
+}
+
+.inhouse-table :deep(.col-guest) {
+  width: 200px;
+}
+
+.inhouse-table :deep(.col-nights) {
+  width: 90px;
+  text-align: right;
+}
+
+.inhouse-table :deep(.col-money) {
+  width: 150px;
+  text-align: right;
+}
+
+.inhouse-table :deep(.col-status) {
+  width: 180px;
+}
+
+.inhouse-table :deep(.col-action) {
+  width: 64px;
+  text-align: right;
+}
+
+.cell-main {
+  color: var(--p-pms-strong);
+}
+
+.cell-sub {
+  font-size: 12px;
+  color: var(--p-pms-muted);
+}
+
+.menu-item {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 12px;
+}
+
+.menu-reason {
+  font-size: 11px;
+  color: var(--p-pms-muted);
+}
+</style>
