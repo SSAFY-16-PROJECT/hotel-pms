@@ -84,7 +84,8 @@ public class ProposalExpiryService {
         return pastDeadline || pastBusinessDate;
     }
 
-    // 대상이 사라졌어도 만료. 버전 없는 대상(호실)은 보지 않음
+    // 버전 없는 대상(호실)은 보지 않음. 대상을 읽지 못하면(예약은 지우지 않으므로 계약 stub일 때뿐) 만료하지 않고,
+    // 승인 때 적용기가 대상 없음으로 실패시킴
     private static boolean isVersionChanged(AiProposal proposal, Map<Long, Integer> reservationVersions,
             Map<Long, Integer> taskVersions) {
         if (proposal.getTargetVersion() == null || proposal.getTargetId() == null) {
@@ -93,12 +94,10 @@ public class ProposalExpiryService {
         Map<Long, Integer> versions = switch (proposal.getTargetType()) {
             case RESERVATION -> reservationVersions;
             case HOUSEKEEPING_TASK -> taskVersions;
-            default -> null;
+            default -> Map.of();
         };
-        if (versions == null) {
-            return false;
-        }
-        return !Objects.equals(versions.get(proposal.getTargetId()), proposal.getTargetVersion());
+        Integer current = versions.get(proposal.getTargetId());
+        return current != null && !current.equals(proposal.getTargetVersion());
     }
 
     private static List<Long> targetIds(Collection<AiProposal> proposals, String targetType) {

@@ -77,14 +77,14 @@ class ProposalExpiryTest {
     }
 
     @Test
-    @DisplayName("대상 예약이 사라졌으면 EXPIRED")
-    void expireStale_missingReservation() {
-        long gone = data.reservation(guestId, STD, "2026-12-04", "2026-12-06");
-        long proposalId = data.proposal(Proposal.roomAssign(gone, 0));
+    @DisplayName("대상 예약을 읽지 못하면(계약 stub) 만료하지 않음")
+    void expireStale_unreadableReservation() {
+        long unknown = data.reservation(guestId, STD, "2026-12-04", "2026-12-06");
+        long proposalId = data.proposal(Proposal.roomAssign(unknown, 0));
 
         expiryService.expireStale();
 
-        assertThat(data.status(proposalId)).isEqualTo("EXPIRED");
+        assertThat(data.status(proposalId)).isEqualTo("PROPOSED");
     }
 
     @Test
