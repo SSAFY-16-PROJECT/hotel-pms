@@ -1,0 +1,36 @@
+package com.ssafy.hotelpms.ai.exception;
+
+import com.ssafy.hotelpms.common.exception.ErrorCode;
+import lombok.Getter;
+import org.springframework.http.HttpStatus;
+
+// 10 5장. I008~는 제안 만들기(#38, #40)·비서(#39)에서 이어 붙임
+@Getter
+public enum AiErrorCode implements ErrorCode {
+
+    PROPOSAL_ALREADY_PROCESSED(HttpStatus.CONFLICT, "I001",
+            "이미 처리된 제안입니다."),
+    PROPOSAL_EXPIRED(HttpStatus.CONFLICT, "I002",
+            "대상이 바뀌어 제안이 만료되었습니다. 다시 불러오십시오."),
+    // 호실 번호가 들어간 문장은 던지는 쪽이 만듦
+    ROOM_TAKEN(HttpStatus.UNPROCESSABLE_CONTENT, "I003",
+            "호실이 그사이 배정되었습니다. 다른 호실을 고르십시오."),
+    ROOM_NOT_ELIGIBLE(HttpStatus.UNPROCESSABLE_CONTENT, "I004",
+            "그 호실에는 배정할 수 없습니다. 다른 호실을 고르십시오."),
+    NOT_EDITABLE(HttpStatus.UNPROCESSABLE_CONTENT, "I005",
+            "이 제안은 그 값을 고쳐 승인할 수 없습니다."),
+    ASSIGNEE_NOT_AVAILABLE(HttpStatus.UNPROCESSABLE_CONTENT, "I006",
+            "사용 중인 하우스키핑 계정이 아닙니다. 다른 담당자를 고르십시오."),
+    APPLY_FAILED(HttpStatus.UNPROCESSABLE_CONTENT, "I007",
+            "적용하지 못했습니다.");
+
+    private final HttpStatus status;
+    private final String code;
+    private final String message;
+
+    AiErrorCode(HttpStatus status, String code, String message) {
+        this.status = status;
+        this.code = code;
+        this.message = message;
+    }
+}
