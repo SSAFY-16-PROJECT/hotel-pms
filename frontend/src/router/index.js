@@ -28,6 +28,10 @@ const router = createRouter({
         { path: 'rooms', component: () => import('@/views/rooms/RoomManageView.vue') },
         { path: 'inventory', component: () => import('@/views/inventory/InventoryView.vue') },
         { path: 'products', component: () => import('@/views/products/ProductView.vue') },
+        {
+          path: 'reservations/new',
+          component: () => import('@/views/reservations/ReservationNewView.vue'),
+        },
         { path: 'guests', component: () => import('@/views/guests/GuestListView.vue') },
         { path: 'guests/:id', component: () => import('@/views/guests/GuestDetailView.vue') },
         {
