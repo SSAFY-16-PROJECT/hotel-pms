@@ -7,6 +7,8 @@ import com.ssafy.hotelpms.ai.proposal.domain.ProposalPayload;
 import com.ssafy.hotelpms.ai.proposal.domain.ProposalStatus;
 import com.ssafy.hotelpms.ai.proposal.dto.ApproveRequest;
 import com.ssafy.hotelpms.ai.proposal.dto.ApproveResponse;
+import com.ssafy.hotelpms.ai.proposal.dto.BulkApproveResponse;
+import com.ssafy.hotelpms.ai.proposal.dto.BulkApproveResponse.Result;
 import com.ssafy.hotelpms.ai.proposal.dto.ProposalItem;
 import com.ssafy.hotelpms.ai.proposal.repository.AiProposalRepository;
 import com.ssafy.hotelpms.ai.proposal.repository.ProposalSpecs;
@@ -45,6 +47,7 @@ public class ProposalApprovalService {
 
     private static final Logger log = LoggerFactory.getLogger(ProposalApprovalService.class);
     private static final String AUDIT_TARGET = "AI_PROPOSAL";
+    private static final String SUCCESS = "SUCCESS";
     // 승인할 값 문제: 단건 승인은 PROPOSED로 두어 다른 값을 고르게 함
     private static final Set<ErrorCode> VALUE_PROBLEMS = Set.of(AiErrorCode.ROOM_TAKEN,
             AiErrorCode.ROOM_NOT_ELIGIBLE, AiErrorCode.ASSIGNEE_NOT_AVAILABLE);
@@ -80,6 +83,29 @@ public class ProposalApprovalService {
         AiProposal applied = approveOne(proposalId, actorId, values, true);
         return new ApproveResponse(applied.getId(), applied.getStatus().name(),
                 applied.getApprovedPayload() != null, applied.getApplyResult(), nextProposalId(applied));
+    }
+
+    // AP-07 여러 건 승인: 건마다 AP-06과 같은 트랜잭션을 따로. 한 건이 실패해도 계속(D-37)
+    public BulkApproveResponse approveAll(List<Long> proposalIds, long actorId) {
+        List<Result> results = new ArrayList<>();
+        for (long proposalId : proposalIds) {
+            results.add(approveForBulk(proposalId, actorId));
+        }
+        int appliedCount = (int) results.stream().filter(result -> SUCCESS.equals(result.code())).count();
+        return new BulkApproveResponse(appliedCount, results.size() - appliedCount, results);
+    }
+
+    // 승인할 값 문제(I003·I004)도 APPLY_FAILED로 남김(AI-01 화면 규칙)
+    private Result approveForBulk(long proposalId, long actorId) {
+        try {
+            AiProposal applied = approveOne(proposalId, actorId, ApproveRequest.EMPTY, false);
+            return new Result(proposalId, applied.getStatus().name(), SUCCESS, applied.getApplyResult());
+        } catch (CustomException e) {
+            String status = aiProposalRepository.findById(proposalId)
+                    .map(proposal -> proposal.getStatus().name())
+                    .orElse(null);
+            return new Result(proposalId, status, e.getErrorCode().getCode(), e.getMessage());
+        }
     }
 
     // AP-06·AP-07 공통. 실패는 CustomException으로 던짐(상태 기록은 끝난 뒤)

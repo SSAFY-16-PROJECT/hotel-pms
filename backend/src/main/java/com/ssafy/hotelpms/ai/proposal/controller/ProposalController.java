@@ -4,16 +4,22 @@ import com.ssafy.hotelpms.ai.proposal.domain.ProposalKind;
 import com.ssafy.hotelpms.ai.proposal.domain.ProposalStatus;
 import com.ssafy.hotelpms.ai.proposal.dto.ApproveRequest;
 import com.ssafy.hotelpms.ai.proposal.dto.ApproveResponse;
+import com.ssafy.hotelpms.ai.proposal.dto.BulkApproveRequest;
+import com.ssafy.hotelpms.ai.proposal.dto.BulkApproveResponse;
 import com.ssafy.hotelpms.ai.proposal.dto.ProposalDetailResponse;
 import com.ssafy.hotelpms.ai.proposal.dto.ProposalItem;
 import com.ssafy.hotelpms.ai.proposal.dto.ProposalSummaryResponse;
+import com.ssafy.hotelpms.ai.proposal.dto.RejectRequest;
+import com.ssafy.hotelpms.ai.proposal.dto.RejectResponse;
 import com.ssafy.hotelpms.ai.proposal.service.ProposalApprovalService;
 import com.ssafy.hotelpms.ai.proposal.service.ProposalDetailService;
 import com.ssafy.hotelpms.ai.proposal.service.ProposalQueryService;
+import com.ssafy.hotelpms.ai.proposal.service.ProposalRejectService;
 import com.ssafy.hotelpms.common.auth.dto.LoginUser;
 import com.ssafy.hotelpms.common.auth.resolver.CurrentUser;
 import com.ssafy.hotelpms.common.response.BaseResponse;
 import com.ssafy.hotelpms.common.response.PageResponse;
+import jakarta.validation.Valid;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -37,6 +43,7 @@ public class ProposalController {
     private final ProposalQueryService proposalQueryService;
     private final ProposalDetailService proposalDetailService;
     private final ProposalApprovalService proposalApprovalService;
+    private final ProposalRejectService proposalRejectService;
 
     @GetMapping("/summary")
     public BaseResponse<ProposalSummaryResponse> summarize() {
@@ -64,5 +71,16 @@ public class ProposalController {
     public BaseResponse<ApproveResponse> approve(@CurrentUser LoginUser user, @PathVariable long id,
             @RequestBody(required = false) ApproveRequest request) {
         return BaseResponse.success(proposalApprovalService.approve(id, user.id(), request));
+    }
+
+    @PostMapping("/approve")
+    public BaseResponse<BulkApproveResponse> approveAll(@CurrentUser LoginUser user,
+            @RequestBody @Valid BulkApproveRequest request) {
+        return BaseResponse.success(proposalApprovalService.approveAll(request.ids(), user.id()));
+    }
+
+    @PostMapping("/reject")
+    public BaseResponse<RejectResponse> reject(@CurrentUser LoginUser user, @RequestBody @Valid RejectRequest request) {
+        return BaseResponse.success(proposalRejectService.reject(user.id(), request));
     }
 }

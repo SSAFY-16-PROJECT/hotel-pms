@@ -64,6 +64,15 @@ public interface AiProposalRepository extends JpaRepository<AiProposal, Long>, J
     int markApplyFailed(@Param("id") long id, @Param("reviewedBy") long reviewedBy,
             @Param("approvedPayload") String approvedPayload, @Param("applyResult") String applyResult);
 
+    // 거절: PROPOSED일 때만(0행이면 건너뜀). 데이터는 바뀌지 않음
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(value = """
+            UPDATE ai_proposal
+            SET status = 'REJECTED', reviewed_by = :reviewedBy, reviewed_at = now(), apply_result = :applyResult
+            WHERE id = :id AND status = 'PROPOSED'
+            """, nativeQuery = true)
+    int reject(@Param("id") long id, @Param("reviewedBy") long reviewedBy, @Param("applyResult") String applyResult);
+
     // 일 마감 ⑤: 마감하는 영업일까지가 대상인 제안
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query(value = """
