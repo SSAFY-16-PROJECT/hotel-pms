@@ -6,7 +6,6 @@ export const PENDING_SCREENS = {
   nightAudit: '일 마감 화면을 준비하고 있습니다',
   newReservation: '새 예약 화면을 준비하고 있습니다',
   reservationDetail: '예약 상세 화면을 준비하고 있습니다',
-  autoAssign: '자동 배정을 준비하고 있습니다',
   roomMove: '객실 변경 화면을 준비하고 있습니다',
   stayChange: '연장·조기 퇴실 화면을 준비하고 있습니다',
 }
