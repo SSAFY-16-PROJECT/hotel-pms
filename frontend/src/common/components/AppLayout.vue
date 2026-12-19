@@ -1,12 +1,13 @@
 <!-- COM-01 공통 레이아웃 -->
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Button from 'primevue/button'
 import Menu from 'primevue/menu'
 import { formatBusinessDate } from '../format'
 import { ROLE_LABEL, useAuthStore } from '@/stores/auth'
 import { useHotelStore } from '@/stores/hotel'
+import { useProposalStore } from '@/stores/proposals'
 
 const MENU = [
   {
@@ -46,7 +47,8 @@ const router = useRouter()
 
 const hotel = useHotelStore()
 const businessDate = computed(() => hotel.setting?.currentBusinessDate ?? null)
-const badges = ref({})
+const proposals = useProposalStore()
+const badges = computed(() => ({ proposals: proposals.proposedCount }))
 const userMenu = ref(null)
 
 const userMenuItems = computed(() => [
@@ -62,9 +64,23 @@ function isActive(item) {
     .some((base) => route.path === base || route.path.startsWith(`${base}/`))
 }
 
+const BADGE_REFRESH_MS = 30_000
+let badgeTimer = null
+
+// 배지: 화면 전환과 30초 주기(D-42). 실패해도 화면은 그대로
+function refreshBadges() {
+  proposals.refresh().catch(() => {})
+}
+
+watch(() => route.path, refreshBadges)
+
 onMounted(() => {
   hotel.load().catch(() => {})
+  refreshBadges()
+  badgeTimer = setInterval(refreshBadges, BADGE_REFRESH_MS)
 })
+
+onBeforeUnmount(() => clearInterval(badgeTimer))
 
 async function logout() {
   await auth.logout()
