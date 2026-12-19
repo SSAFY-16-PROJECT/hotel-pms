@@ -1,6 +1,9 @@
 package com.ssafy.hotelpms.ai.proposal.repository;
 
 import com.ssafy.hotelpms.ai.proposal.domain.AiProposal;
+import com.ssafy.hotelpms.ai.proposal.domain.ProposalStatus;
+import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -17,6 +20,24 @@ public interface AiProposalRepository extends JpaRepository<AiProposal, Long> {
               AND target_type = 'RESERVATION' AND target_id = :reservationId
             """, nativeQuery = true)
     int expireRoomAssign(@Param("reservationId") long reservationId);
+
+    List<AiProposal> findByStatus(ProposalStatus status);
+
+    // 만료 검사에 걸린 행. 그사이 처리된 행은 건드리지 않음
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(value = """
+            UPDATE ai_proposal SET status = 'EXPIRED'
+            WHERE id IN (:ids) AND status = 'PROPOSED'
+            """, nativeQuery = true)
+    int expireAll(@Param("ids") Collection<Long> ids);
+
+    // 일 마감 ⑤: 마감하는 영업일까지가 대상인 제안
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(value = """
+            UPDATE ai_proposal SET status = 'EXPIRED'
+            WHERE status = 'PROPOSED' AND target_business_date <= :businessDate
+            """, nativeQuery = true)
+    int expireUpToBusinessDate(@Param("businessDate") LocalDate businessDate);
 
     // 제안 호실: 고쳐 둔 호실, 없으면 1순위 후보
     @Query(value = """
