@@ -109,4 +109,52 @@ public class Reservation {
     private OffsetDateTime createdAt;
 
     private OffsetDateTime updatedAt;
+
+    public static Reservation createFront(NewFrontReservation input) {
+        Reservation reservation = new Reservation();
+        reservation.reservationNo = input.reservationNo();
+        reservation.guestId = input.guestId();
+        reservation.bookedGuestName = input.bookedGuestName();
+        reservation.bookedRoomTypeId = input.roomTypeId();
+        reservation.roomTypeId = input.roomTypeId();
+        reservation.ratePlanId = input.ratePlanId();
+        reservation.checkInDate = input.checkInDate();
+        reservation.checkOutDate = input.checkOutDate();
+        reservation.adults = (short) input.adults();
+        reservation.children = (short) input.children();
+        reservation.source = ReservationSource.FRONT;
+        reservation.bookingRoute = input.bookingRoute();
+        reservation.specialRequest = input.specialRequest();
+        reservation.eta = input.eta();
+        reservation.cancelPolicy = input.cancelPolicy();
+        reservation.freeCancelDays = input.freeCancelDays();
+        reservation.totalAmount = input.totalAmount();
+        reservation.status = ReservationStatus.CONFIRMED;
+        reservation.idempotencyKey = input.idempotencyKey();
+        reservation.requestHash = input.requestHash();
+        reservation.createdBy = input.createdBy();
+        reservation.createdAt = OffsetDateTime.now();
+        return reservation;
+    }
+
+    public record NewFrontReservation(
+            String reservationNo,
+            long guestId,
+            String bookedGuestName,
+            long roomTypeId,
+            long ratePlanId,
+            LocalDate checkInDate,
+            LocalDate checkOutDate,
+            int adults,
+            int children,
+            BookingRoute bookingRoute,
+            String specialRequest,
+            LocalTime eta,
+            CancelPolicy cancelPolicy,
+            Short freeCancelDays,
+            long totalAmount,
+            String idempotencyKey,
+            String requestHash,
+            long createdBy) {
+    }
 }
