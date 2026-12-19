@@ -1,0 +1,45 @@
+package com.ssafy.hotelpms.ai.proposal.controller;
+
+import com.ssafy.hotelpms.ai.proposal.domain.ProposalKind;
+import com.ssafy.hotelpms.ai.proposal.domain.ProposalStatus;
+import com.ssafy.hotelpms.ai.proposal.dto.ProposalItem;
+import com.ssafy.hotelpms.ai.proposal.dto.ProposalSummaryResponse;
+import com.ssafy.hotelpms.ai.proposal.service.ProposalQueryService;
+import com.ssafy.hotelpms.common.response.BaseResponse;
+import com.ssafy.hotelpms.common.response.PageResponse;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.format.annotation.DateTimeFormat.ISO;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+// 승인함(AI-01). 관리자만
+@RestController
+@RequestMapping("/api/proposals")
+@RequiredArgsConstructor
+public class ProposalController {
+
+    private final ProposalQueryService proposalQueryService;
+
+    @GetMapping("/summary")
+    public BaseResponse<ProposalSummaryResponse> summarize() {
+        return BaseResponse.success(proposalQueryService.summarize());
+    }
+
+    // 없는 kind·status 값은 변환 오류로 C002
+    @GetMapping
+    public BaseResponse<PageResponse<ProposalItem>> findProposals(
+            @RequestParam(required = false) ProposalKind kind,
+            @RequestParam(required = false) List<ProposalStatus> status,
+            @RequestParam(required = false) @DateTimeFormat(iso = ISO.DATE) LocalDate date,
+            @RequestParam(required = false) UUID batchId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "50") int size) {
+        return BaseResponse.success(proposalQueryService.findProposals(kind, status, date, batchId, page, size));
+    }
+}
