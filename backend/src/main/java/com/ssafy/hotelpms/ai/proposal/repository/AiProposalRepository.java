@@ -5,6 +5,7 @@ import com.ssafy.hotelpms.ai.proposal.domain.ProposalStatus;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
+import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Modifying;
@@ -23,6 +24,8 @@ public interface AiProposalRepository extends JpaRepository<AiProposal, Long>, J
     int expireRoomAssign(@Param("reservationId") long reservationId);
 
     List<AiProposal> findByStatus(ProposalStatus status);
+
+    List<AiProposal> findByBatchIdOrderByIdAsc(UUID batchId);
 
     // 만료 검사에 걸린 행. 그사이 처리된 행은 건드리지 않음
     @Modifying(flushAutomatically = true, clearAutomatically = true)

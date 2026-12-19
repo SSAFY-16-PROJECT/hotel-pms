@@ -95,6 +95,28 @@ class ProposalTestData {
                 """, Long.class, roomId, status, version);
     }
 
+    long assignedTask(long roomId, long assigneeId, int seq) {
+        return jdbcTemplate.queryForObject("""
+                INSERT INTO housekeeping_task (room_id, task_type, business_date, status, assignee_id, seq,
+                                               created_at, version)
+                VALUES (?, 'CHECKOUT', DATE '2026-12-04', 'ASSIGNED', ?, ?, now(), 0) RETURNING id
+                """, Long.class, roomId, assigneeId, seq);
+    }
+
+    long assignment(long reservationId, long roomId, String start, String end) {
+        return jdbcTemplate.queryForObject("""
+                INSERT INTO room_assignment (reservation_id, room_id, start_date, end_date, assigned_at)
+                VALUES (?, ?, ?::date, ?::date, now()) RETURNING id
+                """, Long.class, reservationId, roomId, start, end);
+    }
+
+    long outOfOrder(long roomId, String start, String end) {
+        return jdbcTemplate.queryForObject("""
+                INSERT INTO room_out_of_order (room_id, start_date, end_date, reason, created_at)
+                VALUES (?, ?::date, ?::date, '테스트 고장', now()) RETURNING id
+                """, Long.class, roomId, start, end);
+    }
+
     // 제안 행 하나. payload는 종류별 칸 + test 표시
     long proposal(Proposal p) {
         return jdbcTemplate.queryForObject("""

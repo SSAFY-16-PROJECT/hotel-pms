@@ -2,8 +2,10 @@ package com.ssafy.hotelpms.ai.proposal.controller;
 
 import com.ssafy.hotelpms.ai.proposal.domain.ProposalKind;
 import com.ssafy.hotelpms.ai.proposal.domain.ProposalStatus;
+import com.ssafy.hotelpms.ai.proposal.dto.ProposalDetailResponse;
 import com.ssafy.hotelpms.ai.proposal.dto.ProposalItem;
 import com.ssafy.hotelpms.ai.proposal.dto.ProposalSummaryResponse;
+import com.ssafy.hotelpms.ai.proposal.service.ProposalDetailService;
 import com.ssafy.hotelpms.ai.proposal.service.ProposalQueryService;
 import com.ssafy.hotelpms.common.response.BaseResponse;
 import com.ssafy.hotelpms.common.response.PageResponse;
@@ -14,6 +16,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.format.annotation.DateTimeFormat.ISO;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -25,6 +28,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class ProposalController {
 
     private final ProposalQueryService proposalQueryService;
+    private final ProposalDetailService proposalDetailService;
 
     @GetMapping("/summary")
     public BaseResponse<ProposalSummaryResponse> summarize() {
@@ -41,5 +45,10 @@ public class ProposalController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "50") int size) {
         return BaseResponse.success(proposalQueryService.findProposals(kind, status, date, batchId, page, size));
+    }
+
+    @GetMapping("/{id}")
+    public BaseResponse<ProposalDetailResponse> findProposal(@PathVariable long id) {
+        return BaseResponse.success(proposalDetailService.findProposal(id));
     }
 }
