@@ -14,6 +14,7 @@ import { formatBusinessDate } from '@/common/format'
 import { fetchArrivals, fetchDepartures, fetchFrontSummary, fetchInHouse } from '@/api/frontdesk'
 import FrontSummaryLine from './FrontSummaryLine.vue'
 import ArrivalTable from './ArrivalTable.vue'
+import AutoAssignButton from './AutoAssignButton.vue'
 import DepartureTable from './DepartureTable.vue'
 import FrontWarningBands from './FrontWarningBands.vue'
 import InHouseTable from './InHouseTable.vue'
@@ -174,18 +175,11 @@ onBeforeUnmount(() => {
 <template>
   <PageHeader title="프론트" :description="summary ? formatBusinessDate(summary.businessDate) : ''">
     <template #actions>
-      <span
-        v-tooltip.bottom="
-          summary?.unassignedArrivals ? PENDING_SCREENS.autoAssign : '미배정 도착 예약이 없습니다'
-        "
-      >
-        <Button
-          :label="`오늘 도착 자동 배정 ${summary?.unassignedArrivals ?? 0}`"
-          severity="secondary"
-          outlined
-          disabled
-        />
-      </span>
+      <AutoAssignButton
+        :unassigned-count="summary?.unassignedArrivals ?? 0"
+        :pending-count="summary?.pendingRoomAssignProposals ?? 0"
+        @done="load({ quiet: true })"
+      />
       <span v-tooltip.bottom="PENDING_SCREENS.newReservation">
         <Button label="새 예약" icon="pi pi-plus" disabled />
       </span>
