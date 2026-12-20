@@ -12,7 +12,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 
-// 테스트 데이터 구분: 호실 70~79층, 예약번호 R-RAS-…, 게스트 번호 +8210270…
+// 테스트 데이터 구분: 호실 70~79층, 예약번호 R-RAS-…, 게스트 번호 +8210250…
 // 자동 배정은 사용 중인 모든 호실을 후보로 보므로, 다른 테스트가 남긴 호실은 테스트 동안 사용을 끄고 끝나면 되돌림
 class RoomAutoAssignTestData {
 
@@ -61,7 +61,7 @@ class RoomAutoAssignTestData {
         jdbcTemplate.update("DELETE FROM room_out_of_order WHERE room_id IN " + TEST_ROOMS);
         jdbcTemplate.update("DELETE FROM reservation WHERE reservation_no LIKE 'R-RAS-%'");
         jdbcTemplate.update("DELETE FROM room WHERE floor BETWEEN 70 AND 79");
-        jdbcTemplate.update("DELETE FROM guest WHERE phone LIKE '+8210270%'");
+        jdbcTemplate.update("DELETE FROM guest WHERE phone LIKE '+8210250%'");
         hiddenRooms = jdbcTemplate.queryForList(
                 "SELECT id FROM room WHERE active AND floor NOT BETWEEN 70 AND 79", Long.class);
         if (!hiddenRooms.isEmpty()) {
@@ -83,7 +83,7 @@ class RoomAutoAssignTestData {
     long guest(String nameKo, String preferenceMemo) {
         return jdbcTemplate.queryForObject("""
                 INSERT INTO guest (name_ko, phone, preference_memo, created_at) VALUES (?, ?, ?, now()) RETURNING id
-                """, Long.class, nameKo, "+8210270%05d".formatted(SEQUENCE.incrementAndGet()), preferenceMemo);
+                """, Long.class, nameKo, "+8210250%05d".formatted(SEQUENCE.incrementAndGet()), preferenceMemo);
     }
 
     // FK용 행. 화면 값·버전은 계약 ⑦·⑭ 응답으로 줌

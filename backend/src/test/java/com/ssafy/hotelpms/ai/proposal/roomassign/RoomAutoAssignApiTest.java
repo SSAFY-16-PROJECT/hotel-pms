@@ -223,7 +223,7 @@ class RoomAutoAssignApiTest {
         assertThat(JsonPath.<Boolean>read(payload, "$.preferenceParsed")).isFalse();
         assertThat(JsonPath.<List<Integer>>read(payload, "$.rooms[*].rank")).containsExactly(1, 2, 3);
         assertThat(JsonPath.<List<Boolean>>read(payload, "$.rooms[*].upgrade")).containsOnly(false);
-        assertThat(payload).doesNotContain("자동").doesNotContain("8210270");
+        assertThat(payload).doesNotContain("자동").doesNotContain("8210250");
 
         // 두 예약이 서로 다른 방, 1위끼리 겹치지 않음
         List<String> firstRooms = rows.stream()
