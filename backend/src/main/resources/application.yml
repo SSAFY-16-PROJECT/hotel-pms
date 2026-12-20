@@ -53,5 +53,7 @@ pms:
     light-timeout: 12s
     # 모델은 GMS가 제공하는 것 중에서 고르고, 재시작만으로 바꿀 수 있게 환경변수로 덮어씀(D-05)
     models:
-      light: ${AI_MODEL_LIGHT:gpt-4.1-mini}
-      assistant: ${AI_MODEL_ASSISTANT:gpt-4.1}
+      light: ${AI_MODEL_LIGHT:gpt-5.6-sol}
+      assistant: ${AI_MODEL_ASSISTANT:gpt-5.6-sol}
+    # 추론형 모델(gpt-5·o 계열)에만 보냄. 해석·이유 문장은 짧은 일이라 추론을 끄고 시간·토큰을 아낌
+    reasoning-effort: ${AI_REASONING_EFFORT:none}

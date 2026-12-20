@@ -11,9 +11,15 @@ public record AiProperties(
         int maxToolCallsPerQuestion,
         Duration cacheTtl,
         Duration lightTimeout,
-        Models models) {
+        Models models,
+        String reasoningEffort) {
 
     // light: 해석·이유 문장, assistant: 비서(D-05)
     public record Models(String light, String assistant) {
+    }
+
+    // 추론형 모델은 temperature를 기본값(1)만 받고, 대신 추론 강도를 받음(OpenAI gpt-5·o 계열)
+    public static boolean isReasoningModel(String model) {
+        return model != null && (model.startsWith("gpt-5") || model.matches("^o\\d.*"));
     }
 }

@@ -103,9 +103,12 @@ public class LlmGateway {
     // 한 번 부르고 기록. 오류·시간 초과·형식 오류면 빈 값(다시 보낼지는 부른 쪽이 정함)
     private <T> Optional<T> attempt(StructuredCall<T> call, String user, String model,
             BeanOutputConverter<T> converter, Duration timeout, String cacheKey) {
+        boolean reasoning = AiProperties.isReasoningModel(model);
         OpenAiChatOptions options = OpenAiChatOptions.builder()
                 .model(model)
-                .temperature(0.0)
+                // 추론형은 temperature 0을 거부(400)하고 추론 강도를 받음. 나머지는 같은 입력에 같은 답이 나오게 0
+                .temperature(reasoning ? null : 0.0)
+                .reasoningEffort(reasoning ? properties.reasoningEffort() : null)
                 .maxCompletionTokens(call.maxOutputTokens())
                 // 엄격 모드: Spring AI가 만든 스키마(모든 칸 required, additionalProperties false)를 그대로 받음
                 // 12/20 GMS(gpt-4.1-mini)에서 확인. 형식은 아래에서 한 번 더 검사

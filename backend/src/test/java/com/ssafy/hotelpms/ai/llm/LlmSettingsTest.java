@@ -23,15 +23,16 @@ class LlmSettingsTest {
     Environment environment;
 
     @Test
-    @DisplayName("pms.ai 설정을 읽고, 기본 모델은 해석 gpt-4.1-mini·비서 gpt-4.1")
+    @DisplayName("pms.ai 설정을 읽고, 기본 모델은 해석·비서 모두 gpt-5.6-sol, 추론 강도 none")
     void bindsAiProperties() {
         assertThat(properties.dailyCallLimit()).isEqualTo(300);
         assertThat(properties.maxTokensPerRequest()).isEqualTo(4000);
         assertThat(properties.maxToolCallsPerQuestion()).isEqualTo(5);
         assertThat(properties.cacheTtl()).isEqualTo(Duration.ofMinutes(5));
         assertThat(properties.lightTimeout()).isEqualTo(Duration.ofSeconds(12));
-        assertThat(properties.models().light()).isEqualTo("gpt-4.1-mini");
-        assertThat(properties.models().assistant()).isEqualTo("gpt-4.1");
+        assertThat(properties.models().light()).isEqualTo("gpt-5.6-sol");
+        assertThat(properties.models().assistant()).isEqualTo("gpt-5.6-sol");
+        assertThat(properties.reasoningEffort()).isEqualTo("none");
     }
 
     @Test
@@ -39,6 +40,6 @@ class LlmSettingsTest {
     void testsNeverReachGms() {
         assertThat(environment.getProperty("spring.ai.openai.api-key")).isEqualTo("not-set");
         assertThat(environment.getProperty("spring.ai.openai.max-retries")).isEqualTo("0");
-        assertThat(environment.getProperty("spring.ai.openai.chat.options.model")).isEqualTo("gpt-4.1-mini");
+        assertThat(environment.getProperty("spring.ai.openai.chat.options.model")).isEqualTo("gpt-5.6-sol");
     }
 }

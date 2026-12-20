@@ -60,7 +60,7 @@ class LlmGatewayTest {
         aiCallLogService = mock(AiCallLogService.class);
         clock = new MutableClock(Instant.parse("2026-12-20T05:00:00Z"));
         properties = new AiProperties(300, 4000, 5, Duration.ofMinutes(5), Duration.ofSeconds(12),
-                new AiProperties.Models("gpt-4.1-mini", "gpt-4.1"));
+                new AiProperties.Models("gpt-4.1-mini", "gpt-4.1"), "none");
         records = new ArrayList<>();
         todayCount = 0;
         doAnswer(invocation -> {
@@ -117,6 +117,26 @@ class LlmGatewayTest {
         assertThat(options.getTimeout()).isEqualTo(Duration.ofSeconds(12));
         assertThat(options.getResponseFormat().getJsonSchema()).contains("text");
         assertThat(options.getResponseFormat().getStrict()).isTrue();
+        assertThat(options.getTemperature()).isEqualTo(0.0);
+        assertThat(options.getReasoningEffort()).isNull();
+    }
+
+    @Test
+    @DisplayName("추론형 모델(gpt-5 계열)에는 temperature를 보내지 않고 추론 강도를 보낸다")
+    void reasoningModelOptions() {
+        properties = new AiProperties(300, 4000, 5, Duration.ofMinutes(5), Duration.ofSeconds(12),
+                new AiProperties.Models("gpt-5.6-sol", "gpt-5.6-sol"), "none");
+        gateway = gatewayWithKey("test-key");
+        respond(OK_JSON);
+
+        gateway.structured(call("고층"));
+
+        OpenAiChatOptions options = (OpenAiChatOptions) lastPrompt().getOptions();
+        assertThat(options.getModel()).isEqualTo("gpt-5.6-sol");
+        assertThat(options.getTemperature()).isNull();
+        assertThat(options.getReasoningEffort()).isEqualTo("none");
+        assertThat(AiProperties.isReasoningModel("o4-mini")).isTrue();
+        assertThat(AiProperties.isReasoningModel("gpt-4.1-mini")).isFalse();
     }
 
     @Test
