@@ -14,6 +14,9 @@ import com.ssafy.hotelpms.common.setting.dto.HotelSettingResponse;
 import com.ssafy.hotelpms.common.setting.service.HotelSettingService;
 import com.ssafy.hotelpms.contract.query.RoomTypeQueryContract;
 import com.ssafy.hotelpms.contract.query.RoomTypeQueryContract.RoomTypeItem;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
@@ -29,6 +32,9 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class RoomAutoAssignService {
 
+    // 동기 응답 전체 30초 안(AP-01). 남는 5초는 모으기·배분·저장 몫
+    static final Duration LLM_BUDGET = Duration.ofSeconds(25);
+
     private final HotelSettingService hotelSettingService;
     private final ArrivalCollector arrivalCollector;
     private final PreferenceInterpreter preferenceInterpreter;
@@ -36,8 +42,10 @@ public class RoomAutoAssignService {
     private final ReasonWriter reasonWriter;
     private final RoomAssignProposalWriter proposalWriter;
     private final RoomTypeQueryContract roomTypeQueryContract;
+    private final Clock llmClock;
 
     public RoomAssignRunResponse propose(long requestedBy) {
+        Instant deadline = llmClock.instant().plus(LLM_BUDGET);
         HotelSettingResponse setting = hotelSettingService.get();
         LocalDate businessDate = setting.currentBusinessDate();
 
@@ -49,7 +57,8 @@ public class RoomAutoAssignService {
         UUID batchId = UUID.randomUUID();
 
         // ② 해석. 빠진 예약은 해석 실패로 봄
-        Map<Long, Preference> preferences = preferenceInterpreter.interpret(arrivals, batchId, requestedBy);
+        Map<Long, Preference> preferences = preferenceInterpreter.interpret(arrivals, batchId, requestedBy,
+                deadline);
 
         // ③ 후보 ④ 점수 ⑤ 배분
         Result result = RoomAllocator.allocate(roomOptionReader.read(arrivals, preferences));
