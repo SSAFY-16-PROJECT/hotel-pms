@@ -4,8 +4,12 @@ import Toast from 'primevue/toast'
 </script>
 
 <template>
-  <Toast position="top-right" />
-  <ConfirmDialog :draggable="false" :style="{ width: '440px' }" />
+  <Toast position="top-right" :breakpoints="{ '480px': { width: 'calc(100vw - 24px)' } }" />
+  <ConfirmDialog
+    :draggable="false"
+    :style="{ width: '440px' }"
+    :breakpoints="{ '480px': 'calc(100vw - 24px)' }"
+  />
   <RouterView />
 </template>
 
