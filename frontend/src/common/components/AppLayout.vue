@@ -15,7 +15,7 @@ const MENU = [
     items: [
       { label: '프론트', to: '/front' },
       { label: '예약', to: '/reservations', match: ['/reservations', '/guests'] },
-      { label: '객실·청소', to: '/rooms/status', match: '/rooms' },
+      { label: '객실·청소', to: '/rooms/status', match: ['/rooms', '/housekeeping'] },
     ],
   },
   {

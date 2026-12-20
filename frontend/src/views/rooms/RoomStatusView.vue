@@ -115,6 +115,14 @@ async function load() {
   }
 }
 
+// 청소 배정 행에서 온 경우(?room=904) 그 호실을 고름
+async function selectFromQuery() {
+  if (route.query.room) {
+    roomNo.value = String(route.query.room)
+    await findRoom()
+  }
+}
+
 async function findRoom() {
   const value = roomNo.value.trim()
   roomNoMissing.value = false
@@ -154,7 +162,7 @@ function openStaff(userId) {
 }
 
 onMounted(() => {
-  load()
+  load().then(selectFromQuery)
   // 하우스키핑의 시작·완료가 화면에 있는 동안 반영되게
   refreshTimer = setInterval(load, REFRESH_MS)
 })
