@@ -32,7 +32,7 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class RoomAutoAssignService {
 
-    // 동기 응답 전체 30초 안(AP-01). 남는 5초는 모으기·배분·저장 몫
+    // AP-01 전체 30초 안
     static final Duration LLM_BUDGET = Duration.ofSeconds(25);
 
     private final HotelSettingService hotelSettingService;

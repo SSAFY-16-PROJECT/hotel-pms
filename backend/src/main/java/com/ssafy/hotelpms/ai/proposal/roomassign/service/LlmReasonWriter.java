@@ -22,9 +22,7 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
-// ⑥ 이유(FR-AI1-06): 코드가 정한 배정 사실과 정형 문장 초안을 주고 LLM으로 한 줄을 받음
-// 배정은 이미 끝났고 LLM은 문장만 씀(BR-13). 실패하거나 검사에 걸린 예약은 정형 문장(AP-01 ④, FR-AI-06)
-// "선호 해석 실패, 조건만 반영"은 LLM이 아니라 코드가 앞에 붙임
+// ⑥ 이유(FR-AI1-06). 배정은 끝났고 LLM은 문장만 씀. 검사에 걸린 예약은 정형 문장
 @Slf4j
 @Primary
 @Component
@@ -37,7 +35,7 @@ class LlmReasonWriter implements ReasonWriter {
     private static final int MAX_ROWS = 10;
     private static final int MAX_TEXT_CHARS = 100;
     private static final int MAX_OUTPUT_TOKENS = 900;
-    // 화면 문구에는 AI·LLM·모델을 쓰지 않음(UI 규칙 3)
+    // UI 규칙 3
     private static final Pattern FORBIDDEN = Pattern.compile("(?i)AI|LLM|모델|인공지능|[\\r\\n]");
 
     static final String SYSTEM = """
@@ -97,7 +95,6 @@ class LlmReasonWriter implements ReasonWriter {
         return reasons;
     }
 
-    // 한 줄, 80자 이내, 배정한 호실 번호(업그레이드면 그 말도)가 들어 있고 금지어가 없어야 씀. 아니면 정형 문장
     static boolean isAcceptable(String sentence, RoomOption room) {
         if (sentence == null || sentence.isBlank() || sentence.length() > MAX_REASON_CHARS) {
             return false;
@@ -119,7 +116,7 @@ class LlmReasonWriter implements ReasonWriter {
         return answer.items().stream().map(Item::reservationId).collect(Collectors.toSet()).equals(ids);
     }
 
-    // 코드가 정한 사실만 보냄. 게스트는 예약 id로만, 글은 가린 값을 잘라서(BR-12)
+    // 게스트는 예약 id로만 보냄(BR-12)
     private List<List<Map<String, Object>>> chunks(List<Allocation> allocations) {
         List<List<Map<String, Object>>> chunks = new ArrayList<>();
         List<Map<String, Object>> current = new ArrayList<>();

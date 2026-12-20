@@ -19,9 +19,7 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
-// ② 해석(FR-AI1-02): 특별 요청·선호 메모(가린 값)를 LLM 구조화 출력으로 선호 태그 8종(D-07)으로
-// 요청 글이 있는 예약만 묶어 보냄. 실패·상한 초과면 그 예약은 Preference.failed()(UC-21 3e)
-// 모르는 태그·반대 태그는 Preference.parsed가 버림(BR-13)
+// ② 해석(FR-AI1-02). 실패한 묶음의 예약은 대체 해석기 결과(해석 실패)로 남음
 @Slf4j
 @Primary
 @Component
@@ -29,7 +27,6 @@ class LlmPreferenceInterpreter implements PreferenceInterpreter {
 
     static final String FEATURE = "AI-1";
 
-    // 요청당 토큰 4,000 = 시스템 문장 + 응답 형식 + 입력 + 출력. 입력은 글자 수로 나눠 보냄
     private static final int MAX_INPUT_CHARS = 1800;
     private static final int MAX_TEXT_CHARS = 300;
     private static final int MAX_OUTPUT_TOKENS = 600;
@@ -68,7 +65,6 @@ class LlmPreferenceInterpreter implements PreferenceInterpreter {
     @Override
     public Map<Long, Preference> interpret(List<ArrivalRequest> arrivals, UUID batchId, long requestedBy,
             Instant deadline) {
-        // 요청 글이 없으면 선호 없음(해석 성공), 있으면 일단 해석 실패로 두고 LLM 결과로 덮음
         Map<Long, Preference> preferences = new HashMap<>(
                 fallback.interpret(arrivals, batchId, requestedBy, deadline));
         List<ArrivalRequest> withText = arrivals.stream().filter(ArrivalRequest::hasRequestText).toList();
@@ -90,7 +86,6 @@ class LlmPreferenceInterpreter implements PreferenceInterpreter {
         return preferences;
     }
 
-    // 보낸 예약을 하나도 빼거나 더하지 않고 한 번씩 돌려줘야 받음
     private static boolean answersExactly(Interpretation interpretation, Set<Long> ids) {
         if (interpretation.items() == null || interpretation.items().size() != ids.size()) {
             return false;
@@ -99,7 +94,7 @@ class LlmPreferenceInterpreter implements PreferenceInterpreter {
         return answered.equals(ids);
     }
 
-    // 예약 id와 가린 글만 보냄(BR-12). 글은 길이를 자르고, 입력이 MAX_INPUT_CHARS를 넘지 않게 나눔
+    // 예약 id와 가린 글만 보냄(BR-12)
     private List<List<Map<String, Object>>> chunks(List<ArrivalRequest> arrivals) {
         List<List<Map<String, Object>>> chunks = new ArrayList<>();
         List<Map<String, Object>> current = new ArrayList<>();

@@ -9,7 +9,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
-// 정형 문장 이유. LLM 이유(LlmReasonWriter)가 이 결과에서 시작해 받은 문장만 덮어씀
+// 정형 문장 이유
 @Component
 class TemplateReasonWriter implements ReasonWriter {
 
