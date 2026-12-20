@@ -122,9 +122,13 @@ public class HousekeepingTestData {
     }
 
     public MockHttpSession login(String loginId, Role role) {
-        long id = user(loginId, loginId, role);
+        return login(loginId, loginId, role);
+    }
+
+    public MockHttpSession login(String loginId, String name, Role role) {
+        long id = user(loginId, name, role);
         MockHttpSession session = new MockHttpSession();
-        session.setAttribute(LoginUser.SESSION_KEY, new LoginUser(id, loginId, loginId, role));
+        session.setAttribute(LoginUser.SESSION_KEY, new LoginUser(id, loginId, name, role));
         return session;
     }
 
