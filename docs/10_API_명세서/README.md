@@ -235,8 +235,8 @@
 
 | ID | 이름 | 메서드와 경로 | 화면 | 담당 | 상태 |
 | --- | --- | --- | --- | --- | --- |
-| [OP-58](4_운영_객실.md#op-58-청소-작업-목록) | 청소 작업 목록 | `GET /api/housekeeping/tasks` | ROM-02 | 이종규 | 계획 |
-| [OP-59](4_운영_객실.md#op-59-청소-배정-저장) | 청소 배정 저장 | `PUT /api/housekeeping/tasks/assignments` | ROM-02 | 이종규 | 계획 |
+| [OP-58](4_운영_객실.md#op-58-청소-작업-목록) | 청소 작업 목록 | `GET /api/housekeeping/tasks` | ROM-02 | 이종규 | 구현됨 |
+| [OP-59](4_운영_객실.md#op-59-청소-배정-저장) | 청소 배정 저장 | `PUT /api/housekeeping/tasks/assignments` | ROM-02 | 이종규 | 구현됨 |
 
 **4.12 하우스키핑**
 
