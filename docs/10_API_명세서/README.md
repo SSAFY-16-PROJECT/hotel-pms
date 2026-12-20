@@ -267,7 +267,7 @@
 
 | ID | 이름 | 메서드와 경로 | 화면 | 담당 | 상태 |
 | --- | --- | --- | --- | --- | --- |
-| [AP-01](5_AI.md#ap-01-객실-배정-제안-만들기) | 객실 배정 제안 만들기 | `POST /api/ai/room-assignments` | FRT-01 | 이종규 | 계획 |
+| [AP-01](5_AI.md#ap-01-객실-배정-제안-만들기) | 객실 배정 제안 만들기 | `POST /api/ai/room-assignments` | FRT-01 | 이종규 | 구현됨 |
 | [AP-02](5_AI.md#ap-02-청소-배정-제안-만들기) | 청소 배정 제안 만들기 | `POST /api/ai/hk-assignments` | ROM-01, ROM-02 | 이종규 | 계획 |
 
 **5.3 승인함**
