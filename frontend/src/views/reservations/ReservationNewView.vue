@@ -21,7 +21,15 @@ import { useHotelStore } from '@/stores/hotel'
 import AvailabilityResults from './AvailabilityResults.vue'
 import ReservationGuestForm from './ReservationGuestForm.vue'
 import ReservationSummary from './ReservationSummary.vue'
-import { BOOKING_ROUTES, ETA_OPTIONS, NONE, newKey, resultKey } from './reservationForm'
+import {
+  BOOKING_ROUTES,
+  ETA_OPTIONS,
+  NONE,
+  newKey,
+  resultKey,
+  toDate,
+  toIso,
+} from './reservationForm'
 
 const hotel = useHotelStore()
 const { confirmAction } = useConfirmAction()
@@ -220,16 +228,6 @@ function reset() {
   idempotencyKey.value = newKey()
 }
 
-function toIso(date) {
-  const pad = (value) => String(value).padStart(2, '0')
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
-}
-
-function toDate(iso) {
-  const [year, month, day] = iso.split('-').map(Number)
-  return new Date(year, month - 1, day)
-}
-
 onBeforeRouteLeave(() => {
   if (!dirty.value || saving.value) {
     return true
@@ -252,6 +250,9 @@ onBeforeRouteLeave(() => {
     <template v-if="created.nameCheckNeeded">
       (같은 연락처의 게스트 이름이 달라 이름 확인 필요)
     </template>
+    <RouterLink :to="`/reservations/${created.reservationNo}`" class="rsv-created-link">
+      예약 상세 보기
+    </RouterLink>
   </Message>
 
   <div class="rsv-layout">
@@ -401,6 +402,12 @@ onBeforeRouteLeave(() => {
   font-size: 13px;
   color: var(--p-pms-muted);
   text-decoration: none;
+}
+
+.rsv-created-link {
+  margin-left: 8px;
+  font-weight: 600;
+  color: inherit;
 }
 
 .rsv-created {

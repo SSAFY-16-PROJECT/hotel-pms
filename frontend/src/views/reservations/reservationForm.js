@@ -46,3 +46,19 @@ export function cancelNotice(result) {
 export function newKey() {
   return crypto.randomUUID()
 }
+
+export function toIso(date) {
+  const pad = (value) => String(value).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+}
+
+export function toDate(iso) {
+  const [year, month, day] = iso.split('-').map(Number)
+  return new Date(year, month - 1, day)
+}
+
+export function addDays(iso, days) {
+  const date = toDate(iso)
+  date.setDate(date.getDate() + days)
+  return toIso(date)
+}
