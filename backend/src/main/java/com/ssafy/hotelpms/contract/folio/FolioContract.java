@@ -1,6 +1,7 @@
 package com.ssafy.hotelpms.contract.folio;
 
 import java.time.LocalDate;
+import java.util.Optional;
 
 public interface FolioContract {
 
@@ -10,7 +11,11 @@ public interface FolioContract {
 
     void recordRefund(PaymentCommand command);
 
+    void recordPenalty(PenaltyCommand command);
+
     void settleAndClose(SettleCommand command);
+
+    Optional<FolioSummary> findFolioSummary(long reservationId);
 
     record OpenFolioCommand(long reservationId, LocalDate businessDate, long actorId) {
     }
@@ -21,6 +26,22 @@ public interface FolioContract {
             String method,
             LocalDate businessDate,
             long actorId) {
+    }
+
+    record PenaltyCommand(
+            long reservationId,
+            String penaltyCode,
+            long amount,
+            LocalDate businessDate,
+            long actorId) {
+    }
+
+    record FolioSummary(
+            String status,
+            long prepaidAmount,
+            String prepaidMethod,
+            Long preauthAmount,
+            long balance) {
     }
 
     record SettleCommand(
