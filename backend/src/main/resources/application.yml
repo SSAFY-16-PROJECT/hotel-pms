@@ -28,8 +28,13 @@ spring:
     time-zone: Asia/Seoul
   ai:
     openai:
+      # 키는 환경변수에만(D-05). 없으면 LLM을 부르지 않고 규칙 결과로 진행
       api-key: ${GMS_API_KEY:not-set}
-      base-url: ${GMS_BASE_URL:https://gms.ssafy.io/gmsapi/api.openai.com}
+      # SDK가 주소 뒤에 /chat/completions만 붙이므로 /v1까지 적음
+      base-url: ${GMS_BASE_URL:https://gms.ssafy.io/gmsapi/api.openai.com/v1}
+      # 다시 보내기는 LLM 모듈이 1회만 한다. SDK 재시도는 상한·호출 기록에 잡히지 않아 끔
+      max-retries: 0
+      timeout: 30s
       chat:
         options:
           model: ${pms.ai.models.light}
@@ -44,6 +49,9 @@ pms:
     max-tokens-per-request: 4000
     max-tool-calls-per-question: 5
     cache-ttl: 5m
+    # 해석·이유 문장 호출 한 번의 시간 제한. 넘으면 실패로 보고 규칙 결과로(AP-01)
+    light-timeout: 12s
+    # 모델은 GMS가 제공하는 것 중에서 고르고, 재시작만으로 바꿀 수 있게 환경변수로 덮어씀(D-05)
     models:
-      light: gpt-4.1-mini
-      assistant: gpt-4.1
+      light: ${AI_MODEL_LIGHT:gpt-4.1-mini}
+      assistant: ${AI_MODEL_ASSISTANT:gpt-4.1}
