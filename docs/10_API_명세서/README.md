@@ -153,10 +153,10 @@
 
 | ID | 이름 | 메서드와 경로 | 화면 | 담당 | 상태 |
 | --- | --- | --- | --- | --- | --- |
-| [OP-01](4_운영_프론트.md#op-01-프론트-요약) | 프론트 요약 | `GET /api/front-desk/summary` | FRT-01 | 이종규 | 계획 |
-| [OP-02](4_운영_프론트.md#op-02-오늘-도착-목록) | 오늘 도착 목록 | `GET /api/front-desk/arrivals` | FRT-01 | 이종규 | 계획 |
-| [OP-03](4_운영_프론트.md#op-03-오늘-출발-목록) | 오늘 출발 목록 | `GET /api/front-desk/departures` | FRT-01 | 이종규 | 계획 |
-| [OP-04](4_운영_프론트.md#op-04-투숙-중-목록) | 투숙 중 목록 | `GET /api/front-desk/in-house` | FRT-01 | 이종규 | 계획 |
+| [OP-01](4_운영_프론트.md#op-01-프론트-요약) | 프론트 요약 | `GET /api/front-desk/summary` | FRT-01 | 이종규 | 구현됨 |
+| [OP-02](4_운영_프론트.md#op-02-오늘-도착-목록) | 오늘 도착 목록 | `GET /api/front-desk/arrivals` | FRT-01 | 이종규 | 구현됨 |
+| [OP-03](4_운영_프론트.md#op-03-오늘-출발-목록) | 오늘 출발 목록 | `GET /api/front-desk/departures` | FRT-01 | 이종규 | 구현됨 |
+| [OP-04](4_운영_프론트.md#op-04-투숙-중-목록) | 투숙 중 목록 | `GET /api/front-desk/in-house` | FRT-01 | 이종규 | 구현됨 |
 
 **4.2 예약 운영 정보**
 
@@ -400,7 +400,7 @@
 
 지금 계약(08 ①~⑫)은 쓰기 위주라 화면에 보일 값을 읽을 방법이 모자란다. 새 계약 4개(⑬~⑯)와 기존 계약에 더할 메서드다. 08에 같은 내용을 옮겨 두었다.
 
-12/18 기준 코드에 넣은 것: ⑬ 전체, ⑭ `findReservations`(#26), ⑭ `findByGuest`·`countStays`(#27), ③ `findCounts`(#26), ⑫ 두 줄 모두(#27), ② `touchForAssignment`(#29). 동작과 구현 위치는 08 3장 끝 '코드 반영 현황'에 있다.
+12/18 기준 코드에 넣은 것: ⑬ 전체, ⑭ `findReservations`(#26), ⑭ `findByGuest`·`countStays`(#27), ⑭ `findFrontDesk`·`findStaying`(#30), ⑤ 묶음 `findNightRates`(#30), ③ `findCounts`(#26), ⑫ 두 줄 모두(#27), ② `touchForAssignment`(#29). 동작과 구현 위치는 08 3장 끝 '코드 반영 현황'에 있다.
 
 새 계약
 
@@ -424,6 +424,7 @@
 | ② | `touchForAssignment` | 타입이 같은 배정·객실 변경도 예약 버전을 올린다(FR-AI0-05) | OP-07, OP-14 |
 | ② | Command에 `reason` | 판매 쪽 감사 로그 사유에 제안 번호(D-38) | AP-06, AP-07 |
 | ② | `upgrade`의 상위 타입 판단을 처음 예약한 타입(booked) 기준으로 | 업그레이드한 뒤 다시 바꿀 때 | OP-07, OP-14 |
+| ⑤ | `findNightRates(Collection<Long> reservationIds)` → 예약 id별 박별 요금 | 투숙 중 목록의 받을 금액을 예약마다 읽지 않게(최대 80건, 30초 주기). 일 마감 객실료 전기도 | OP-04, OP-66 |
 | ③ | `findCounts(roomTypeId, from, to)` → 날짜별 `roomCount, outOfOrderCount, soldCount` | 고장 영향 계산. ⑧은 100건 상한 | OP-52, OP-53 |
 | ③ | 안에서 Outbox 적재와 오버부킹 재계산까지 한다고 명시. `SOLD_OUT` 거부에 상세 `{roomTypeCode, dates}` | 0.2 상세 data | OP-53~57 |
 | ④ | EventType `STAY_EXTENDED`, `STAY_SHORTENED`. 연장할 호실이 비어 있지 않으면 거부 `ROOM_OCCUPIED` | 투숙 중 OTA 변경 반영(D-54) | CH-13 |
@@ -509,6 +510,8 @@ ERD(03)와 마이그레이션
 | 예약 생성·변경·취소 요청에 화면이 본 금액을 싣고, 서버 계산과 다르면 409 S019 | 화면을 연 뒤 요금이 바뀌었는데 모르고 확정하는 것을 막음 | SA-16, SA-18, SA-20 |
 | 환불 예정액은 StayLink 서버 날짜로 계산한다. 시연은 무료 취소 기한이 넉넉한 예약으로 한다 | StayLink는 PMS 영업일을 모름. 시드 영업일과 실제 날짜가 다르면 두 금액이 다를 수 있음 | OT-07 |
 | 한 칸으로 받은 실제 투숙객 이름은 한글이 있으면 `name_ko`, 없으면 `name_en`(대문자·공백 하나)에 넣는다 | guest 이름이 두 칸인데 OP-08은 한 칸으로 받음 | OP-08 (#29) |
+| 호실 변경 추천은 도착이 이른 예약부터 고르고 한 호실을 두 행에 추천하지 않는다. 도착 미정인데 완료 예상이 있으면 추천하지 않는다 | 같은 호실이 여러 행에 뜨면 둘째부터 배정이 실패함. 미정이면 늦을지 알 수 없음 | OP-02 (#30) |
+| 계약 ④ 도착 전 기간 변경은 기존 배정을 해제하고 같은 호실로 새 배정을 만든다. 취소·노쇼·기간 변경 때 대기 중 객실 배정 제안을 만료한다 | 배정 시작일은 바꾸지 않는 값이고 이력도 남음. 대상 예약이 바뀌어 제안이 맞지 않음 | 계약 ④ (#30) |
 
 ### 8.4 구현 때 정할 것
 

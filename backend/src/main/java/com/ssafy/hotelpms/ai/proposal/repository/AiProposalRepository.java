@@ -81,6 +81,13 @@ public interface AiProposalRepository extends JpaRepository<AiProposal, Long>, J
             """, nativeQuery = true)
     int expireUpToBusinessDate(@Param("businessDate") LocalDate businessDate);
 
+    // FRT-01 "기존 제안 N건": 대상 영업일이 오늘인 대기 중 객실 배정 제안
+    @Query(value = """
+            SELECT count(*) FROM ai_proposal
+            WHERE status = 'PROPOSED' AND kind = 'ROOM_ASSIGN' AND target_business_date = :businessDate
+            """, nativeQuery = true)
+    int countProposedRoomAssign(@Param("businessDate") LocalDate businessDate);
+
     // 제안 호실: 고쳐 둔 호실, 없으면 1순위 후보
     @Query(value = """
             SELECT id AS proposalId, target_id AS reservationId,

@@ -1,9 +1,7 @@
 package com.ssafy.hotelpms.operations.assignment.service;
 
 import com.ssafy.hotelpms.ai.proposal.repository.AiProposalRepository;
-import com.ssafy.hotelpms.common.audit.domain.AuditAction;
 import com.ssafy.hotelpms.common.audit.dto.AuditActor;
-import com.ssafy.hotelpms.common.audit.dto.AuditEntry;
 import com.ssafy.hotelpms.common.audit.service.AuditLogService;
 import com.ssafy.hotelpms.common.exception.CommonErrorCode;
 import com.ssafy.hotelpms.common.exception.CustomException;
@@ -27,7 +25,6 @@ import com.ssafy.hotelpms.operations.room.repository.RoomOutOfOrderRepository;
 import com.ssafy.hotelpms.operations.room.repository.RoomRepository;
 import com.ssafy.hotelpms.sales.exception.SalesErrorCode;
 import java.time.LocalDate;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
@@ -40,7 +37,6 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class RoomAssignmentService {
 
-    private static final String AUDIT_TARGET = "ROOM_ASSIGNMENT";
     private static final String CONFIRMED = "CONFIRMED";
     private static final String ROOM_OVERLAP_CONSTRAINT = "room_assignment_no_overlap";
     private static final String RESERVATION_OVERLAP_CONSTRAINT = "room_assignment_one_per_reservation";
@@ -152,32 +148,12 @@ public class RoomAssignmentService {
         return e;
     }
 
-    // 감사 로그: reservationId로 예약 변경 이력 검색(SA-21)
     private void recordAudit(AssignRoomCommand command, List<RoomAssignment> released, RoomAssignment created,
             Room room) {
         AuditActor actor = AuditActor.user(command.actorId());
-        for (RoomAssignment assignment : released) {
-            Map<String, Object> before = new LinkedHashMap<>();
-            before.put("reservationId", assignment.getReservationId());
-            before.put("roomId", assignment.getRoomId());
-            before.put("startDate", assignment.getStartDate());
-            before.put("endDate", assignment.getEndDate());
-            before.put("releasedAt", null);
-            Map<String, Object> after = new LinkedHashMap<>();
-            after.put("reservationId", assignment.getReservationId());
-            after.put("releasedAt", assignment.getReleasedAt());
-            auditLogService.record(new AuditEntry(actor, AuditAction.RELEASE, AUDIT_TARGET, assignment.getId(),
-                    before, after, command.reason()));
-        }
-        Map<String, Object> after = new LinkedHashMap<>();
-        after.put("reservationId", created.getReservationId());
-        after.put("roomId", room.getId());
-        after.put("roomNo", room.getRoomNo());
-        after.put("startDate", created.getStartDate());
-        after.put("endDate", created.getEndDate());
-        after.put("aiProposalId", created.getAiProposalId());
-        auditLogService.record(new AuditEntry(actor, AuditAction.CREATE, AUDIT_TARGET, created.getId(), null,
-                after, command.reason()));
+        released.forEach(assignment -> auditLogService.record(
+                AssignmentAudits.released(actor, assignment, command.reason())));
+        auditLogService.record(AssignmentAudits.created(actor, created, room, command.reason()));
     }
 
     private static String codeOf(Map<Long, RoomTypeItem> roomTypes, long roomTypeId) {

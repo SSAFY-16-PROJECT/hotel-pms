@@ -24,3 +24,8 @@ export async function updateMinStay(body) {
   const { data } = await http.put('/inventory/min-stay', body)
   return data.data
 }
+
+export async function fetchAvailability(params) {
+  const { data } = await http.get('/availability', { params })
+  return data.data
+}
