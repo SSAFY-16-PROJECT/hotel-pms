@@ -79,6 +79,15 @@ public class InventoryJdbcRepository {
                         rs.getInt("min_stay")));
     }
 
+    public void addSold(long roomTypeId, Collection<LocalDate> dates, int count) {
+        namedJdbcTemplate.update("""
+                UPDATE inventory SET sold_count = sold_count + :count, updated_at = now()
+                WHERE room_type_id = :roomTypeId AND stay_date IN (:dates)
+                """, new MapSqlParameterSource("roomTypeId", roomTypeId)
+                .addValue("dates", dates)
+                .addValue("count", count));
+    }
+
     public void updateStopSell(long roomTypeId, Collection<LocalDate> dates, boolean stopSell) {
         update(roomTypeId, dates, "stop_sell", stopSell);
     }
