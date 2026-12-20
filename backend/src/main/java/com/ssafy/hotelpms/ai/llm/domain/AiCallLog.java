@@ -1,5 +1,6 @@
 package com.ssafy.hotelpms.ai.llm.domain;
 
+import com.ssafy.hotelpms.ai.llm.dto.CallRecord;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -66,4 +67,23 @@ public class AiCallLog {
 
     @Column(nullable = false, updatable = false)
     private OffsetDateTime createdAt;
+
+    public static AiCallLog of(CallRecord record, OffsetDateTime createdAt) {
+        AiCallLog log = new AiCallLog();
+        log.feature = record.feature();
+        log.model = record.model();
+        log.inputSummary = record.inputSummary();
+        log.output = record.output();
+        log.toolCalls = record.toolCalls();
+        log.latencyMs = record.latencyMs();
+        log.promptTokens = record.promptTokens();
+        log.completionTokens = record.completionTokens();
+        log.success = record.success();
+        log.cached = record.cached();
+        log.error = record.error();
+        log.batchId = record.batchId();
+        log.createdBy = record.createdBy();
+        log.createdAt = createdAt;
+        return log;
+    }
 }
