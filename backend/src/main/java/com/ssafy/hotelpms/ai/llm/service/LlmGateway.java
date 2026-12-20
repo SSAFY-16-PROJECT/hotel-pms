@@ -78,7 +78,7 @@ public class LlmGateway {
         Optional<String> cached = cache.get(cacheKey);
         if (cached.isPresent()) {
             T value = converter.convert(cached.get());
-            aiCallLogService.record(new CallRecord(call.feature(), model, summarize(user), cached.get(), null, 0,
+            record(new CallRecord(call.feature(), model, summarize(user), cached.get(), null, 0,
                     null, null, true, true, null, call.batchId(), call.requestedBy()));
             return LlmResult.of(value, true);
         }
@@ -107,10 +107,12 @@ public class LlmGateway {
                 .model(model)
                 .temperature(0.0)
                 .maxCompletionTokens(call.maxOutputTokens())
+                // 엄격 모드: Spring AI가 만든 스키마(모든 칸 required, additionalProperties false)를 그대로 받음
+                // 12/20 GMS(gpt-4.1-mini)에서 확인. 형식은 아래에서 한 번 더 검사
                 .responseFormat(ResponseFormat.builder()
                         .type(Type.JSON_SCHEMA)
                         .jsonSchema(converter.getJsonSchema())
-                        .strict(false)
+                        .strict(true)
                         .build())
                 .timeout(timeout)
                 .build();
@@ -123,7 +125,7 @@ public class LlmGateway {
         } catch (RuntimeException e) {
             int latency = elapsed(started);
             log.warn("LLM 호출 실패: feature={}, latencyMs={}, error={}", call.feature(), latency, e.toString());
-            aiCallLogService.record(new CallRecord(call.feature(), model, summarize(user), null, null, latency,
+            record(new CallRecord(call.feature(), model, summarize(user), null, null, latency,
                     null, null, false, false, truncate(e.toString(), MAX_ERROR), call.batchId(),
                     call.requestedBy()));
             return Optional.empty();
@@ -152,7 +154,7 @@ public class LlmGateway {
                 error = truncate("FORMAT: " + e.getMessage(), MAX_ERROR);
             }
         }
-        aiCallLogService.record(new CallRecord(call.feature(), model, summarize(user), truncate(output, MAX_OUTPUT),
+        record(new CallRecord(call.feature(), model, summarize(user), truncate(output, MAX_OUTPUT),
                 null, latency, promptTokens, completionTokens, error == null, false, error, call.batchId(),
                 call.requestedBy()));
         if (error != null) {
@@ -161,6 +163,16 @@ public class LlmGateway {
         }
         cache.put(cacheKey, output);
         return Optional.of(value);
+    }
+
+    // 기록을 남기지 못해도 이미 나간 호출의 결과는 돌려줌. 기록 실패로 제안 만들기 전체가 실패하지 않게
+    private void record(CallRecord record) {
+        try {
+            aiCallLogService.record(record);
+        } catch (RuntimeException e) {
+            log.error("LLM 호출 기록 실패: feature={}, success={}, cached={}", record.feature(), record.success(),
+                    record.cached(), e);
+        }
     }
 
     // 호출 한 번의 시간 제한 = min(light-timeout, 마감까지 남은 시간). 남은 시간이 짧으면 null

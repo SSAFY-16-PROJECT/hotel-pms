@@ -116,6 +116,21 @@ class LlmGatewayTest {
         assertThat(options.getMaxCompletionTokens()).isEqualTo(500);
         assertThat(options.getTimeout()).isEqualTo(Duration.ofSeconds(12));
         assertThat(options.getResponseFormat().getJsonSchema()).contains("text");
+        assertThat(options.getResponseFormat().getStrict()).isTrue();
+    }
+
+    @Test
+    @DisplayName("호출 기록을 남기지 못해도 이미 받은 응답은 돌려준다")
+    void survivesLogFailure() {
+        respond(OK_JSON);
+        doAnswer(invocation -> {
+            throw new IllegalStateException("DB down");
+        }).when(aiCallLogService).record(any());
+
+        LlmResult<Answer> result = gateway.structured(call("코너"));
+
+        assertThat(result.outcome()).isEqualTo(Outcome.OK);
+        assertThat(result.value().text()).isEqualTo("고층");
     }
 
     @Test
