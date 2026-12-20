@@ -39,7 +39,7 @@ public final class StayTimes {
         return now.isAfter(due) ? (int) Duration.between(due, now).toMinutes() : 0;
     }
 
-    private static OffsetDateTime at(LocalDate date, LocalTime time) {
+    public static OffsetDateTime at(LocalDate date, LocalTime time) {
         return date.atTime(time).atZone(SEOUL).toOffsetDateTime();
     }
 }
