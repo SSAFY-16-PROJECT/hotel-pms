@@ -8,7 +8,12 @@ import org.springframework.http.HttpStatus;
 public enum SalesErrorCode implements ErrorCode {
 
     INVALID_STATUS(HttpStatus.CONFLICT, "S001", "예약 상태가 바뀌어 처리할 수 없습니다. 다시 불러오십시오."),
+    DATE_MISMATCH(HttpStatus.UNPROCESSABLE_CONTENT, "S002", "오늘(영업일) 처리할 수 있는 예약이 아닙니다."),
     NO_INVENTORY(HttpStatus.UNPROCESSABLE_CONTENT, "S003", "남은 객실이 없습니다."),
+    SOLD_OUT(HttpStatus.UNPROCESSABLE_CONTENT, "S004", "팔린 객실이 많아 객실 수를 줄일 수 없습니다."),
+    NOT_HIGHER_TYPE(HttpStatus.UNPROCESSABLE_CONTENT, "S005", "상위 타입으로만 업그레이드할 수 있습니다."),
+    OTA_EXTENSION(HttpStatus.UNPROCESSABLE_CONTENT, "S006",
+            "OTA 예약은 연장할 수 없습니다. 같은 게스트로 새 예약을 만들어 같은 호실로 이어 배정하십시오."),
     RANGE_TOO_LARGE(HttpStatus.UNPROCESSABLE_CONTENT, "S008", "한 번에 바꿀 수 있는 기간을 넘었습니다."),
     CODE_DUPLICATE(HttpStatus.UNPROCESSABLE_CONTENT, "S009", "이미 쓰는 코드입니다"),
     RANK_DUPLICATE(HttpStatus.UNPROCESSABLE_CONTENT, "S010", "이미 쓰는 순위입니다"),

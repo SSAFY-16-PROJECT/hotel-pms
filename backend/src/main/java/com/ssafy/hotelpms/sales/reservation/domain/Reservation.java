@@ -129,6 +129,43 @@ public class Reservation {
         this.updatedAt = at;
     }
 
+    public void checkIn(Long actualGuestId, OffsetDateTime at) {
+        this.status = ReservationStatus.IN_HOUSE;
+        if (actualGuestId != null) {
+            this.guestId = actualGuestId;
+        }
+        this.updatedAt = at;
+    }
+
+    public void checkOut(OffsetDateTime at) {
+        this.status = ReservationStatus.CHECKED_OUT;
+        this.updatedAt = at;
+    }
+
+    public void markNoShow(OffsetDateTime at) {
+        this.status = ReservationStatus.NO_SHOW;
+        this.updatedAt = at;
+    }
+
+    public void changeRoomType(long roomTypeId, OffsetDateTime at) {
+        this.roomTypeId = roomTypeId;
+        this.updatedAt = at;
+    }
+
+    public void changeCheckOut(LocalDate checkOutDate, long totalAmount, OffsetDateTime at) {
+        this.checkOutDate = checkOutDate;
+        this.totalAmount = totalAmount;
+        this.updatedAt = at;
+    }
+
+    public void touch(OffsetDateTime at) {
+        this.updatedAt = at;
+    }
+
+    public boolean isUpgraded() {
+        return roomTypeId != bookedRoomTypeId;
+    }
+
     public int nights() {
         return (int) ChronoUnit.DAYS.between(checkInDate, checkOutDate);
     }
