@@ -26,7 +26,7 @@ import com.ssafy.hotelpms.contract.inventory.RoomCountContract.RoomCount;
 import com.ssafy.hotelpms.contract.reservation.ReservationChangeContract.TouchCommand;
 import com.ssafy.hotelpms.contract.reservation.ReservationChangeContract.UpgradeCommand;
 import com.ssafy.hotelpms.contract.reservation.ReservationQueryContract.GuestStayCount;
-import com.ssafy.hotelpms.sales.SalesContractStub;
+import com.ssafy.hotelpms.sales.SalesContractService;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.Collection;
@@ -79,7 +79,7 @@ class RoomAutoAssignApiTest {
     JdbcTemplate jdbcTemplate;
 
     @MockitoSpyBean
-    SalesContractStub salesContract;
+    SalesContractService salesContract;
 
     @MockitoBean
     ChatModel chatModel;

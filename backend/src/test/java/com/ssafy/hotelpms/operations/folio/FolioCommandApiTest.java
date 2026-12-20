@@ -9,7 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.ssafy.hotelpms.TestcontainersConfiguration;
-import com.ssafy.hotelpms.sales.SalesContractStub;
+import com.ssafy.hotelpms.sales.SalesContractService;
 import java.sql.Connection;
 import java.sql.Statement;
 import java.util.List;
@@ -44,7 +44,7 @@ class FolioCommandApiTest {
     DataSource dataSource;
 
     @MockitoSpyBean
-    SalesContractStub salesContract;
+    SalesContractService salesContract;
 
     FolioTestData data;
     MockHttpSession admin;

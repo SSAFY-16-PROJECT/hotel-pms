@@ -25,7 +25,7 @@ import com.ssafy.hotelpms.contract.reservation.ReservationChangeContract.RevertU
 import com.ssafy.hotelpms.contract.reservation.ReservationChangeContract.TouchCommand;
 import com.ssafy.hotelpms.contract.reservation.ReservationChangeContract.UpgradeCommand;
 import com.ssafy.hotelpms.contract.reservation.ReservationQueryContract.ReservationView;
-import com.ssafy.hotelpms.sales.SalesContractStub;
+import com.ssafy.hotelpms.sales.SalesContractService;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -68,7 +68,7 @@ class RoomAssignmentApiTest {
     JdbcTemplate jdbcTemplate;
 
     @MockitoSpyBean
-    SalesContractStub salesContract;
+    SalesContractService salesContract;
 
     AssignmentTestData data;
     MockHttpSession admin;

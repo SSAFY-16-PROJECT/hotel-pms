@@ -24,7 +24,7 @@ import com.ssafy.hotelpms.contract.reservation.ReservationChangeContract.TouchCo
 import com.ssafy.hotelpms.contract.reservation.ReservationChangeContract.UpgradeCommand;
 import com.ssafy.hotelpms.contract.reservation.ReservationQueryContract.ReservationView;
 import com.ssafy.hotelpms.contract.reservation.ReservationSummary;
-import com.ssafy.hotelpms.sales.SalesContractStub;
+import com.ssafy.hotelpms.sales.SalesContractService;
 import com.ssafy.hotelpms.sales.exception.SalesErrorCode;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -67,7 +67,7 @@ class ProposalApproveApiTest {
     JdbcTemplate jdbcTemplate;
 
     @MockitoSpyBean
-    SalesContractStub salesContract;
+    SalesContractService salesContract;
 
     ProposalTestData data;
     MockHttpSession admin;
