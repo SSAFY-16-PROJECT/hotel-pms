@@ -29,3 +29,13 @@ export async function releaseOutOfOrder(id, oooId) {
   const { data } = await http.post(`/rooms/${id}/out-of-order/${oooId}/release`)
   return data.data
 }
+
+export async function fetchRoomStatus() {
+  const { data } = await http.get('/rooms/status')
+  return data.data
+}
+
+export async function changeHkStatus(id, body) {
+  const { data } = await http.patch(`/rooms/${id}/hk-status`, body)
+  return data.data
+}
