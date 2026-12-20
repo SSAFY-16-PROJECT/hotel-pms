@@ -70,10 +70,16 @@ LLM 호출
 | `pms.ai.max-tokens-per-request` | 4000 | 요청당 토큰 |
 | `pms.ai.max-tool-calls-per-question` | 5 | 비서 질문당 도구 호출 |
 | `pms.ai.cache-ttl` | 5m | 같은 입력 캐시(서버 메모리). 키는 연락처를 가린 입력 |
+| `pms.ai.light-timeout` | 12s | 해석·이유 문장 호출 한 번의 시간 제한(새로 둠, #36) |
+| `pms.ai.models.light` / `assistant` | gpt-5.6-sol / gpt-5.6-sol (환경변수 `AI_MODEL_LIGHT`·`AI_MODEL_ASSISTANT`로 덮어씀) | 해석·이유 문장용과 비서용. GMS가 주는 모델 중에서 고르고 재시작만으로 바꾼다(D-05, #36) |
+| `pms.ai.reasoning-effort` | none (환경변수 `AI_REASONING_EFFORT`) | 추론형 모델(gpt-5·o 계열)에만 보내는 추론 강도. 추론형 모델에는 temperature를 보내지 않는다(0을 거부함, #36) |
 | `pms.ai.assistant-timeout` | 30s | 비서 응답 시간 상한(새로 둠) |
 | `pms.ai.proposal-ttl` | 2h | 비서 제안(고장 처리, 객실 변경)의 `expires_at`(새로 둠) |
 
 - 상한은 화면에서 보이거나 고치지 않는다. 상한을 넘으면 LLM을 부르지 않는다: 제안 만들기는 규칙 결과만으로, 비서는 I013(FR-AP-06, D-37)
+- 호출 주소는 `GMS_BASE_URL`(기본 `https://gms.ssafy.io/gmsapi/api.openai.com/v1`, 끝의 `/v1`까지), 키는 `GMS_API_KEY`. 키가 없으면 LLM을 부르지 않고 규칙 결과로 진행하며 기록도 남기지 않는다(#36)
+- 다시 보내기는 LLM 모듈이 1회만 한다. Spring AI(OpenAI SDK)의 자동 재시도는 끈다(`spring.ai.openai.max-retries: 0`). 상한과 호출 기록에 잡히지 않는 호출이 생기지 않게 하려는 것이다(#36)
+- 요청당 토큰은 입력 글자 수(한 글자를 토큰 하나로 넉넉히 봄)와 출력 상한을 더해 보내기 전에 확인한다. 넘으면 보내지 않으므로 부르는 쪽이 입력을 나눠 보낸다(#36)
 - LLM에 보내기 전에 자유 텍스트의 전화번호·이메일 모양을 `[연락처]`로 바꾼다. 이름·연락처·이메일 칸은 보내지 않고 게스트는 내부 ID로 보낸다(BR-12)
 - 모든 호출은 `ai_call_log`에 남긴다(기능, 입력 요약, 출력, 도구 호출, 시간, 토큰, 성공, 캐시 여부, batch_id, 요청한 계정). 조회 API는 두지 않는다(화면 없음)
 - 화면 문구에는 AI·LLM·모델을 쓰지 않는다. 오류 메시지도 같다(UI 규칙 3)

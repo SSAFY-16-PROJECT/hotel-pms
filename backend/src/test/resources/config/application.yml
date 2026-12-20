@@ -1,0 +1,7 @@
+# 테스트는 실제 LLM을 부르지 않는다(CLAUDE.md Testing). 개발 PC에 GMS_API_KEY가 있어도 여기 값이 이김
+# LLM 응답이 필요한 테스트는 ChatModel을 고정 응답으로 바꿔 쓴다
+spring:
+  ai:
+    openai:
+      api-key: not-set
+      base-url: http://localhost:1/v1
