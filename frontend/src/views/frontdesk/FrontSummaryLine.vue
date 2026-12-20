@@ -19,7 +19,7 @@ const items = computed(() => {
       label: '점유',
       value: formatPercent(summary.occupancy.rate * 100),
       sub: `${summary.occupancy.occupiedRooms}/${summary.occupancy.availableRooms}실`,
-      pending: PENDING_SCREENS.roomStatus,
+      to: '/rooms/status',
     },
     {
       key: 'arrivals',
@@ -65,8 +65,16 @@ const items = computed(() => {
     <div v-for="item in items" :key="item.key" class="summary-item">
       <dt class="summary-label">{{ item.label }}</dt>
       <dd class="summary-value">
+        <RouterLink
+          v-if="item.to"
+          :to="item.to"
+          :aria-label="`${item.label} ${item.value}`"
+          class="summary-number is-link"
+        >
+          {{ item.value }}
+        </RouterLink>
         <button
-          v-if="item.target"
+          v-else-if="item.target"
           type="button"
           :aria-label="`${item.label} ${item.value}`"
           :class="['summary-number', 'is-link', item.tone && `is-${item.tone}`]"
@@ -126,6 +134,7 @@ const items = computed(() => {
 
 .summary-number.is-link {
   cursor: pointer;
+  text-decoration: none;
 }
 
 .summary-number.is-link:hover {

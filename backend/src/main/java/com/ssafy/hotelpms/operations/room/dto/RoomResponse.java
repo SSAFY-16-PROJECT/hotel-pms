@@ -41,7 +41,7 @@ public record RoomResponse(
 
     public record OutOfOrderSummary(long id, LocalDate startDate, LocalDate endDate, String reason) {
 
-        static OutOfOrderSummary from(RoomOutOfOrder outOfOrder) {
+        public static OutOfOrderSummary from(RoomOutOfOrder outOfOrder) {
             return new OutOfOrderSummary(
                     outOfOrder.getId(), outOfOrder.getStartDate(), outOfOrder.getEndDate(), outOfOrder.getReason());
         }

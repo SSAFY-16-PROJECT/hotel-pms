@@ -78,4 +78,8 @@ public class Room {
     public void markDirty() {
         this.hkStatus = HkStatus.DIRTY;
     }
+
+    public void changeHkStatus(HkStatus hkStatus) {
+        this.hkStatus = hkStatus;
+    }
 }
