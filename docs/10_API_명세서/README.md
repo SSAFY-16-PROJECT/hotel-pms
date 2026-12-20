@@ -400,6 +400,8 @@
 
 지금 계약(08 ①~⑫)은 쓰기 위주라 화면에 보일 값을 읽을 방법이 모자란다. 새 계약 4개(⑬~⑯)와 기존 계약에 더할 메서드다. 08에 같은 내용을 옮겨 두었다.
 
+12/20에 #14에서 ⑯ 전체와 ⑪ `findFolioSummary`·`recordPenalty`를 더 넣었다. 운영 쪽 파일이라 PR에서 이종규가 확인한다.
+
 12/18 기준 코드에 넣은 것: ⑬ 전체, ⑭ `findReservations`(#26), ⑭ `findByGuest`·`countStays`(#27), ⑭ `findFrontDesk`·`findStaying`(#30), ⑤ 묶음 `findNightRates`(#30), ③ `findCounts`(#26), ⑫ 두 줄 모두(#27), ② `touchForAssignment`(#29). 동작과 구현 위치는 08 3장 끝 '코드 반영 현황'에 있다.
 
 새 계약
@@ -409,7 +411,7 @@
 | ⑬ | `RoomTypeQueryContract` | 정기주 → 이종규 | `findRoomTypes()` → `RoomTypeItem(id, code, nameKo, rank, maxOccupancy, onSale)`, 순위 순 | OP-06, OP-50~58, AP-01 업그레이드 후보 |
 | ⑭ | `ReservationQueryContract` | 정기주 → 이종규 | `findReservation(id)`, `findReservations(ids)`, `findFrontDesk(businessDate)`, `findStaying(from, to)`, `findByGuest(guestId)`, `countStays(guestIds)`, `previewNoShow(id, businessDate)` | OP-01~24, OP-50·52·58·60·65, AP-03~07 만료 검사 |
 | ⑮ | `NightAuditSupportContract` | 정기주 → 이종규 | `expireOverbookings(stayDate, actorId)`, `reconcileInventory(fromDate, expectedOutOfOrder)`, `purgeSentOutbox(businessDate)` | OP-66 ④⑥⑨ |
-| ⑯ | `AssignmentQueryContract` | 이종규 → 정기주 | `findCurrentAssignments(reservationIds)` → `CurrentAssignment(reservationId, roomId, roomNo, hkStatus, startDate, endDate)`, `previewDatesChange(reservationId, roomTypeId, checkInDate, checkOutDate)` → `AssignmentEffect(roomNo, effect, releaseReason, conflictDate)` | SA-13·14·17, CH-11·13·18~20 |
+| ⑯ | `AssignmentQueryContract` | 이종규 → 정기주 | `findCurrentAssignments(reservationIds)` → `CurrentAssignment(reservationId, roomId, roomNo, hkStatus, startDate, endDate)`, `previewDatesChange(reservationId, roomTypeId, checkInDate, checkOutDate)` → `AssignmentPreview(roomNo, effect, releaseReason, conflictDate)`(미배정이면 빈 값) | SA-13·14·17, CH-11·13·18~20 |
 
 - ⑭ `ReservationView`: reservationId, reservationNo, status, source, otaReservationNo, guestId, bookedGuestName, bookedRoomTypeId, roomTypeId, ratePlanCode, checkInDate, checkOutDate, adults, children, specialRequest, eta, cancelPolicy, totalAmount, version. ⑦ `findArrivals`는 AI-1 입력으로 그대로 둔다
 - ⑭ `previewNoShow`: 노쇼 위약금·환불 미리보기(NA-01). 계산은 ① `markNoShow`와 같은 곳(판매)
