@@ -242,11 +242,11 @@
 
 | ID | 이름 | 메서드와 경로 | 화면 | 담당 | 상태 |
 | --- | --- | --- | --- | --- | --- |
-| [OP-60](4_운영_객실.md#op-60-내-청소-목록) | 내 청소 목록 | `GET /api/hk/tasks` | HKM-01 | 이종규 | 계획 |
-| [OP-61](4_운영_객실.md#op-61-청소-시작) | 청소 시작 | `POST /api/hk/tasks/{id}/start` | HKM-01 | 이종규 | 계획 |
-| [OP-62](4_운영_객실.md#op-62-청소-완료) | 청소 완료 | `POST /api/hk/tasks/{id}/done` | HKM-01 | 이종규 | 계획 |
-| [OP-63](4_운영_객실.md#op-63-청소-건너뛰기) | 청소 건너뛰기 | `POST /api/hk/tasks/{id}/skip` | HKM-P01 | 이종규 | 계획 |
-| [OP-64](4_운영_객실.md#op-64-고장-알리기) | 고장 알리기 | `POST /api/rooms/{id}/issue-reports` | HKM-P02 | 이종규 | 계획 |
+| [OP-60](4_운영_객실.md#op-60-내-청소-목록) | 내 청소 목록 | `GET /api/hk/tasks` | HKM-01 | 이종규 | 구현됨 |
+| [OP-61](4_운영_객실.md#op-61-청소-시작) | 청소 시작 | `POST /api/hk/tasks/{id}/start` | HKM-01 | 이종규 | 구현됨 |
+| [OP-62](4_운영_객실.md#op-62-청소-완료) | 청소 완료 | `POST /api/hk/tasks/{id}/done` | HKM-01 | 이종규 | 구현됨 |
+| [OP-63](4_운영_객실.md#op-63-청소-건너뛰기) | 청소 건너뛰기 | `POST /api/hk/tasks/{id}/skip` | HKM-P01 | 이종규 | 구현됨 |
+| [OP-64](4_운영_객실.md#op-64-고장-알리기) | 고장 알리기 | `POST /api/rooms/{id}/issue-reports` | HKM-P02 | 이종규 | 구현됨 |
 
 **4.13 일 마감**
 
