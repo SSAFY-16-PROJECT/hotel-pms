@@ -58,4 +58,14 @@ public class HousekeepingTask {
 
     @Version
     private int version;
+
+    public void start(OffsetDateTime at) {
+        this.status = HousekeepingTaskStatus.IN_PROGRESS;
+        this.startedAt = at;
+    }
+
+    public void finish(OffsetDateTime at) {
+        this.status = HousekeepingTaskStatus.DONE;
+        this.doneAt = at;
+    }
 }

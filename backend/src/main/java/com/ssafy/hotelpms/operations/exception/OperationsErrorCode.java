@@ -41,6 +41,10 @@ public enum OperationsErrorCode implements ErrorCode {
     RECEIPT_NOT_READY(HttpStatus.UNPROCESSABLE_CONTENT, "O020",
             "체크아웃한 뒤에 영수증을 볼 수 있습니다."),
 
+    HK_TRANSITION_NOT_ALLOWED(HttpStatus.UNPROCESSABLE_CONTENT, "O050",
+            "지금 상태에서 바꿀 수 없습니다"),
+    HK_IN_PROGRESS_EXISTS(HttpStatus.UNPROCESSABLE_CONTENT, "O051",
+            "진행 중인 청소 작업이 이미 있습니다"),
     ROOM_TYPE_LOCKED_BY_ASSIGNMENT(HttpStatus.UNPROCESSABLE_CONTENT, "O057",
             "배정된 예약이 있어 타입을 바꿀 수 없습니다"),
     ROOM_TYPE_LOCKED_BY_OOO(HttpStatus.UNPROCESSABLE_CONTENT, "O058",
