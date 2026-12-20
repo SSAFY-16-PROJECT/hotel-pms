@@ -64,7 +64,7 @@ public class RoomAutoAssignService {
         Result result = RoomAllocator.allocate(roomOptionReader.read(arrivals, preferences));
 
         // ⑥ 이유. 빠진 예약은 정형 문장
-        Map<Long, String> reasons = reasonWriter.write(result.allocations(), batchId, requestedBy);
+        Map<Long, String> reasons = reasonWriter.write(result.allocations(), batchId, requestedBy, deadline);
 
         // ⑦ 저장
         Map<Long, String> typeCodes = roomTypeQueryContract.findRoomTypes().stream()

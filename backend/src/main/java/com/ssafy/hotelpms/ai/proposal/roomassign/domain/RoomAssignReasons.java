@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 // ⑥ 이유 한 줄의 정형 문장(FR-AI1-06). LLM 이유가 실패하면 이 문장을 씀(AP-01 ④, FR-AI-06)
+// LLM 이유(LlmReasonWriter)에도 이 문장을 초안으로 넘김
 // 예: "고층·엘리베이터 원거리 요청 → 9층 908호, 청소 완료"
 public final class RoomAssignReasons {
 
@@ -27,6 +28,31 @@ public final class RoomAssignReasons {
     }
 
     public static String of(Allocation allocation) {
+        return withParseNote(allocation, sentence(allocation));
+    }
+
+    // 해석에 실패했으면 앞에 "선호 해석 실패, 조건만 반영"(UC-21 3e). LLM 이유 문장에도 코드가 붙임
+    public static String withParseNote(Allocation allocation, String sentence) {
+        return allocation.preference().parsed() ? sentence : PARSE_FAILED + ". " + sentence;
+    }
+
+    // 표시 이름이 붙은 사실들(LLM에 넘기는 값과 같음)
+    public static String target(RoomOption room) {
+        return room.isUpgrade()
+                ? room.roomTypeCode() + " 무상 업그레이드 " + room.floor() + "층 " + room.roomNo() + "호"
+                : room.floor() + "층 " + room.roomNo() + "호";
+    }
+
+    public static String readiness(RoomScore chosen) {
+        return switch (chosen.readiness()) {
+            case READY -> "청소 완료";
+            case DONE_BY_ARRIVAL -> "도착 전 청소 완료 예정";
+            case UNKNOWN -> "청소 확인 필요";
+        };
+    }
+
+    // 정형 문장(앞말 없이)
+    public static String sentence(Allocation allocation) {
         RoomScore chosen = allocation.room();
         RoomOption room = chosen.room();
         Preference preference = allocation.preference();
@@ -42,22 +68,12 @@ public final class RoomAssignReasons {
             cause = "선호 없음";
         }
 
-        String target = room.isUpgrade()
-                ? room.roomTypeCode() + " 무상 업그레이드 " + room.floor() + "층 " + room.roomNo() + "호"
-                : room.floor() + "층 " + room.roomNo() + "호";
-
         List<String> notes = new ArrayList<>();
-        notes.add(switch (chosen.readiness()) {
-            case READY -> "청소 완료";
-            case DONE_BY_ARRIVAL -> "도착 전 청소 완료 예정";
-            case UNKNOWN -> "청소 확인 필요";
-        });
+        notes.add(readiness(chosen));
         if (allocation.arrival().revisit()) {
             notes.add("재방문 우대");
         }
-
-        String reason = cause + " → " + target + ", " + String.join(", ", notes);
-        return preference.parsed() ? reason : PARSE_FAILED + ". " + reason;
+        return cause + " → " + target(room) + ", " + String.join(", ", notes);
     }
 
     public static String labels(List<String> tags) {
