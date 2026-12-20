@@ -212,24 +212,24 @@
 
 | ID | 이름 | 메서드와 경로 | 화면 | 담당 | 상태 |
 | --- | --- | --- | --- | --- | --- |
-| [OP-50](4_운영_객실.md#op-50-객실-상태-조회) | 객실 상태 조회 | `GET /api/rooms/status` | ROM-01 | 이종규 | 계획 |
-| [OP-51](4_운영_객실.md#op-51-청소-상태-변경) | 청소 상태 변경 | `PATCH /api/rooms/{id}/hk-status` | ROM-P02 | 이종규 | 계획 |
+| [OP-50](4_운영_객실.md#op-50-객실-상태-조회) | 객실 상태 조회 | `GET /api/rooms/status` | ROM-01 | 이종규 | 구현됨 |
+| [OP-51](4_운영_객실.md#op-51-청소-상태-변경) | 청소 상태 변경 | `PATCH /api/rooms/{id}/hk-status` | ROM-P02 | 이종규 | 구현됨 |
 
 **4.9 고장**
 
 | ID | 이름 | 메서드와 경로 | 화면 | 담당 | 상태 |
 | --- | --- | --- | --- | --- | --- |
-| [OP-52](4_운영_객실.md#op-52-고장-영향-계산) | 고장 영향 계산 | `GET /api/rooms/{id}/out-of-order/impact` | ROM-P01 | 이종규 | 계획 |
-| [OP-53](4_운영_객실.md#op-53-고장-등록) | 고장 등록 | `POST /api/rooms/{id}/out-of-order` | ROM-P01 | 이종규 | 계획 |
-| [OP-54](4_운영_객실.md#op-54-고장-해제) | 고장 해제 | `POST /api/rooms/{id}/out-of-order/{oooId}/release` | ROM-P01 | 이종규 | 계획 |
+| [OP-52](4_운영_객실.md#op-52-고장-영향-계산) | 고장 영향 계산 | `GET /api/rooms/{id}/out-of-order/impact` | ROM-P01 | 이종규 | 구현됨 |
+| [OP-53](4_운영_객실.md#op-53-고장-등록) | 고장 등록 | `POST /api/rooms/{id}/out-of-order` | ROM-P01 | 이종규 | 구현됨 |
+| [OP-54](4_운영_객실.md#op-54-고장-해제) | 고장 해제 | `POST /api/rooms/{id}/out-of-order/{oooId}/release` | ROM-P01 | 이종규 | 구현됨 |
 
 **4.10 호실**
 
 | ID | 이름 | 메서드와 경로 | 화면 | 담당 | 상태 |
 | --- | --- | --- | --- | --- | --- |
-| [OP-55](4_운영_객실.md#op-55-호실-목록) | 호실 목록 | `GET /api/rooms` | ROM-03, ROM-P03 | 이종규 | 계획 |
-| [OP-56](4_운영_객실.md#op-56-호실-등록) | 호실 등록 | `POST /api/rooms` | ROM-P03 | 이종규 | 계획 |
-| [OP-57](4_운영_객실.md#op-57-호실-수정) | 호실 수정 | `PUT /api/rooms/{id}` | ROM-P03 | 이종규 | 계획 |
+| [OP-55](4_운영_객실.md#op-55-호실-목록) | 호실 목록 | `GET /api/rooms` | ROM-03, ROM-P03 | 이종규 | 구현됨 |
+| [OP-56](4_운영_객실.md#op-56-호실-등록) | 호실 등록 | `POST /api/rooms` | ROM-P03 | 이종규 | 구현됨 |
+| [OP-57](4_운영_객실.md#op-57-호실-수정) | 호실 수정 | `PUT /api/rooms/{id}` | ROM-P03 | 이종규 | 구현됨 |
 
 **4.11 청소 배정**
 
