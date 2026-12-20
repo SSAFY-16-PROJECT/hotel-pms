@@ -26,16 +26,13 @@ import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
-// LLM 호출을 한 곳으로 모음(FR-AI-04). 모든 AI 기능은 이 관문으로만 LLM을 부름
-// 순서: 키 확인 → 연락처 가리기 → 요청당 토큰 → 캐시 → (하루 상한 → 호출 → 기록 → 형식·내용 검사) 최대 2번
-// DB 트랜잭션 밖에서 부름(OTA·LLM HTTP 호출 규칙). 기록은 별도 트랜잭션
+// 모든 LLM 호출이 지나는 곳(FR-AI-04). DB 트랜잭션 밖에서 부름
 @Slf4j
 @Service
 public class LlmGateway {
 
     static final String NOT_SET = "not-set";
     private static final int MAX_ATTEMPTS = 2;
-    // 남은 시간이 이보다 짧으면 부르지 않음. 응답이 올 가능성이 낮고 전체 시간만 씀
     private static final Duration MIN_ATTEMPT_TIME = Duration.ofSeconds(3);
     private static final int MAX_INPUT_SUMMARY = 4000;
     private static final int MAX_OUTPUT = 8000;
@@ -66,7 +63,7 @@ public class LlmGateway {
         String model = properties.models().light();
         BeanOutputConverter<T> converter = new BeanOutputConverter<>(call.type());
 
-        // 요청당 토큰 = 입력 추정 + 출력 상한. 한국어는 글자 하나를 토큰 하나로 넉넉히 봄
+        // 한국어는 글자 하나를 토큰 하나로 넉넉히 봄
         int estimated = call.system().length() + user.length() + converter.getJsonSchema().length()
                 + call.maxOutputTokens();
         if (estimated > properties.maxTokensPerRequest()) {
@@ -100,18 +97,14 @@ public class LlmGateway {
         return LlmResult.fail(Outcome.FAILED);
     }
 
-    // 한 번 부르고 기록. 오류·시간 초과·형식 오류면 빈 값(다시 보낼지는 부른 쪽이 정함)
     private <T> Optional<T> attempt(StructuredCall<T> call, String user, String model,
             BeanOutputConverter<T> converter, Duration timeout, String cacheKey) {
         boolean reasoning = AiProperties.isReasoningModel(model);
         OpenAiChatOptions options = OpenAiChatOptions.builder()
                 .model(model)
-                // 추론형은 temperature 0을 거부(400)하고 추론 강도를 받음. 나머지는 같은 입력에 같은 답이 나오게 0
                 .temperature(reasoning ? null : 0.0)
                 .reasoningEffort(reasoning ? properties.reasoningEffort() : null)
                 .maxCompletionTokens(call.maxOutputTokens())
-                // 엄격 모드: Spring AI가 만든 스키마(모든 칸 required, additionalProperties false)를 그대로 받음
-                // 12/20 GMS(gpt-4.1-mini)에서 확인. 형식은 아래에서 한 번 더 검사
                 .responseFormat(ResponseFormat.builder()
                         .type(Type.JSON_SCHEMA)
                         .jsonSchema(converter.getJsonSchema())
@@ -168,7 +161,7 @@ public class LlmGateway {
         return Optional.of(value);
     }
 
-    // 기록을 남기지 못해도 이미 나간 호출의 결과는 돌려줌. 기록 실패로 제안 만들기 전체가 실패하지 않게
+    // 기록이 실패해도 받은 응답은 씀
     private void record(CallRecord record) {
         try {
             aiCallLogService.record(record);
@@ -178,7 +171,6 @@ public class LlmGateway {
         }
     }
 
-    // 호출 한 번의 시간 제한 = min(light-timeout, 마감까지 남은 시간). 남은 시간이 짧으면 null
     private Duration timeoutFor(Instant deadline) {
         Duration timeout = properties.lightTimeout();
         if (deadline == null) {

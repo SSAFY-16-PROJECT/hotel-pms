@@ -8,12 +8,10 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.stereotype.Component;
 
-// 같은 입력 캐시: 서버 메모리, pms.ai.cache-ttl(5분). 키는 연락처를 가린 뒤의 입력(FR-AI-08, D-37)
-// 형식 검사를 통과한 응답 글만 넣음
+// 키는 연락처를 가린 입력(FR-AI-08)
 @Component
 class LlmResponseCache {
 
-    // 메모리를 묶어 두지 않게 넘으면 지난 것부터 비움
     private static final int MAX_ENTRIES = 500;
 
     private final Map<String, Entry> entries = new ConcurrentHashMap<>();
