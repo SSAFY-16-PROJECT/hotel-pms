@@ -59,6 +59,17 @@ public class HousekeepingTask {
     @Version
     private int version;
 
+    // 담당이 없으면 미배정으로 되돌리고 순서도 지움
+    public void assign(Long assigneeId, Short seq) {
+        this.assigneeId = assigneeId;
+        this.seq = assigneeId == null ? null : seq;
+        this.status = assigneeId == null ? HousekeepingTaskStatus.UNASSIGNED : HousekeepingTaskStatus.ASSIGNED;
+    }
+
+    public boolean isOpen() {
+        return status == HousekeepingTaskStatus.UNASSIGNED || status == HousekeepingTaskStatus.ASSIGNED;
+    }
+
     public void start(OffsetDateTime at) {
         this.status = HousekeepingTaskStatus.IN_PROGRESS;
         this.startedAt = at;

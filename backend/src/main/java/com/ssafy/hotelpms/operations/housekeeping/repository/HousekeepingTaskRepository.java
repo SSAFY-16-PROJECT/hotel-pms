@@ -4,6 +4,7 @@ import com.ssafy.hotelpms.operations.housekeeping.domain.HousekeepingTask;
 import com.ssafy.hotelpms.operations.housekeeping.domain.HousekeepingTaskStatus;
 import jakarta.persistence.LockModeType;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -32,6 +33,12 @@ public interface HousekeepingTaskRepository extends JpaRepository<HousekeepingTa
             """)
     List<HousekeepingTask> findByRoomForUpdate(@Param("roomId") long roomId,
             @Param("businessDate") LocalDate businessDate);
+
+    List<HousekeepingTask> findByBusinessDate(LocalDate businessDate);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT t FROM HousekeepingTask t WHERE t.id IN :ids ORDER BY t.id")
+    List<HousekeepingTask> findAllByIdForUpdate(@Param("ids") Collection<Long> ids);
 
     boolean existsByAssigneeIdAndStatus(long assigneeId, HousekeepingTaskStatus status);
 

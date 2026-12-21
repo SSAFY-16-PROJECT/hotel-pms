@@ -39,7 +39,11 @@ public class RoomDayLookup {
 
     @Transactional(readOnly = true)
     public RoomDay find(HotelSettingResponse setting) {
-        LocalDate businessDate = setting.currentBusinessDate();
+        return find(setting.currentBusinessDate(), setting);
+    }
+
+    @Transactional(readOnly = true)
+    public RoomDay find(LocalDate businessDate, HotelSettingResponse setting) {
         List<ReservationView> reservations = reservationQueryContract.findFrontDesk(businessDate).stream()
                 .filter(reservation -> isArrival(reservation, businessDate) || IN_HOUSE.equals(reservation.status()))
                 .toList();
