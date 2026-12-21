@@ -285,8 +285,8 @@
 
 | ID | 이름 | 메서드와 경로 | 화면 | 담당 | 상태 |
 | --- | --- | --- | --- | --- | --- |
-| [AP-09](5_AI.md#ap-09-비서-기록) | 비서 기록 | `GET /api/assistant/messages` | AI-02 | 이종규 | 계획 |
-| [AP-10](5_AI.md#ap-10-비서에게-보내기) | 비서에게 보내기 | `POST /api/assistant/messages` | AI-02 | 이종규 | 계획 |
+| [AP-09](5_AI.md#ap-09-비서-기록) | 비서 기록 | `GET /api/assistant/messages` | AI-02 | 이종규 | 구현됨 |
+| [AP-10](5_AI.md#ap-10-비서에게-보내기) | 비서에게 보내기 | `POST /api/assistant/messages` | AI-02 | 이종규 | 구현됨 |
 
 **6.1 숙소 검색**
 
