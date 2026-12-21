@@ -15,9 +15,13 @@ const router = createRouter({
       meta: { public: true },
     },
     {
-      path: '/hk/:pathMatch(.*)*',
-      component: () => import('@/views/NotFoundView.vue'),
+      path: '/hk',
+      component: () => import('@/views/hk/HkTaskView.vue'),
       meta: { roles: ['HOUSEKEEPING'] },
+    },
+    {
+      path: '/hk/:pathMatch(.*)*',
+      redirect: '/hk',
     },
     {
       path: '/',

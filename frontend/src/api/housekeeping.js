@@ -9,3 +9,28 @@ export async function saveHousekeepingAssignments(body) {
   const { data } = await http.put('/housekeeping/tasks/assignments', body)
   return data.data
 }
+
+export async function fetchMyTasks() {
+  const { data } = await http.get('/hk/tasks')
+  return data.data
+}
+
+export async function startTask(id) {
+  const { data } = await http.post(`/hk/tasks/${id}/start`)
+  return data.data
+}
+
+export async function finishTask(id) {
+  const { data } = await http.post(`/hk/tasks/${id}/done`)
+  return data.data
+}
+
+export async function skipTask(id, reason) {
+  const { data } = await http.post(`/hk/tasks/${id}/skip`, { reason })
+  return data.data
+}
+
+export async function reportIssue(roomId, memo) {
+  const { data } = await http.post(`/rooms/${roomId}/issue-reports`, { memo })
+  return data.data
+}

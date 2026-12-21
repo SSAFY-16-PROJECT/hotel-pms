@@ -82,4 +82,8 @@ public class Room {
     public void changeHkStatus(HkStatus hkStatus) {
         this.hkStatus = hkStatus;
     }
+
+    public void appendMemoLine(String line) {
+        this.memo = memo == null || memo.isBlank() ? line : memo + "\n" + line;
+    }
 }

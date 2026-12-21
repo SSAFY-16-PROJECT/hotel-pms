@@ -36,6 +36,12 @@ public interface HousekeepingTaskRepository extends JpaRepository<HousekeepingTa
 
     List<HousekeepingTask> findByBusinessDate(LocalDate businessDate);
 
+    List<HousekeepingTask> findByBusinessDateAndAssigneeId(LocalDate businessDate, long assigneeId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT t FROM HousekeepingTask t WHERE t.id = :id")
+    Optional<HousekeepingTask> findByIdForUpdate(@Param("id") long id);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT t FROM HousekeepingTask t WHERE t.id IN :ids ORDER BY t.id")
     List<HousekeepingTask> findAllByIdForUpdate(@Param("ids") Collection<Long> ids);
