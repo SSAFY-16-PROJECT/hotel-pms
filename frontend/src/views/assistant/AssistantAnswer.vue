@@ -29,13 +29,22 @@ const conditionText = computed(() =>
 
 <template>
   <div class="answer">
-    <p class="answer-summary">
-      {{ answer.summary }}
-      <span v-if="showCount" class="answer-count tabular-nums">{{ answer.count }}건</span>
-    </p>
+    <p class="answer-summary">{{ answer.summary }}</p>
 
-    <div v-if="table && table.rows.length > 0" class="answer-table-wrap">
-      <DataTable :value="table.rows" size="small" class="answer-table">
+    <div v-if="table && table.rows.length > 0" class="answer-table-box">
+      <div v-if="showCount || table.moreCount > 0" class="answer-table-head">
+        <span v-if="showCount" class="tabular-nums">결과 {{ answer.count }}건</span>
+        <span v-if="table.moreCount > 0" class="tabular-nums">
+          {{ table.rows.length }}건 표시 · 외 {{ table.moreCount }}건
+        </span>
+      </div>
+      <DataTable
+        :value="table.rows"
+        size="small"
+        scrollable
+        scroll-height="360px"
+        class="answer-table"
+      >
         <Column
           v-for="column in table.columns"
           :key="column.key"
@@ -68,21 +77,24 @@ const conditionText = computed(() =>
           </template>
         </Column>
       </DataTable>
-      <p v-if="table.moreCount > 0" class="answer-more">외 {{ table.moreCount }}건</p>
     </div>
-
-    <p v-if="answer.conditions.length > 0 || answer.links.length > 0" class="answer-meta">
-      <span v-if="conditionText">조회 조건: {{ conditionText }}</span>
-      <template v-for="link in answer.links" :key="link.path + link.label">
-        <span v-if="conditionText" class="answer-dot">·</span>
-        <RouterLink :to="{ path: link.path, query: link.query ?? {} }" class="answer-link">
-          {{ link.label }}
-        </RouterLink>
-      </template>
-    </p>
+    <p v-else-if="showCount" class="answer-count tabular-nums">결과 {{ answer.count }}건</p>
 
     <div v-if="answer.proposals.length > 0" class="answer-proposals">
       <AssistantProposalCard v-for="item in answer.proposals" :key="item.id" :item="item" />
+    </div>
+
+    <p v-if="conditionText" class="answer-conditions">조회 조건 · {{ conditionText }}</p>
+    <div v-if="answer.links.length > 0" class="answer-links">
+      <RouterLink
+        v-for="link in answer.links"
+        :key="link.path + link.label"
+        :to="{ path: link.path, query: link.query ?? {} }"
+        class="answer-link"
+      >
+        {{ link.label }}
+        <i class="pi pi-arrow-right" aria-hidden="true" />
+      </RouterLink>
     </div>
   </div>
 </template>
@@ -97,23 +109,40 @@ const conditionText = computed(() =>
 .answer-summary {
   margin: 0;
   font-size: 15px;
-  line-height: 1.6;
+  line-height: 1.7;
   color: var(--p-pms-strong);
 }
 
 .answer-count {
-  margin-left: 6px;
+  margin: 0;
   font-size: 13px;
   color: var(--p-pms-muted);
 }
 
-.answer-table-wrap {
-  max-width: 760px;
+.answer-table-box {
+  overflow: hidden;
+  border: 1px solid var(--p-pms-line-section);
+  border-radius: 8px;
+}
+
+.answer-table-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--p-pms-line-section);
+  background: var(--p-pms-subtle);
+  font-size: 12px;
+  color: var(--p-pms-muted);
 }
 
 .answer-table :deep(th) {
   font-weight: 500;
   color: var(--p-pms-head);
+}
+
+.answer-table :deep(tr:last-child td) {
+  border-bottom: 0;
 }
 
 .answer-table :deep(.col-num) {
@@ -126,6 +155,7 @@ const conditionText = computed(() =>
 
 .answer-cell-link {
   color: var(--p-primary-color);
+  font-weight: 500;
   text-decoration: none;
 }
 
@@ -133,39 +163,41 @@ const conditionText = computed(() =>
   text-decoration: underline;
 }
 
-.answer-more {
-  margin: 6px 0 0;
-  font-size: 13px;
-  color: var(--p-pms-muted);
+.answer-proposals {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
-.answer-meta {
+.answer-conditions {
   margin: 0;
-  font-size: 13px;
+  font-size: 12px;
   color: var(--p-pms-muted);
 }
 
-.answer-dot {
-  margin: 0 6px;
+.answer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .answer-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border: 1px solid var(--p-pms-line-section);
+  border-radius: 999px;
+  font-size: 13px;
   color: var(--p-primary-color);
   text-decoration: none;
 }
 
+.answer-link i {
+  font-size: 11px;
+}
+
 .answer-link:hover {
-  text-decoration: underline;
-}
-
-.answer-link + .answer-link {
-  margin-left: 12px;
-}
-
-.answer-proposals {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  max-width: 620px;
+  border-color: var(--p-primary-color);
 }
 </style>

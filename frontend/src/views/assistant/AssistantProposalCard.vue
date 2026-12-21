@@ -93,25 +93,21 @@ function openInbox() {
     <p v-if="hasMoves" class="proposal-card-note">묶인 객실 변경 제안을 먼저 승인하십시오.</p>
 
     <footer class="proposal-card-foot">
-      <Button
-        label="승인함에서 열기"
-        severity="secondary"
-        outlined
-        size="small"
-        @click="openInbox"
-      />
+      <Button label="승인함에서 열기" icon="pi pi-inbox" outlined size="small" @click="openInbox" />
     </footer>
   </article>
 </template>
 
 <style scoped>
-/* UI 가이드: 테두리 상자 대신 위쪽 1px 선으로 구역을 나눔 */
 .proposal-card {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 12px 0 4px;
-  border-top: 1px solid var(--p-pms-line-section);
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--p-pms-line-section);
+  border-left: 3px solid var(--p-primary-color);
+  border-radius: 8px;
+  background: var(--p-content-background);
 }
 
 .proposal-card-head {
@@ -122,13 +118,13 @@ function openInbox() {
 }
 
 .proposal-card-title {
-  font-size: 14px;
+  font-size: 15px;
   color: var(--p-pms-strong);
 }
 
 .proposal-card-body {
   display: grid;
-  grid-template-columns: 96px 1fr;
+  grid-template-columns: 88px 1fr;
   gap: 6px 12px;
   margin: 0;
   font-size: 14px;
@@ -171,5 +167,8 @@ function openInbox() {
 
 .proposal-card-foot {
   display: flex;
+  justify-content: flex-end;
+  padding-top: 10px;
+  border-top: 1px solid var(--p-pms-line-row);
 }
 </style>
