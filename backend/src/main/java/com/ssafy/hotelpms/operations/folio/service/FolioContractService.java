@@ -13,6 +13,7 @@ import com.ssafy.hotelpms.operations.folio.repository.FolioRepository;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -52,6 +53,14 @@ public class FolioContractService implements FolioContract {
                 command.businessDate(), command.actorId()));
     }
 
+    @Override
+    @Transactional
+    public void recordPenalty(PenaltyCommand command) {
+        Folio folio = lockOpenFolio(command.reservationId());
+        folioItemRepository.save(FolioItem.penalty(folio.getId(), FolioItemCode.valueOf(command.penaltyCode()),
+                command.amount(), command.businessDate(), command.actorId()));
+    }
+
     // 취소·노쇼 정산: 위약금·환불 기록, 잔액 0 확인 후 닫기
     @Override
     @Transactional
@@ -78,6 +87,18 @@ public class FolioContractService implements FolioContract {
                             .formatted(command.reservationId(), balance));
         }
         folio.close();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<FolioSummary> findFolioSummary(long reservationId) {
+        return folioRepository.findByReservationId(reservationId).map(folio -> {
+            FolioLedger ledger = FolioLedger.of(
+                    folioItemRepository.findByFolioIdOrderByBusinessDateAscIdAsc(folio.getId()));
+            return new FolioSummary(folio.getStatus().name(), ledger.prepaidTotal(),
+                    ledger.firstPrepaidMethod().map(PaymentMethod::name).orElse(null), folio.getPreauthAmount(),
+                    ledger.balance());
+        });
     }
 
     // 폴리오 없음: openFolio 미호출(판매 쪽 오류)

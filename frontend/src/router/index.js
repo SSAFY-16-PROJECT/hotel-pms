@@ -31,8 +31,16 @@ const router = createRouter({
         { path: 'inventory', component: () => import('@/views/inventory/InventoryView.vue') },
         { path: 'products', component: () => import('@/views/products/ProductView.vue') },
         {
+          path: 'reservations',
+          component: () => import('@/views/reservations/ReservationListView.vue'),
+        },
+        {
           path: 'reservations/new',
           component: () => import('@/views/reservations/ReservationNewView.vue'),
+        },
+        {
+          path: 'reservations/:key',
+          component: () => import('@/views/reservations/ReservationDetailView.vue'),
         },
         { path: 'guests', component: () => import('@/views/guests/GuestListView.vue') },
         { path: 'guests/:id', component: () => import('@/views/guests/GuestDetailView.vue') },

@@ -20,7 +20,10 @@ public enum SalesErrorCode implements ErrorCode {
     OCCUPANCY_EXCEEDED(HttpStatus.UNPROCESSABLE_CONTENT, "S016", "최대 인원을 넘었습니다."),
     NOT_ON_SALE(HttpStatus.UNPROCESSABLE_CONTENT, "S017", "판매 중단된 객실 타입이나 요금제입니다."),
     RATE_MISSING(HttpStatus.UNPROCESSABLE_CONTENT, "S018", "요금이 없는 날짜가 있어 예약할 수 없습니다."),
-    QUOTE_CHANGED(HttpStatus.CONFLICT, "S019", "요금이 바뀌었습니다. 다시 조회하십시오.");
+    QUOTE_CHANGED(HttpStatus.CONFLICT, "S019", "요금이 바뀌었습니다. 다시 조회하십시오."),
+    OTA_RESERVATION_LOCKED(HttpStatus.UNPROCESSABLE_CONTENT, "S020", "OTA 예약은 StayLink에서 변경해야 합니다"),
+    IN_HOUSE_CANCEL(HttpStatus.UNPROCESSABLE_CONTENT, "S021",
+            "투숙 중인 예약은 취소할 수 없습니다. 체크아웃 또는 조기 퇴실로 처리하십시오.");
 
     private final HttpStatus status;
     private final String code;

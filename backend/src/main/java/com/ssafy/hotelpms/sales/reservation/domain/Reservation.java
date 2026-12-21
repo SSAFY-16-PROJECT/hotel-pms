@@ -13,6 +13,7 @@ import jakarta.persistence.Version;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
+import java.time.temporal.ChronoUnit;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -36,7 +37,7 @@ public class Reservation {
     @Column(nullable = false, length = 100)
     private String bookedGuestName;
 
-    @Column(nullable = false, updatable = false)
+    @Column(nullable = false)
     private long bookedRoomTypeId;
 
     @Column(nullable = false)
@@ -110,6 +111,28 @@ public class Reservation {
 
     private OffsetDateTime updatedAt;
 
+    public void cancel(String reason, OffsetDateTime at) {
+        this.status = ReservationStatus.CANCELLED;
+        this.cancelledAt = at;
+        this.cancelReason = reason;
+        this.updatedAt = at;
+    }
+
+    public void change(ReservationChange change, OffsetDateTime at) {
+        this.checkInDate = change.checkInDate();
+        this.checkOutDate = change.checkOutDate();
+        this.adults = (short) change.adults();
+        this.children = (short) change.children();
+        this.roomTypeId = change.roomTypeId();
+        this.bookedRoomTypeId = change.roomTypeId();
+        this.totalAmount = change.totalAmount();
+        this.updatedAt = at;
+    }
+
+    public int nights() {
+        return (int) ChronoUnit.DAYS.between(checkInDate, checkOutDate);
+    }
+
     public static Reservation createFront(NewFrontReservation input) {
         Reservation reservation = new Reservation();
         reservation.reservationNo = input.reservationNo();
@@ -156,5 +179,14 @@ public class Reservation {
             String idempotencyKey,
             String requestHash,
             long createdBy) {
+    }
+
+    public record ReservationChange(
+            LocalDate checkInDate,
+            LocalDate checkOutDate,
+            int adults,
+            int children,
+            long roomTypeId,
+            long totalAmount) {
     }
 }
