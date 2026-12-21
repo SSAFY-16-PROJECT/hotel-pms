@@ -76,6 +76,12 @@ public class RoomOutOfOrderService {
 
     @Transactional
     public OutOfOrderResponse register(long actorId, long roomId, CreateOutOfOrderRequest request) {
+        return register(actorId, roomId, request, null);
+    }
+
+    @Transactional
+    public OutOfOrderResponse register(long actorId, long roomId, CreateOutOfOrderRequest request,
+            String auditReason) {
         // 배정 저장도 같은 호실 행을 잠근다
         Room room = roomRepository.findByIdForUpdate(roomId)
                 .orElseThrow(() -> new CustomException(CommonErrorCode.NOT_FOUND));
@@ -105,7 +111,7 @@ public class RoomOutOfOrderService {
         after.put("endDate", outOfOrder.getEndDate());
         after.put("reason", outOfOrder.getReason());
         auditLogService.record(new AuditEntry(AuditActor.user(actorId), AuditAction.CREATE, AUDIT_TARGET,
-                outOfOrder.getId(), null, after, null));
+                outOfOrder.getId(), null, after, auditReason));
         return OutOfOrderResponse.of(outOfOrder, room, overbookingDates);
     }
 

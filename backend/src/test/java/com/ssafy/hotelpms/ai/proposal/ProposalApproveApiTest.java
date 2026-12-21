@@ -281,17 +281,17 @@ class ProposalApproveApiTest {
     }
 
     @Test
-    @DisplayName("적용기가 없는 종류(고장 처리): I007, 별도 트랜잭션으로 APPLY_FAILED·사유·처리자")
+    @DisplayName("적용기가 없는 종류(청소 배정): I007, 별도 트랜잭션으로 APPLY_FAILED·사유·처리자")
     void approve_noApplier_applyFailed() throws Exception {
-        long outOfOrder = data.proposal(Proposal.of("OUT_OF_ORDER", "ROOM", roomId, null).source("AI-3")
-                .expiresAt("2099-01-01T00:00:00+09:00"));
+        long task = data.task(data.room("6202", STD, "DIRTY"), "UNASSIGNED", 0);
+        long hkProposal = data.proposal(Proposal.of("HK_ASSIGN", "HOUSEKEEPING_TASK", task, 0).source("AI-2"));
 
-        approve(outOfOrder, null)
+        approve(hkProposal, null)
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("I007"))
                 .andExpect(jsonPath("$.message").value("적용하지 못했습니다. 아직 적용할 수 없는 종류입니다."));
 
-        Map<String, Object> row = proposalRow(outOfOrder);
+        Map<String, Object> row = proposalRow(hkProposal);
         assertThat(row.get("status")).isEqualTo("APPLY_FAILED");
         assertThat(row.get("reviewed_by")).isEqualTo(adminId);
         assertThat(row.get("apply_result")).isEqualTo("적용하지 못했습니다. 아직 적용할 수 없는 종류입니다.");
