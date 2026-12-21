@@ -105,32 +105,33 @@ function openInbox() {
 </template>
 
 <style scoped>
+/* UI 가이드: 테두리 상자 대신 위쪽 1px 선으로 구역을 나눔 */
 .proposal-card {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 14px 16px;
-  border: 1px solid var(--p-pms-line-section);
-  border-radius: 6px;
+  padding: 12px 0 4px;
+  border-top: 1px solid var(--p-pms-line-section);
 }
 
 .proposal-card-head {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
   gap: 8px;
 }
 
 .proposal-card-title {
+  font-size: 14px;
   color: var(--p-pms-strong);
 }
 
 .proposal-card-body {
   display: grid;
-  grid-template-columns: 72px 1fr;
-  gap: 4px 12px;
+  grid-template-columns: 96px 1fr;
+  gap: 6px 12px;
   margin: 0;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .proposal-card-body dt {
@@ -144,11 +145,13 @@ function openInbox() {
 
 .proposal-card-list {
   margin: 0;
-  padding-left: 16px;
+  padding: 0;
+  list-style: none;
 }
 
-.proposal-card-muted,
-.proposal-card-reason {
+.proposal-card-muted {
+  margin-left: 6px;
+  font-size: 13px;
   color: var(--p-pms-muted);
 }
 
@@ -158,12 +161,15 @@ function openInbox() {
   font-size: 13px;
 }
 
+.proposal-card-reason {
+  color: var(--p-pms-muted);
+}
+
 .proposal-card-note {
   color: var(--p-pms-warn);
 }
 
 .proposal-card-foot {
   display: flex;
-  justify-content: flex-end;
 }
 </style>

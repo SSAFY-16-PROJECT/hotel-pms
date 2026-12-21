@@ -7,7 +7,14 @@ import MoneyText from '@/common/components/MoneyText.vue'
 import StatusBadge from '@/common/components/StatusBadge.vue'
 import { formatMonthDay } from '@/common/format'
 import AssistantProposalCard from './AssistantProposalCard.vue'
-import { cellKind, cellLink, cellText, statusType } from './assistantFormat'
+import {
+  cellKind,
+  cellLink,
+  cellText,
+  columnLabel,
+  isNumberColumn,
+  statusType,
+} from './assistantFormat'
 
 const props = defineProps({
   answer: { type: Object, required: true },
@@ -15,23 +22,32 @@ const props = defineProps({
 
 const table = computed(() => props.answer.table)
 const showCount = computed(() => props.answer.type === 'ANSWER' && props.answer.count !== null)
+const conditionText = computed(() =>
+  props.answer.conditions.map((condition) => `${condition.label} ${condition.value}`).join(', '),
+)
 </script>
 
 <template>
   <div class="answer">
-    <p :class="['answer-summary', { 'is-muted': answer.type === 'UNSUPPORTED' }]">
+    <p class="answer-summary">
       {{ answer.summary }}
-      <span v-if="showCount" class="answer-count tabular-nums">· {{ answer.count }}건</span>
+      <span v-if="showCount" class="answer-count tabular-nums">{{ answer.count }}건</span>
     </p>
 
-    <template v-if="table && table.rows.length > 0">
+    <div v-if="table && table.rows.length > 0" class="answer-table-wrap">
       <DataTable :value="table.rows" size="small" class="answer-table">
-        <Column v-for="column in table.columns" :key="column.key" :header="column.label">
+        <Column
+          v-for="column in table.columns"
+          :key="column.key"
+          :header="columnLabel(column)"
+          :class="{ 'col-num': isNumberColumn(column, table.rows) }"
+        >
           <template #body="{ data }">
             <template v-if="cellKind(column) === 'link'">
               <RouterLink
                 v-if="cellLink(column, data[column.key])"
                 :to="cellLink(column, data[column.key])"
+                class="answer-cell-link"
               >
                 {{ data[column.key] }}
               </RouterLink>
@@ -53,21 +69,17 @@ const showCount = computed(() => props.answer.type === 'ANSWER' && props.answer.
         </Column>
       </DataTable>
       <p v-if="table.moreCount > 0" class="answer-more">외 {{ table.moreCount }}건</p>
-    </template>
-
-    <div v-if="answer.conditions.length > 0 || answer.links.length > 0" class="answer-meta">
-      <span v-for="condition in answer.conditions" :key="condition.label" class="answer-condition">
-        {{ condition.label }} {{ condition.value }}
-      </span>
-      <RouterLink
-        v-for="link in answer.links"
-        :key="link.path + link.label"
-        :to="{ path: link.path, query: link.query ?? {} }"
-        class="answer-link"
-      >
-        {{ link.label }}
-      </RouterLink>
     </div>
+
+    <p v-if="answer.conditions.length > 0 || answer.links.length > 0" class="answer-meta">
+      <span v-if="conditionText">조회 조건: {{ conditionText }}</span>
+      <template v-for="link in answer.links" :key="link.path + link.label">
+        <span v-if="conditionText" class="answer-dot">·</span>
+        <RouterLink :to="{ path: link.path, query: link.query ?? {} }" class="answer-link">
+          {{ link.label }}
+        </RouterLink>
+      </template>
+    </p>
 
     <div v-if="answer.proposals.length > 0" class="answer-proposals">
       <AssistantProposalCard v-for="item in answer.proposals" :key="item.id" :item="item" />
@@ -79,53 +91,81 @@ const showCount = computed(() => props.answer.type === 'ANSWER' && props.answer.
 .answer {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 
 .answer-summary {
   margin: 0;
-  color: var(--p-pms-strong);
+  font-size: 15px;
   line-height: 1.6;
-}
-
-.answer-summary.is-muted {
-  color: var(--p-pms-text);
+  color: var(--p-pms-strong);
 }
 
 .answer-count {
+  margin-left: 6px;
+  font-size: 13px;
   color: var(--p-pms-muted);
 }
 
-.answer-table {
-  max-width: 880px;
+.answer-table-wrap {
+  max-width: 760px;
+}
+
+.answer-table :deep(th) {
+  font-weight: 500;
+  color: var(--p-pms-head);
+}
+
+.answer-table :deep(.col-num) {
+  text-align: right;
+}
+
+.answer-table :deep(th.col-num .p-datatable-column-header-content) {
+  justify-content: flex-end;
+}
+
+.answer-cell-link {
+  color: var(--p-primary-color);
+  text-decoration: none;
+}
+
+.answer-cell-link:hover {
+  text-decoration: underline;
 }
 
 .answer-more {
-  margin: 0;
+  margin: 6px 0 0;
   font-size: 13px;
   color: var(--p-pms-muted);
 }
 
 .answer-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 14px;
+  margin: 0;
   font-size: 13px;
+  color: var(--p-pms-muted);
 }
 
-.answer-condition {
-  color: var(--p-pms-muted);
+.answer-dot {
+  margin: 0 6px;
 }
 
 .answer-link {
   color: var(--p-primary-color);
+  text-decoration: none;
+}
+
+.answer-link:hover {
+  text-decoration: underline;
+}
+
+.answer-link + .answer-link {
+  margin-left: 12px;
 }
 
 .answer-proposals {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-  gap: 12px;
-  max-width: 1000px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 620px;
 }
 </style>

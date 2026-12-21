@@ -22,6 +22,22 @@ export function cellKind(column) {
   return 'text'
 }
 
+// 숫자·금액 칸은 오른쪽 정렬
+export function isNumberColumn(column, rows) {
+  if (MONEY_KEYS.has(column.key)) {
+    return true
+  }
+  const value = rows.find((row) => row[column.key] !== null && row[column.key] !== undefined)?.[
+    column.key
+  ]
+  return typeof value === 'number'
+}
+
+// 금액 칸은 값에 "원"이 붙으므로 머리의 "(원)"을 뺌
+export function columnLabel(column) {
+  return MONEY_KEYS.has(column.key) ? column.label.replace(/\(원\)$/, '') : column.label
+}
+
 export function statusType(column) {
   return STATUS_TYPE[column.key]
 }

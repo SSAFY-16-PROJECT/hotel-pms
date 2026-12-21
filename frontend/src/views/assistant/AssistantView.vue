@@ -24,9 +24,33 @@ const logBox = ref(null)
 let entryNo = 0
 
 const canSend = computed(() => draft.value.trim().length > 0 && !sending.value)
-const description = computed(() =>
+const dayLabel = computed(() =>
   businessDate.value ? `영업일 ${formatMonthDay(businessDate.value)} 기준` : '',
 )
+
+const ANSWER_LABEL = {
+  ANSWER: '조회 결과',
+  PROPOSAL: '제안 등록',
+  CLARIFY: '확인 요청',
+  UNSUPPORTED: '안내',
+}
+
+// 기록 한 줄 머리: "김지훈 · 01:08", "조회 결과 · 01:08"
+function metaText(entry) {
+  const time = entry.createdAt ? ` · ${formatTime(entry.createdAt)}` : ''
+  switch (entry.kind) {
+    case 'question':
+      return `${entry.userName}${time}`
+    case 'answer':
+      return `${ANSWER_LABEL[entry.answer.type] ?? '답'}${time}`
+    case 'note':
+      return `답${time}`
+    case 'error':
+      return '답하지 못함'
+    default:
+      return ''
+  }
+}
 
 function add(entry) {
   entries.value.push({ id: ++entryNo, ...entry })
@@ -130,37 +154,43 @@ onMounted(load)
 
 <template>
   <div class="assistant">
-    <PageHeader title="비서" :description="description" />
+    <PageHeader title="비서" />
 
     <section ref="logBox" class="assistant-log" aria-live="polite">
-      <Message v-if="loadFailed" severity="error" size="small">
-        기록을 불러오지 못했습니다.
-        <Button label="다시 불러오기" text size="small" @click="load" />
-      </Message>
-      <EmptyState
-        v-else-if="!loading && entries.length === 0"
-        text="오늘 영업일 기준 운영 현황을 물어보십시오. 바꾸는 요청은 제안으로 등록해 승인함으로 보냅니다."
-      />
+      <div class="assistant-log-inner">
+        <p v-if="dayLabel" class="log-day">{{ dayLabel }}</p>
 
-      <article v-for="entry in entries" :key="entry.id" :class="['log-entry', `is-${entry.kind}`]">
-        <template v-if="entry.kind === 'question'">
-          <p class="log-meta">
-            {{ entry.userName }} <span class="tabular-nums">{{ formatTime(entry.createdAt) }}</span>
+        <Message v-if="loadFailed" severity="error" size="small">
+          기록을 불러오지 못했습니다.
+          <Button label="다시 불러오기" text size="small" @click="load" />
+        </Message>
+        <EmptyState
+          v-else-if="!loading && entries.length === 0"
+          text="오늘 영업일 기준 운영 현황을 물어보십시오. 바꾸는 요청은 제안으로 등록해 승인함으로 보냅니다."
+        />
+
+        <article
+          v-for="entry in entries"
+          :key="entry.id"
+          :class="['log-entry', `is-${entry.kind}`]"
+        >
+          <p v-if="entry.kind !== 'pending'" class="log-meta tabular-nums">{{ metaText(entry) }}</p>
+          <p v-if="entry.kind === 'question'" class="log-question">{{ entry.content }}</p>
+          <p v-else-if="entry.kind === 'pending'" class="log-pending">
+            <i class="pi pi-spin pi-spinner" aria-hidden="true" /> 조회 중…
           </p>
-          <p class="log-question">{{ entry.content }}</p>
-        </template>
-        <p v-else-if="entry.kind === 'pending'" class="log-pending">조회 중…</p>
-        <AssistantAnswer v-else-if="entry.kind === 'answer'" :answer="entry.answer" />
-        <p v-else-if="entry.kind === 'note'" class="log-note">{{ entry.text }}</p>
-        <p v-else-if="entry.kind === 'error'" class="log-error">{{ entry.text }}</p>
-      </article>
+          <AssistantAnswer v-else-if="entry.kind === 'answer'" :answer="entry.answer" />
+          <p v-else-if="entry.kind === 'note'" class="log-note">{{ entry.text }}</p>
+          <p v-else-if="entry.kind === 'error'" class="log-error">{{ entry.text }}</p>
+        </article>
+      </div>
     </section>
 
     <form class="assistant-input" @submit.prevent="send">
       <div class="assistant-input-row">
         <Textarea
           v-model="draft"
-          rows="2"
+          rows="1"
           auto-resize
           :maxlength="MAX_LENGTH"
           :invalid="!!inputError"
@@ -172,7 +202,7 @@ onMounted(load)
       </div>
       <p v-if="inputError" class="assistant-input-error">{{ inputError }}</p>
       <p class="assistant-input-help">
-        이름·연락처 대신 예약번호로 물어보십시오.
+        <span>이름·연락처 대신 예약번호로 물어보십시오.</span>
         <span class="tabular-nums">{{ draft.length }} / 2,000</span>
       </p>
     </form>
@@ -193,44 +223,64 @@ onMounted(load)
   border-top: 1px solid var(--p-pms-line-section);
 }
 
+.assistant-log-inner {
+  max-width: 960px;
+  padding-bottom: 16px;
+}
+
+.log-day {
+  margin: 16px 0 4px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--p-pms-muted);
+}
+
 .log-entry {
-  padding: 14px 4px;
+  padding: 16px 0;
   border-bottom: 1px solid var(--p-pms-line-row);
 }
 
 .log-entry.is-question {
-  background: var(--p-pms-subtle);
+  padding-bottom: 12px;
 }
 
 .log-meta {
-  margin: 0 0 4px;
+  margin: 0 0 6px;
   font-size: 12px;
   color: var(--p-pms-muted);
 }
 
 .log-question {
   margin: 0;
+  font-size: 15px;
+  font-weight: 600;
   white-space: pre-wrap;
   color: var(--p-pms-strong);
 }
 
-.log-pending,
 .log-note {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--p-pms-text);
+}
+
+.log-pending {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin: 0;
   color: var(--p-pms-muted);
 }
 
-.log-note {
-  color: var(--p-pms-text);
-}
-
 .log-error {
   margin: 0;
+  font-size: 15px;
   color: var(--p-pms-danger);
 }
 
 .assistant-input {
-  padding-top: 12px;
+  padding-top: 16px;
   border-top: 1px solid var(--p-pms-line-section);
 }
 
@@ -238,15 +288,23 @@ onMounted(load)
   display: flex;
   align-items: flex-end;
   gap: 8px;
+  max-width: 960px;
 }
 
 .assistant-textarea {
   flex: 1;
+  min-height: 42px;
   max-height: 160px;
 }
 
+.assistant-input-row :deep(.p-button) {
+  height: 42px;
+  padding: 0 20px;
+}
+
 .assistant-input-error {
-  margin: 4px 0 0;
+  max-width: 960px;
+  margin: 6px 0 0;
   font-size: 13px;
   color: var(--p-pms-danger);
 }
@@ -254,7 +312,8 @@ onMounted(load)
 .assistant-input-help {
   display: flex;
   justify-content: space-between;
-  margin: 4px 0 0;
+  max-width: 960px;
+  margin: 6px 0 0;
   font-size: 12px;
   color: var(--p-pms-muted);
 }
