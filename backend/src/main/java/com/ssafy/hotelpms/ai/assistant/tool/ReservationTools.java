@@ -117,7 +117,7 @@ public class ReservationTools {
         ToolSupport.turn(context).add(new ToolOutput("findAvailability", AnswerTable.of(columns, tableRows),
                 rows.size(), List.of(new Condition("숙박일", range.from() + " ~ " + range.to())),
                 List.of(new Link("요금·재고에서 보기", "/inventory", Map.of()))));
-        
+
         return new AvailabilityResult(minAvailable, missing, rows);
     }
 

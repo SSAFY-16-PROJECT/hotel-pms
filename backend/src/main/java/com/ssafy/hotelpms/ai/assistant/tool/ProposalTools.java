@@ -123,7 +123,7 @@ public class ProposalTools {
                 .orElseThrow(() -> new ToolInputException(
                         "%s호에 오늘 묵는 손님이 없습니다. 예약번호로 알려 주십시오.".formatted(room.getRoomNo())));
     }
-    
+
     private static String roomNoOrNull(String roomNo) {
         if (roomNo == null || roomNo.isBlank()) {
             return null;
