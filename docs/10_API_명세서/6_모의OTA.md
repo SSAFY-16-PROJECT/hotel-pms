@@ -28,7 +28,7 @@
 ## 6.1 숙소 검색
 
 ### OT-01 숙소 검색
-`GET /api/search` · 계획
+`GET /api/search` · 2차
 
 - 화면: OTA-01 · 권한: 로그인 없음 · 담당: 정기주
 - 근거: FR-A5-01, FR-A5-02, FR-A5-06, D-34, D-35, UC-06 1~2
@@ -120,7 +120,7 @@
 ## 6.2 예약
 
 ### OT-02 예약하기
-`POST /api/bookings` · 계획
+`POST /api/bookings` · 구현됨
 
 - 화면: OTA-01 (16) 결제하기 · 권한: 로그인 없음 · 담당: 정기주
 - 근거: FR-A5-01, FR-A5-03, FR-A5-07, FR-A5-08, BR-04, D-30, D-35, UC-06 3~5
@@ -181,7 +181,7 @@
 - 요청 키(Idempotency-Key)는 받지 않는다. 결제하기 버튼의 loading으로 두 번 누름을 막는다
 
 ### OT-03 예약 조회
-`GET /api/bookings/{otaReservationNo}` · 계획
+`GET /api/bookings/{otaReservationNo}` · 구현됨
 
 - 화면: OTA-02, OTA-P01 열 때, OTA-P02 열 때 · 권한: 로그인 없음 · 담당: 정기주
 - 근거: FR-A5-01, UC-06 4
@@ -218,7 +218,7 @@
 오류: 404 C003 "예약을 찾을 수 없어요." 없는 예약번호
 
 ### OT-04 예약 내역
-`GET /api/bookings` · 계획
+`GET /api/bookings` · 2차
 
 - 화면: OTA-03 · 권한: 로그인 없음 · 담당: 정기주
 - 근거: FR-A5-05, D-19, F-16, F-18
@@ -257,7 +257,7 @@
 규칙: "변경"·"취소" 버튼은 status가 CONFIRMED이고 checkOut이 오늘보다 뒤일 때만 보인다
 
 ### OT-05 변경 금액 계산
-`GET /api/bookings/{otaReservationNo}/change-quote` · 계획
+`GET /api/bookings/{otaReservationNo}/change-quote` · 2차
 
 - 화면: OTA-P01 (1) 일정·인원 변경 · 권한: 로그인 없음 · 담당: 정기주
 - 근거: FR-A5-08, D-34, D-35
@@ -307,7 +307,7 @@
 규칙: 읽기만 한다. 화면 표시: closedDates가 있으면 "그 날짜는 예약이 마감됐어요", minStayMet = false면 "{minStay}박 이상 예약할 수 있어요"
 
 ### OT-06 예약 변경
-`PUT /api/bookings/{otaReservationNo}` · 계획
+`PUT /api/bookings/{otaReservationNo}` · 2차
 
 - 화면: OTA-P01 (3) 변경하기 (OTA-03, OTA-04에서 엶) · 권한: 로그인 없음 · 담당: 정기주
 - 근거: FR-A5-05, FR-A5-08, D-19, D-35, UC-08 1, 1a
@@ -364,7 +364,7 @@
 - 성공하면 화면은 토스트 "예약을 바꿨어요" 뒤 OT-04를 다시 부른다
 
 ### OT-07 취소 환불액 계산
-`GET /api/bookings/{otaReservationNo}/cancel-quote` · 계획
+`GET /api/bookings/{otaReservationNo}/cancel-quote` · 2차
 
 - 화면: OTA-P02 열 때, (3) 취소 사유 바꿀 때 · 권한: 로그인 없음 · 담당: 정기주
 - 근거: BR-17 ②③④, FR-A5-05, D-49
@@ -406,7 +406,7 @@
 규칙: 읽기만 한다. 금액은 손님 안내용이다. PMS는 통보를 받아 자기 규칙(BR-17)으로 위약금·환불을 기록한다
 
 ### OT-08 예약 취소
-`POST /api/bookings/{otaReservationNo}/cancel` · 계획
+`POST /api/bookings/{otaReservationNo}/cancel` · 구현됨
 
 - 화면: OTA-P02 (2) 예약 취소 (OTA-03, OTA-04에서 엶) · 권한: 로그인 없음 · 담당: 정기주
 - 근거: FR-A5-05, BR-17, D-19, D-49, UC-08 1, 1a
@@ -513,8 +513,19 @@ API가 아니라 OT-02, OT-06, OT-08, OT-15가 남긴 통보를 PMS로 보내는
 | 순서 뒤바뀜(보류) | OT-10 다음 신규 통보 잡아 두기 → OT-02 예약 → 그 예약 OT-06 변경(PMS 202 보류) → 잡아 둔 행 OT-14 보내기 → PMS가 신규 뒤 보류 변경을 처리 |
 | 호텔 사정 취소 | 로그 행 ⋯ 취소 → OTA-P02에서 사유 "호텔 사정" → OT-07, OT-08 |
 
+1차 구현 (12/22, WBS 4.6)
+
+- 화면은 `ota-frontend` 대신 mock-ota 정적 페이지 한 장(`http://localhost:8081/`, `static/index.html`). 예약 보내기, 같은 메시지 다시 보내기, 동시 N건, 보낸 메시지 로그, 메시지 내용 보기, 로그 행에서 손님 요청·호텔 사정 취소
+- 구현: OT-02, OT-03, OT-08, OT-09(조회만), OT-11, OT-12, OT-13, OT-15, OT-17. 2차: OT-01, OT-04~07, OT-10, OT-14, OT-18. OT-16은 재고 전송(4.5)과 함께
+- 예약(OT-02)은 남은 수·판매 중지·최소 숙박을 확인하지 않는다. 4.5 전이라 `ota.ari`가 비어 있기 때문이다. 그래서 재고 검사 끄기 없이 동시 예약만으로 PMS 오버부킹을 만든다. 동시 예약의 soldOut은 늘 0
+- 박별 금액은 그날 `ari.rate`, 행이 없으면 `ota.fallback-rates`(PMS 시드 기본 요금 STD 120,000, SUP 150,000, DLX 200,000, STE 350,000. 환불 불가는 0.9배 천 원 반올림). ari 행이 있으면 available − 1(0 아래로 안 내림), 취소하면 오늘 이후 날짜 + 1
+- 서명 키 설정값 `ota.pms.signing-key`, 환경변수 `CHANNEL_SIGNING_SECRET`, 기본값은 PMS와 같은 `local-channel-secret`
+- 전송 작업자(6.3)는 `ota.sender.enabled`로 끈다(테스트용). 연결 실패의 error는 예외 이름만 남긴다
+- PMS 수신에 보류가 없어(3장 CH-21 1차) 422 문구를 코드로 나눈다: H002 "422 · 매핑 없음", H019 "422 · 원 예약 없음", H011 "422 · 확인 필요(투숙 중)"
+- 같은 메시지에 앞서 2xx를 받은 적이 있으면 200 응답을 "200 · 중복, 같은 결과"로 보인다(PMS는 처음 응답을 그대로 돌려줌)
+
 ### OT-09 콘솔 설정 조회
-`GET /api/console/settings` · 계획
+`GET /api/console/settings` · 구현됨
 
 - 화면: OTA-04 (2) (3) (4) (17), 순서 뒤바뀜 장면 · 권한: 로그인 없음 · 담당: 정기주
 - 근거: FR-A5-04, FR-A5-05, FR-A5-07, D-01, D-35
@@ -542,7 +553,7 @@ API가 아니라 OT-02, OT-06, OT-08, OT-15가 남긴 통보를 PMS로 보내는
 ```
 
 ### OT-10 콘솔 설정 바꾸기
-`PATCH /api/console/settings` · 계획
+`PATCH /api/console/settings` · 2차
 
 - 화면: OTA-04 (3) 예약 방식, (4) PMS 응답, (17) 재고 검사 끄기, 순서 뒤바뀜 장면 · 권한: 로그인 없음 · 담당: 정기주
 - 근거: FR-A5-05, FR-A5-07, D-35
@@ -567,7 +578,7 @@ API가 아니라 OT-02, OT-06, OT-08, OT-15가 남긴 통보를 PMS로 보내는
 - holdNextNew가 true면 다음 신규(NEW) 통보 한 건을 HELD로 만들고 false로 돌아간다
 
 ### OT-11 보낸 메시지 로그
-`GET /api/console/messages` · 계획
+`GET /api/console/messages` · 구현됨
 
 - 화면: OTA-04 (10) (11) (12), OTA-02 (2)에서 올 때 그 예약 행 강조 · 권한: 로그인 없음 · 담당: 정기주
 - 근거: FR-A5-03, FR-A5-05, D-35, F-15
@@ -631,7 +642,7 @@ resultLabel
 규칙: 읽기만 한다. 행을 누르면 화면이 messageId를 (5) 메시지 ID 칸에 채운다
 
 ### OT-12 메시지 내용 보기
-`GET /api/console/messages/{messageId}` · 계획
+`GET /api/console/messages/{messageId}` · 구현됨
 
 - 화면: OTA-04 (10) ⋯ "내용 보기(JSON)" · 권한: 로그인 없음 · 담당: 정기주
 - 근거: FR-A5-05
@@ -668,7 +679,7 @@ resultLabel
 오류: 404 C003 "메시지를 찾을 수 없어요."
 
 ### OT-13 같은 메시지 다시 보내기
-`POST /api/console/messages/{messageId}/resend` · 계획
+`POST /api/console/messages/{messageId}/resend` · 구현됨
 
 - 화면: OTA-04 (5) 메시지 ID, (6) 다시 보내기 · 권한: 로그인 없음 · 담당: 정기주
 - 근거: FR-A5-05, NFR-02, BR-08, FR-A6-02
@@ -702,7 +713,7 @@ resultLabel
 - HELD 메시지도 보낼 수 있다. 이때는 OT-14와 같이 SENT 처리한다
 
 ### OT-14 잡아 둔 메시지 보내기
-`POST /api/console/messages/{messageId}/release` · 계획
+`POST /api/console/messages/{messageId}/release` · 2차
 
 - 화면: OTA-04 (10) 잡아 둔 행 ⋯ "보내기"(순서 뒤바뀜 장면, 제안) · 권한: 로그인 없음 · 담당: 정기주
 - 근거: FR-A6-05, UC-08 3a
@@ -725,7 +736,7 @@ resultLabel
 규칙: 바로 보낸다. 2xx면 SENT, 아니면 RETRY_WAIT(attempts 1, 다음 시각은 6.3 간격)로 바꿔 작업자에게 넘긴다
 
 ### OT-15 동시 예약
-`POST /api/console/concurrent-bookings` · 계획
+`POST /api/console/concurrent-bookings` · 구현됨
 
 - 화면: OTA-04 (7) 건수, (8) 상품·날짜, (9) "N건 동시 예약" · 권한: 로그인 없음 · 담당: 정기주
 - 근거: FR-A5-05, FR-A5-07, BR-09, FR-A8-04, UC-07 6a
@@ -814,7 +825,7 @@ resultLabel
 - NFR-03(5초) 확인: PMS CHN-03의 보낸 시각과 receivedAt을 비교한다
 
 ### OT-17 상품 목록
-`GET /api/console/products` · 계획
+`GET /api/console/products` · 구현됨
 
 - 화면: OTA-04 (15) (16), (8) 상품 선택지 · 권한: 로그인 없음 · 담당: 정기주
 - 근거: FR-A5-06, FR-A10-02, D-50
@@ -848,7 +859,7 @@ resultLabel
 규칙: 판매 중·비활성은 3장의 CONTENT_UPSERT·ARI_UPDATE 처리가 정한다. 이 화면은 바꾸지 않는다(강제 활성만 OT-18)
 
 ### OT-18 강제 활성
-`POST /api/console/products/{productCode}/force-activate` · 계획
+`POST /api/console/products/{productCode}/force-activate` · 2차
 
 - 화면: OTA-04 (16) 미매핑 상품 행 메뉴 "강제 활성"(제안) · 권한: 로그인 없음 · 담당: 정기주
 - 근거: FR-A6-03, FR-C4-04, D-50

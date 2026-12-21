@@ -292,34 +292,34 @@
 
 | ID | 이름 | 메서드와 경로 | 화면 | 담당 | 상태 |
 | --- | --- | --- | --- | --- | --- |
-| [OT-01](6_모의OTA.md#ot-01-숙소-검색) | 숙소 검색 | `GET /api/search` | OTA-01 | 정기주 | 계획 |
+| [OT-01](6_모의OTA.md#ot-01-숙소-검색) | 숙소 검색 | `GET /api/search` | OTA-01 | 정기주 | 2차 |
 
 **6.2 예약**
 
 | ID | 이름 | 메서드와 경로 | 화면 | 담당 | 상태 |
 | --- | --- | --- | --- | --- | --- |
-| [OT-02](6_모의OTA.md#ot-02-예약하기) | 예약하기 | `POST /api/bookings` | OTA-01 | 정기주 | 계획 |
-| [OT-03](6_모의OTA.md#ot-03-예약-조회) | 예약 조회 | `GET /api/bookings/{otaReservationNo}` | OTA-02, OTA-P01, OTA-P02 | 정기주 | 계획 |
-| [OT-04](6_모의OTA.md#ot-04-예약-내역) | 예약 내역 | `GET /api/bookings` | OTA-03 | 정기주 | 계획 |
-| [OT-05](6_모의OTA.md#ot-05-변경-금액-계산) | 변경 금액 계산 | `GET /api/bookings/{otaReservationNo}/change-quote` | OTA-P01 | 정기주 | 계획 |
-| [OT-06](6_모의OTA.md#ot-06-예약-변경) | 예약 변경 | `PUT /api/bookings/{otaReservationNo}` | OTA-P01, OTA-04 | 정기주 | 계획 |
-| [OT-07](6_모의OTA.md#ot-07-취소-환불액-계산) | 취소 환불액 계산 | `GET /api/bookings/{otaReservationNo}/cancel-quote` | OTA-P02 | 정기주 | 계획 |
-| [OT-08](6_모의OTA.md#ot-08-예약-취소) | 예약 취소 | `POST /api/bookings/{otaReservationNo}/cancel` | OTA-P02 | 정기주 | 계획 |
+| [OT-02](6_모의OTA.md#ot-02-예약하기) | 예약하기 | `POST /api/bookings` | OTA-01 | 정기주 | 구현됨 |
+| [OT-03](6_모의OTA.md#ot-03-예약-조회) | 예약 조회 | `GET /api/bookings/{otaReservationNo}` | OTA-02, OTA-P01, OTA-P02 | 정기주 | 구현됨 |
+| [OT-04](6_모의OTA.md#ot-04-예약-내역) | 예약 내역 | `GET /api/bookings` | OTA-03 | 정기주 | 2차 |
+| [OT-05](6_모의OTA.md#ot-05-변경-금액-계산) | 변경 금액 계산 | `GET /api/bookings/{otaReservationNo}/change-quote` | OTA-P01 | 정기주 | 2차 |
+| [OT-06](6_모의OTA.md#ot-06-예약-변경) | 예약 변경 | `PUT /api/bookings/{otaReservationNo}` | OTA-P01, OTA-04 | 정기주 | 2차 |
+| [OT-07](6_모의OTA.md#ot-07-취소-환불액-계산) | 취소 환불액 계산 | `GET /api/bookings/{otaReservationNo}/cancel-quote` | OTA-P02 | 정기주 | 2차 |
+| [OT-08](6_모의OTA.md#ot-08-예약-취소) | 예약 취소 | `POST /api/bookings/{otaReservationNo}/cancel` | OTA-P02 | 정기주 | 구현됨 |
 
 **6.4 데모 콘솔**
 
 | ID | 이름 | 메서드와 경로 | 화면 | 담당 | 상태 |
 | --- | --- | --- | --- | --- | --- |
-| [OT-09](6_모의OTA.md#ot-09-콘솔-설정-조회) | 콘솔 설정 조회 | `GET /api/console/settings` | OTA-04 | 정기주 | 계획 |
-| [OT-10](6_모의OTA.md#ot-10-콘솔-설정-바꾸기) | 콘솔 설정 바꾸기 | `PATCH /api/console/settings` | OTA-04 | 정기주 | 계획 |
-| [OT-11](6_모의OTA.md#ot-11-보낸-메시지-로그) | 보낸 메시지 로그 | `GET /api/console/messages` | OTA-04 | 정기주 | 계획 |
-| [OT-12](6_모의OTA.md#ot-12-메시지-내용-보기) | 메시지 내용 보기 | `GET /api/console/messages/{messageId}` | OTA-04 | 정기주 | 계획 |
-| [OT-13](6_모의OTA.md#ot-13-같은-메시지-다시-보내기) | 같은 메시지 다시 보내기 | `POST /api/console/messages/{messageId}/resend` | OTA-04 | 정기주 | 계획 |
-| [OT-14](6_모의OTA.md#ot-14-잡아-둔-메시지-보내기) | 잡아 둔 메시지 보내기 | `POST /api/console/messages/{messageId}/release` | OTA-04 | 정기주 | 계획 |
-| [OT-15](6_모의OTA.md#ot-15-동시-예약) | 동시 예약 | `POST /api/console/concurrent-bookings` | OTA-04 | 정기주 | 계획 |
+| [OT-09](6_모의OTA.md#ot-09-콘솔-설정-조회) | 콘솔 설정 조회 | `GET /api/console/settings` | OTA-04 | 정기주 | 구현됨 |
+| [OT-10](6_모의OTA.md#ot-10-콘솔-설정-바꾸기) | 콘솔 설정 바꾸기 | `PATCH /api/console/settings` | OTA-04 | 정기주 | 2차 |
+| [OT-11](6_모의OTA.md#ot-11-보낸-메시지-로그) | 보낸 메시지 로그 | `GET /api/console/messages` | OTA-04 | 정기주 | 구현됨 |
+| [OT-12](6_모의OTA.md#ot-12-메시지-내용-보기) | 메시지 내용 보기 | `GET /api/console/messages/{messageId}` | OTA-04 | 정기주 | 구현됨 |
+| [OT-13](6_모의OTA.md#ot-13-같은-메시지-다시-보내기) | 같은 메시지 다시 보내기 | `POST /api/console/messages/{messageId}/resend` | OTA-04 | 정기주 | 구현됨 |
+| [OT-14](6_모의OTA.md#ot-14-잡아-둔-메시지-보내기) | 잡아 둔 메시지 보내기 | `POST /api/console/messages/{messageId}/release` | OTA-04 | 정기주 | 2차 |
+| [OT-15](6_모의OTA.md#ot-15-동시-예약) | 동시 예약 | `POST /api/console/concurrent-bookings` | OTA-04 | 정기주 | 구현됨 |
 | [OT-16](6_모의OTA.md#ot-16-받은-재고요금-로그) | 받은 재고·요금 로그 | `GET /api/console/ari-log` | OTA-04 | 정기주 | 계획 |
-| [OT-17](6_모의OTA.md#ot-17-상품-목록) | 상품 목록 | `GET /api/console/products` | OTA-04 | 정기주 | 계획 |
-| [OT-18](6_모의OTA.md#ot-18-강제-활성) | 강제 활성 | `POST /api/console/products/{productCode}/force-activate` | OTA-04 | 정기주 | 계획 |
+| [OT-17](6_모의OTA.md#ot-17-상품-목록) | 상품 목록 | `GET /api/console/products` | OTA-04 | 정기주 | 구현됨 |
+| [OT-18](6_모의OTA.md#ot-18-강제-활성) | 강제 활성 | `POST /api/console/products/{productCode}/force-activate` | OTA-04 | 정기주 | 2차 |
 
 ---
 
@@ -481,7 +481,7 @@
 
 ERD(03)와 마이그레이션
 
-- 모의 OTA V2 마이그레이션(6장): `ota.booking`에 생성·수정·취소 시각, `cancel_reason`, status CHECK. `ota.outbound_message`에 status CHECK(PENDING, HELD, SENT, RETRY_WAIT, FAILED), `created_at`. `ota.product`에 `force_activated_at`. 새 테이블 `ota.outbound_log`, `ota.inbound_log`
+- 모의 OTA V2 마이그레이션(6장): `ota.booking`에 생성·수정·취소 시각, `cancel_reason`, status CHECK. `ota.outbound_message`에 status CHECK(PENDING, HELD, SENT, RETRY_WAIT, FAILED), `created_at`. `ota.product`에 `force_activated_at`. 새 테이블 `ota.outbound_log`, `ota.inbound_log`. 12/22 V2에 booking·outbound_message 추가 컬럼과 `outbound_log`만 넣음. `force_activated_at`, `inbound_log`는 쓰는 기능(OT-18, OT-16)과 함께
 - `ai_proposal.target_type` 값: RESERVATION, HOUSEKEEPING_TASK, ROOM. 요청한 사람은 `payload.requestedBy`(컬럼을 둘지 정할 것)
 - `ai_proposal.apply_result`를 "처리 결과"로 넓혀 거절 사유도 쓴다
 - "오늘을 포함하는 유효 배정"으로는 오늘 출발(퇴실 지연) 방이 빈 방으로 보인다. 오늘 출발이면 `end_date` = 영업일인 배정도 본다(4.8)
