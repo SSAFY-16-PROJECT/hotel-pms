@@ -41,6 +41,8 @@ spring:
 pms:
   guest:
     ota-temp-email-domain: guest.staylink.test
+  channel:
+    signing-secret: ${CHANNEL_SIGNING_SECRET:local-channel-secret}
   housekeeping:
     minutes-per-task: 30
   ai:

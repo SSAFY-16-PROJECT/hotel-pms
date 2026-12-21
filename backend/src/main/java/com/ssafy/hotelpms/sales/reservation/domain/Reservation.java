@@ -162,6 +162,11 @@ public class Reservation {
         this.updatedAt = at;
     }
 
+    public void updateOtaRevision(int revision, OffsetDateTime at) {
+        this.otaRevision = revision;
+        this.updatedAt = at;
+    }
+
     public boolean isUpgraded() {
         return roomTypeId != bookedRoomTypeId;
     }
@@ -195,6 +200,52 @@ public class Reservation {
         reservation.createdBy = input.createdBy();
         reservation.createdAt = OffsetDateTime.now();
         return reservation;
+    }
+
+    public static Reservation createOta(NewOtaReservation input) {
+        Reservation reservation = new Reservation();
+        reservation.reservationNo = input.reservationNo();
+        reservation.guestId = input.guestId();
+        reservation.bookedGuestName = input.bookedGuestName();
+        reservation.bookedRoomTypeId = input.roomTypeId();
+        reservation.roomTypeId = input.roomTypeId();
+        reservation.ratePlanId = input.ratePlanId();
+        reservation.checkInDate = input.checkInDate();
+        reservation.checkOutDate = input.checkOutDate();
+        reservation.adults = (short) input.adults();
+        reservation.children = (short) input.children();
+        reservation.source = ReservationSource.MOCK_OTA;
+        reservation.otaReservationNo = input.otaReservationNo();
+        reservation.otaRevision = input.otaRevision();
+        reservation.specialRequest = input.specialRequest();
+        reservation.eta = input.eta();
+        reservation.cancelPolicy = input.cancelPolicy();
+        reservation.freeCancelDays = input.freeCancelDays();
+        reservation.totalAmount = input.totalAmount();
+        reservation.commissionAmount = input.commissionAmount();
+        reservation.status = ReservationStatus.CONFIRMED;
+        reservation.createdAt = OffsetDateTime.now();
+        return reservation;
+    }
+
+    public record NewOtaReservation(
+            String reservationNo,
+            long guestId,
+            String bookedGuestName,
+            long roomTypeId,
+            long ratePlanId,
+            LocalDate checkInDate,
+            LocalDate checkOutDate,
+            int adults,
+            int children,
+            String otaReservationNo,
+            int otaRevision,
+            String specialRequest,
+            LocalTime eta,
+            CancelPolicy cancelPolicy,
+            Short freeCancelDays,
+            long totalAmount,
+            long commissionAmount) {
     }
 
     public record NewFrontReservation(

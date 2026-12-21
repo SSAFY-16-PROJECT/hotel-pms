@@ -56,12 +56,15 @@ class CommonApiTest {
 
     @BeforeEach
     void setUp() {
-        jdbcTemplate.update("DELETE FROM app_user WHERE login_id IN ('admin', 'hk1', 'retired', 'system')");
+        jdbcTemplate.update("DELETE FROM app_user WHERE login_id IN ('admin', 'hk1', 'retired')");
         String hash = passwordEncoder.encode(PASSWORD);
         insertUser("admin", hash, "관리자", "ADMIN", true);
         insertUser("hk1", hash, "청소 담당", "HOUSEKEEPING", true);
         insertUser("retired", hash, "퇴사자", "ADMIN", false);
-        insertUser("system", null, "시스템", "SYSTEM", true);
+        jdbcTemplate.update("""
+                INSERT INTO app_user (login_id, password_hash, name, role, active)
+                VALUES ('system', NULL, '시스템', 'SYSTEM', true) ON CONFLICT (login_id) DO NOTHING
+                """);
     }
 
     @Test

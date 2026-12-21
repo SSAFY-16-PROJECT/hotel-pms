@@ -104,6 +104,38 @@ public class ReservationCancelService {
                 quote.refundMethod());
     }
 
+    @Transactional
+    public CancelQuoteResponse cancelFromOta(Reservation reservation, boolean hotelFault, String reason,
+            long actorId) {
+        OffsetDateTime now = OffsetDateTime.now(CancelDeadline.SEOUL);
+        CancelQuoteResponse quote = quoteOf(reservation, hotelFault, now);
+        LocalDate businessDate = hotelSettingService.get().currentBusinessDate();
+        long id = reservation.getId();
+        String before = reservation.getStatus().name();
+        reservation.cancel(reason, now);
+        reservationRepository.flush();
+
+        List<LocalDate> dates = reservation.getCheckInDate().datesUntil(reservation.getCheckOutDate()).toList();
+        inventoryJdbcRepository.lockRows(reservation.getRoomTypeId(), dates);
+        inventoryJdbcRepository.addSold(reservation.getRoomTypeId(), dates, -1);
+
+        reservationEventContract.handle(new ReservationEvent(EventType.CANCELLED, id, reservation.getRoomTypeId(),
+                reservation.getCheckInDate(), reservation.getCheckOutDate(), businessDate, actorId));
+        folioContract.settleAndClose(new SettleCommand(id, PENALTY_CODE, quote.penaltyAmount(),
+                quote.refundAmount(), quote.refundMethod(), businessDate, actorId));
+
+        Map<String, Object> after = new LinkedHashMap<>();
+        after.put("status", reservation.getStatus().name());
+        after.put("otaRevision", reservation.getOtaRevision());
+        after.put("penaltyAmount", quote.penaltyAmount());
+        after.put("refundAmount", quote.refundAmount());
+        after.put("refundMethod", quote.refundMethod());
+        AuditAction action = hotelFault ? AuditAction.CANCEL_HOTEL_FAULT : AuditAction.STATUS_CHANGE;
+        auditLogService.record(new AuditEntry(AuditActor.ota(), action, AUDIT_TARGET, id,
+                Map.of("status", before), after, reason));
+        return quote;
+    }
+
     private CancelQuoteResponse quoteOf(Reservation reservation, boolean hotelFault, OffsetDateTime now) {
         FolioSummary folio = folioContract.findFolioSummary(reservation.getId())
                 .orElseThrow(() -> new IllegalStateException("폴리오가 없습니다: reservationId=" + reservation.getId()));
