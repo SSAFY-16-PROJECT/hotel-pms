@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BooleanSupplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -302,6 +303,29 @@ class LlmToolGatewayTest {
     }
 
     @Test
+    @DisplayName("멈춤 조건이 참이 되면 도구 실행 뒤 LLM을 다시 부르지 않고 STOPPED")
+    void stopsWhenConditionHolds() {
+        respond(toolCalls(toolCall("rooms", "{\"floor\":9}")), answer(ANSWER_JSON));
+
+        ToolChatResult<Answer> result = gateway.chat(stopping(() -> tools.roomCalls.get() > 0));
+
+        assertThat(result.outcome()).isEqualTo(Outcome.STOPPED);
+        assertThat(result.toolCallCount()).isEqualTo(1);
+        verify(chatModel, times(1)).call(any(Prompt.class));
+    }
+
+    @Test
+    @DisplayName("멈춤 조건이 거짓이면 도구 결과를 붙여 계속 부른다")
+    void continuesWhenConditionFails() {
+        respond(toolCalls(toolCall("broken", "{}")), answer(ANSWER_JSON));
+
+        ToolChatResult<Answer> result = gateway.chat(stopping(() -> false));
+
+        assertThat(result.outcome()).isEqualTo(Outcome.OK);
+        verify(chatModel, times(2)).call(any(Prompt.class));
+    }
+
+    @Test
     @DisplayName("returnDirect 도구를 실행하면 LLM을 다시 부르지 않고 STOPPED")
     void returnsDirectAfterProposalTool() {
         respond(toolCalls(toolCall("propose", "{}")), answer(ANSWER_JSON));
@@ -366,6 +390,11 @@ class LlmToolGatewayTest {
 
     private ToolChatCall<Answer> call(String user, UUID batchId) {
         return call(user, batchId, clock.instant().plusSeconds(30));
+    }
+
+    private ToolChatCall<Answer> stopping(BooleanSupplier stop) {
+        return new ToolChatCall<>("AI-3", SYSTEM, List.of(), QUESTION, Arrays.asList(ToolCallbacks.from(tools)),
+                Map.of(), Answer.class, 500, clock.instant().plusSeconds(30), null, 7L, stop);
     }
 
     private ToolChatCall<Answer> call(String user, UUID batchId, Instant deadline) {
