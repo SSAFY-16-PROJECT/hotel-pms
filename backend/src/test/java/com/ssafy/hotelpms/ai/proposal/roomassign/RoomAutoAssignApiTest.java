@@ -9,6 +9,10 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -33,24 +37,38 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
+import org.mockito.ArgumentCaptor;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.ai.chat.messages.AssistantMessage;
+import org.springframework.ai.chat.model.ChatModel;
+import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.chat.model.Generation;
+import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import tools.jackson.databind.json.JsonMapper;
 
+// LLM은 고정 응답(ChatModel 목). 키를 넣어 LLM 모듈을 켜되 실제 GMS는 부르지 않는다
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
+@TestPropertySource(properties = "spring.ai.openai.api-key=test-key")
 class RoomAutoAssignApiTest {
+
+    private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private static final LocalDate DEC_06 = BUSINESS_DATE.plusDays(2);
 
@@ -62,6 +80,9 @@ class RoomAutoAssignApiTest {
 
     @MockitoSpyBean
     SalesContractStub salesContract;
+
+    @MockitoBean
+    ChatModel chatModel;
 
     RoomAutoAssignTestData data;
     MockHttpSession admin;
@@ -79,6 +100,9 @@ class RoomAutoAssignApiTest {
         bookings = new ConcurrentHashMap<>();
         revisitGuests = new HashSet<>();
         remainingByType = new HashMap<>();
+        jdbcTemplate.update("DELETE FROM ai_call_log");
+        // 따로 정하지 않은 테스트는 LLM이 늘 실패: 1회 다시 보낸 뒤 규칙 결과로 물러남(FR-AI-06)
+        when(chatModel.call(any(Prompt.class))).thenThrow(new IllegalStateException("GMS unavailable"));
 
         doAnswer(invocation -> bookings.values().stream()
                 .filter(booking -> booking.checkIn().equals(invocation.getArgument(0)))
@@ -162,7 +186,7 @@ class RoomAutoAssignApiTest {
                 .andExpect(jsonPath("$.data.upgradeCount").value(0))
                 .andExpect(jsonPath("$.data.expiredCount").value(0))
                 .andExpect(jsonPath("$.data.unassignable").isEmpty())
-                // 해석기는 LLM 모듈(#36) 전까지 요청이 있으면 실패로 물러남
+                // LLM이 실패하면 요청이 있는 예약은 해석 실패로 물러남
                 .andExpect(jsonPath("$.data.preferenceParsed").value(false))
                 .andReturn().getResponse().getContentAsString();
         String batchId = JsonPath.read(body, "$.data.batchId");
@@ -318,6 +342,116 @@ class RoomAutoAssignApiTest {
 
         mockMvc.perform(post("/api/ai/room-assignments").session(housekeeper))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("LLM이 요청을 선호 태그로 풀면 맞는 호실을 고르고, LLM이 쓴 한 줄을 이유로 저장한다(FR-AI1-02, 06)")
+    void llmInterpretsAndExplains() throws Exception {
+        data.room("7901", STD, "CLEAN", "{HIGH_FLOOR,FAR_ELEVATOR}");
+        data.room("7101", STD, "CLEAN", "{LOW_FLOOR,NEAR_ELEVATOR}");
+        Booking quiet = booking(STD, BUSINESS_DATE, DEC_06, "조용한 방 부탁, 늦으면 010-1234-5678", null,
+                "CONFIRMED");
+        Booking plain = booking(STD, BUSINESS_DATE, DEC_06, null, null, "CONFIRMED");
+        llmAnswers(id -> id == quiet.reservationId() ? List.of("HIGH_FLOOR", "FAR_ELEVATOR", "AWAY_FROM_ROAD")
+                : List.of(), row -> "요청 반영 → " + row.get("room"));
+
+        String body = run()
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.createdCount").value(2))
+                .andExpect(jsonPath("$.data.preferenceParsed").value(true))
+                .andReturn().getResponse().getContentAsString();
+        String batchId = JsonPath.read(body, "$.data.batchId");
+
+        assertThat(JsonPath.<String>read(payloadOf(quiet.reservationId()), "$.rooms[0].roomNo")).isEqualTo("7901");
+        assertThat(JsonPath.<Boolean>read(payloadOf(quiet.reservationId()), "$.preferenceParsed")).isTrue();
+        assertThat(reasonOf(quiet.reservationId())).isEqualTo("요청 반영 → 79층 7901호");
+        assertThat(reasonOf(plain.reservationId())).isEqualTo("요청 반영 → 71층 7101호");
+
+        // 해석은 요청 글이 있는 예약만, 가린 값으로(BR-12)
+        ArgumentCaptor<Prompt> prompts = ArgumentCaptor.forClass(Prompt.class);
+        verify(chatModel, times(2)).call(prompts.capture());
+        String interpretInput = prompts.getAllValues().getFirst().getUserMessage().getText();
+        assertThat(interpretInput).contains("[연락처]").contains(String.valueOf(quiet.reservationId()))
+                .doesNotContain(String.valueOf(plain.reservationId()));
+
+        // 호출마다 기록: 기능, 모델, 묶음, 요청한 관리자. 이름·전화는 남지 않음(FR-AI-05)
+        List<Map<String, Object>> logs = jdbcTemplate.queryForList("""
+                SELECT feature, model, success, cached, batch_id::text AS batch_id, created_by, input_summary
+                FROM ai_call_log ORDER BY id
+                """);
+        assertThat(logs).hasSize(2).allSatisfy(log -> {
+            assertThat(log.get("feature")).isEqualTo("AI-1");
+            assertThat(log.get("model")).isEqualTo("gpt-5.6-sol");
+            assertThat(log.get("success")).isEqualTo(true);
+            assertThat(log.get("cached")).isEqualTo(false);
+            assertThat(log.get("batch_id")).isEqualTo(batchId);
+            assertThat(log.get("created_by")).isEqualTo(adminId);
+            assertThat((String) log.get("input_summary")).doesNotContain("010-1234").doesNotContain("자동");
+        });
+    }
+
+    @Test
+    @DisplayName("LLM 이유가 배정 호실을 적지 않으면 그 예약은 정형 문장을 쓴다")
+    void invalidLlmReasonFallsBack() throws Exception {
+        data.room("7901", STD, "CLEAN", "{HIGH_FLOOR,FAR_ELEVATOR}");
+        Booking quiet = booking(STD, BUSINESS_DATE, DEC_06, "조용한 방", null, "CONFIRMED");
+        llmAnswers(id -> List.of("HIGH_FLOOR", "FAR_ELEVATOR"), row -> "조용하고 좋은 방입니다");
+
+        run().andExpect(status().isOk()).andExpect(jsonPath("$.data.preferenceParsed").value(true));
+
+        assertThat(reasonOf(quiet.reservationId())).isEqualTo("고층·엘리베이터 원거리 요청 → 79층 7901호, 청소 완료");
+    }
+
+    @Test
+    @DisplayName("LLM이 실패하면 1회 다시 보낸 뒤 규칙 결과로 제안하고, 실패한 호출도 모두 기록한다(FR-AI-06)")
+    void llmFailureFallsBack() throws Exception {
+        data.room("7901", STD, "CLEAN", "{}");
+        Booking target = booking(STD, BUSINESS_DATE, DEC_06, "고층 부탁", null, "CONFIRMED");
+
+        run().andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.createdCount").value(1))
+                .andExpect(jsonPath("$.data.preferenceParsed").value(false));
+
+        assertThat(reasonOf(target.reservationId())).isEqualTo(RoomAssignReasons.PARSE_FAILED
+                + ". 선호 없음 → 79층 7901호, 청소 완료");
+        // 해석 2번 + 이유 2번
+        verify(chatModel, times(4)).call(any(Prompt.class));
+        assertThat(jdbcTemplate.queryForList("SELECT success FROM ai_call_log", Boolean.class))
+                .hasSize(4).containsOnly(false);
+    }
+
+    @Test
+    @DisplayName("하루 호출 상한에 닿았으면 LLM을 부르지 않고 규칙 결과로 제안한다(FR-AI-08)")
+    void dailyLimitSkipsLlm() throws Exception {
+        jdbcTemplate.update("""
+                INSERT INTO ai_call_log (feature, model, success, cached, created_at)
+                SELECT 'AI-3', 'gpt-4.1', true, false, now() FROM generate_series(1, 300)
+                """);
+        data.room("7901", STD, "CLEAN", "{}");
+        Booking target = booking(STD, BUSINESS_DATE, DEC_06, "욕조 있는 방", null, "CONFIRMED");
+
+        run().andExpect(status().isOk()).andExpect(jsonPath("$.data.preferenceParsed").value(false));
+
+        verify(chatModel, never()).call(any(Prompt.class));
+        assertThat(reasonOf(target.reservationId())).startsWith(RoomAssignReasons.PARSE_FAILED);
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM ai_call_log", Long.class)).isEqualTo(300);
+    }
+
+    // 해석 요청이면 예약 id별 태그를, 이유 요청이면 받은 사실(row)로 만든 문장을 돌려주는 고정 응답
+    private void llmAnswers(Function<Long, List<String>> tags, Function<Map<String, Object>, String> reason) {
+        when(chatModel.call(any(Prompt.class))).thenAnswer(invocation -> {
+            Prompt prompt = invocation.getArgument(0);
+            List<Map<String, Object>> rows = JsonPath.read(prompt.getUserMessage().getText(), "$");
+            boolean interpret = prompt.getSystemMessage().getText().contains("태그 중 요청에 해당하는");
+            List<Map<String, Object>> items = rows.stream().map(row -> {
+                long id = ((Number) row.get("reservationId")).longValue();
+                return interpret
+                        ? Map.<String, Object>of("reservationId", id, "tags", tags.apply(id))
+                        : Map.<String, Object>of("reservationId", id, "reason", reason.apply(row));
+            }).toList();
+            String text = JSON.writeValueAsString(Map.of("items", items));
+            return new ChatResponse(List.of(new Generation(new AssistantMessage(text))));
+        });
     }
 
     private ResultActions run() throws Exception {
