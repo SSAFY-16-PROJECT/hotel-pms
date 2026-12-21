@@ -26,7 +26,9 @@ import com.ssafy.hotelpms.sales.rate.repository.DailyRateJdbcRepository.RateRow;
 import com.ssafy.hotelpms.sales.rate.repository.RatePlanRepository;
 import com.ssafy.hotelpms.sales.reservation.domain.Reservation;
 import com.ssafy.hotelpms.sales.reservation.domain.Reservation.NewFrontReservation;
+import com.ssafy.hotelpms.sales.reservation.domain.Reservation.NewOtaReservation;
 import com.ssafy.hotelpms.sales.reservation.domain.ReservationNight;
+import com.ssafy.hotelpms.sales.reservation.dto.OtaBookingCommand;
 import com.ssafy.hotelpms.sales.reservation.dto.ReservationCreateRequest;
 import com.ssafy.hotelpms.sales.reservation.dto.ReservationCreateRequest.GuestInput;
 import com.ssafy.hotelpms.sales.reservation.dto.ReservationCreateResponse;
@@ -63,6 +65,7 @@ public class ReservationCreateService {
     private static final String AUDIT_TARGET = "RESERVATION";
     private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
     private static final DateTimeFormatter NO_DATE = DateTimeFormatter.ofPattern("yyMMdd");
+    private static final String OTA_PREPAID = "OTA_PREPAID";
 
     private final ReservationRepository reservationRepository;
     private final ReservationNightRepository reservationNightRepository;
@@ -131,6 +134,53 @@ public class ReservationCreateService {
         auditLogService.record(new AuditEntry(AuditActor.user(actorId), AuditAction.CREATE, AUDIT_TARGET,
                 reservation.getId(), null, auditAfter(reservation, guest, request.paymentMethod()), null));
         return ReservationCreateResponse.of(reservation, isNameCheckNeeded(bookedGuestName, guest));
+    }
+
+    @Transactional
+    public Reservation createFromOta(OtaBookingCommand command, long actorId) {
+        LocalDate businessDate = hotelSettingService.get().currentBusinessDate();
+        RatePlan plan = ratePlanRepository.findById(command.ratePlanId())
+                .orElseThrow(() -> new CustomException(CommonErrorCode.NOT_FOUND));
+        List<LocalDate> dates = command.checkInDate().datesUntil(command.checkOutDate()).toList();
+        List<InventoryRow> rows = inventoryJdbcRepository.lockRows(command.roomTypeId(), dates);
+        if (rows.size() != dates.size()) {
+            List<LocalDate> found = rows.stream().map(InventoryRow::date).toList();
+            throw datesError(SalesErrorCode.OUT_OF_INVENTORY_RANGE,
+                    dates.stream().filter(d -> !found.contains(d)).toList());
+        }
+
+        String name = command.guestName().strip();
+        boolean korean = GuestNames.isKorean(name);
+        long guestId = guestContract.findOrCreate(new GuestContract.GuestInput(korean ? name : null,
+                korean ? null : name, command.guestPhone(), blankToNull(command.guestNationality()),
+                command.guestEmail()));
+        String bookedGuestName = korean ? GuestNames.normalizeKo(name) : GuestNames.normalizeEn(name);
+
+        Reservation reservation = reservationRepository.saveAndFlush(Reservation.createOta(new NewOtaReservation(
+                nextReservationNo(), guestId, bookedGuestName, command.roomTypeId(), plan.getId(),
+                command.checkInDate(), command.checkOutDate(), command.adults(), command.children(),
+                command.otaReservationNo(), command.revision(), blankToNull(command.specialRequest()),
+                command.eta(), plan.getCancelPolicy(), plan.getFreeCancelDays(), command.totalAmount(),
+                command.commissionAmount())));
+        reservationNightRepository.saveAll(command.nightAmounts().entrySet().stream()
+                .map(entry -> ReservationNight.of(reservation.getId(), entry.getKey(), entry.getValue()))
+                .toList());
+        inventoryJdbcRepository.addSold(command.roomTypeId(), dates, 1);
+
+        folioContract.openFolio(new OpenFolioCommand(reservation.getId(), businessDate, actorId));
+        folioContract.recordPrepaid(new PaymentCommand(reservation.getId(), command.totalAmount(),
+                OTA_PREPAID, businessDate, actorId));
+        reservationEventContract.handle(new ReservationEvent(EventType.CONFIRMED, reservation.getId(),
+                command.roomTypeId(), command.checkInDate(), command.checkOutDate(), businessDate, actorId));
+
+        GuestBrief guest = guestContract.findGuestBriefs(List.of(guestId)).get(guestId);
+        Map<String, Object> after = auditAfter(reservation, guest, OTA_PREPAID);
+        after.put("otaReservationNo", reservation.getOtaReservationNo());
+        after.put("otaRevision", reservation.getOtaRevision());
+        after.put("commissionAmount", reservation.getCommissionAmount());
+        auditLogService.record(new AuditEntry(AuditActor.ota(), AuditAction.CREATE, AUDIT_TARGET,
+                reservation.getId(), null, after, null));
+        return reservation;
     }
 
     private void validate(String idempotencyKey, ReservationCreateRequest request, LocalDate businessDate) {
