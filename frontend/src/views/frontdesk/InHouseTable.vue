@@ -1,6 +1,7 @@
 <!-- FRT-01 투숙 중 탭: 호실 번호 순, 행 ⋯ 메뉴 -->
 <script setup>
 import { ref } from 'vue'
+import { useRouter } from 'vue-router'
 import Button from 'primevue/button'
 import Column from 'primevue/column'
 import DataTable from 'primevue/datatable'
@@ -20,13 +21,20 @@ defineProps({
 const MENU_ITEMS = [
   { label: '객실 변경', reason: PENDING_SCREENS.roomMove, disabled: true },
   { label: '연장·조기 퇴실', reason: PENDING_SCREENS.stayChange, disabled: true },
-  { label: '폴리오', reason: PENDING_SCREENS.reservationDetail, disabled: true },
+  { label: '폴리오', command: () => openFolio() },
 ]
 
+const router = useRouter()
 const rowMenu = ref(null)
+const menuRow = ref(null)
 
-function openMenu(event) {
+function openMenu(event, row) {
+  menuRow.value = row
   rowMenu.value.toggle(event)
+}
+
+function openFolio() {
+  router.push(`/reservations/${menuRow.value.reservationNo}?tab=folio`)
 }
 </script>
 
@@ -75,7 +83,7 @@ function openMenu(event) {
       </template>
     </Column>
     <Column header="" class="col-action">
-      <template #body>
+      <template #body="{ data }">
         <Button
           icon="pi pi-ellipsis-h"
           text
@@ -83,7 +91,7 @@ function openMenu(event) {
           size="small"
           severity="secondary"
           aria-label="더 보기"
-          @click="openMenu"
+          @click="openMenu($event, data)"
         />
       </template>
     </Column>
