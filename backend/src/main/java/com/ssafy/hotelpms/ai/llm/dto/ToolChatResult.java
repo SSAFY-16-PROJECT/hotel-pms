@@ -4,7 +4,7 @@ public record ToolChatResult<T>(Outcome outcome, T value, int toolCallCount) {
 
     public enum Outcome {
         OK,
-        RETURNED_DIRECT,
+        STOPPED,
         DISABLED,
         TOO_LARGE,
         LIMIT_EXCEEDED,

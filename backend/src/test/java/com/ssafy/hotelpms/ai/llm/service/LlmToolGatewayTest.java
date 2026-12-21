@@ -302,13 +302,13 @@ class LlmToolGatewayTest {
     }
 
     @Test
-    @DisplayName("returnDirect 도구를 실행하면 LLM을 다시 부르지 않고 RETURNED_DIRECT")
+    @DisplayName("returnDirect 도구를 실행하면 LLM을 다시 부르지 않고 STOPPED")
     void returnsDirectAfterProposalTool() {
         respond(toolCalls(toolCall("propose", "{}")), answer(ANSWER_JSON));
 
         ToolChatResult<Answer> result = gateway.chat(call(QUESTION, null));
 
-        assertThat(result.outcome()).isEqualTo(Outcome.RETURNED_DIRECT);
+        assertThat(result.outcome()).isEqualTo(Outcome.STOPPED);
         assertThat(result.value()).isNull();
         assertThat(result.toolCallCount()).isEqualTo(1);
         assertThat(tools.proposeCalls).hasValue(1);
@@ -370,7 +370,7 @@ class LlmToolGatewayTest {
 
     private ToolChatCall<Answer> call(String user, UUID batchId, Instant deadline) {
         return new ToolChatCall<>("AI-3", SYSTEM, List.of(), user, Arrays.asList(ToolCallbacks.from(tools)),
-                Map.of(), Answer.class, 500, deadline, batchId, 7L);
+                Map.of(), Answer.class, 500, deadline, batchId, 7L, null);
     }
 
     private void respond(ChatResponse first, ChatResponse... rest) {

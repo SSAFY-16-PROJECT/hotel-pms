@@ -29,6 +29,14 @@ public interface AiProposalRepository extends JpaRepository<AiProposal, Long>, J
             """, nativeQuery = true)
     int expireRoomAssignOn(@Param("businessDate") LocalDate businessDate);
 
+    @Modifying(flushAutomatically = true)
+    @Query(value = """
+            UPDATE ai_proposal SET status = 'EXPIRED'
+            WHERE status = 'PROPOSED' AND kind = :kind AND target_type = :targetType AND target_id = :targetId
+            """, nativeQuery = true)
+    int expireOpen(@Param("kind") String kind, @Param("targetType") String targetType,
+            @Param("targetId") long targetId);
+
     List<AiProposal> findByStatus(ProposalStatus status);
 
     List<AiProposal> findByBatchIdOrderByIdAsc(UUID batchId);

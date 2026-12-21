@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.tool.ToolCallback;
 
@@ -18,5 +19,6 @@ public record ToolChatCall<T>(
         int maxOutputTokens,
         Instant deadline,
         UUID batchId,
-        Long requestedBy) {
+        Long requestedBy,
+        BooleanSupplier stopAfterTools) {
 }

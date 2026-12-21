@@ -8,4 +8,13 @@ public record ProposalTarget(ProposalKind kind, String type, Long id, Integer ve
         return new ProposalTarget(ProposalKind.ROOM_ASSIGN, "RESERVATION", reservationId, reservationVersion,
                 arrivalDate);
     }
+
+    public static ProposalTarget outOfOrder(long roomId, LocalDate businessDate) {
+        return new ProposalTarget(ProposalKind.OUT_OF_ORDER, "ROOM", roomId, null, businessDate);
+    }
+
+    public static ProposalTarget roomMove(long reservationId, int reservationVersion, LocalDate businessDate) {
+        return new ProposalTarget(ProposalKind.ROOM_MOVE, "RESERVATION", reservationId, reservationVersion,
+                businessDate);
+    }
 }

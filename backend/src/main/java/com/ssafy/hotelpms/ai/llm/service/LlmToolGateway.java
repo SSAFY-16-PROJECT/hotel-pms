@@ -111,8 +111,8 @@ public class LlmToolGateway {
                 return ToolChatResult.end(Outcome.FAILED, toolCalls);
             }
             toolCalls += requested;
-            if (executed.returnDirect()) {
-                return ToolChatResult.end(Outcome.RETURNED_DIRECT, toolCalls);
+            if (executed.returnDirect() || call.stopAfterTools() != null && call.stopAfterTools().getAsBoolean()) {
+                return ToolChatResult.end(Outcome.STOPPED, toolCalls);
             }
             messages = executed.conversationHistory();
         }
