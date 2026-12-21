@@ -8,6 +8,8 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/hotel_pms}
     username: ${DB_USERNAME:hotel}
     password: ${DB_PASSWORD:hotel_local}
+    hikari:
+      schema: ota
   jpa:
     open-in-view: false
     hibernate:
@@ -26,5 +28,17 @@ spring:
 
 ota:
   pms-base-url: ${PMS_BASE_URL:http://localhost:8080}
+  pms:
+    signing-key: ${CHANNEL_SIGNING_SECRET:local-channel-secret}
+  hotel:
+    code: HSD
+  commission-rate: 0.15
   guest:
     temp-email-domain: guest.staylink.test
+  sender:
+    enabled: true
+  fallback-rates:
+    STD: 120000
+    SUP: 150000
+    DLX: 200000
+    STE: 350000
