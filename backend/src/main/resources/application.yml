@@ -29,9 +29,7 @@ spring:
   ai:
     openai:
       api-key: ${GMS_API_KEY:not-set}
-      # SDK는 주소 뒤에 /chat/completions만 붙임
       base-url: ${GMS_BASE_URL:https://gms.ssafy.io/gmsapi/api.openai.com/v1}
-      # 재시도는 LlmGateway가 함. SDK 재시도는 상한·호출 기록에 안 잡힘
       max-retries: 0
       timeout: 30s
       chat:
@@ -56,5 +54,4 @@ pms:
     models:
       light: ${AI_MODEL_LIGHT:gpt-5.6-sol}
       assistant: ${AI_MODEL_ASSISTANT:gpt-5.6-sol}
-    # 추론형 모델(gpt-5·o 계열)에만 보냄
     reasoning-effort: ${AI_REASONING_EFFORT:none}
