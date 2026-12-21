@@ -30,6 +30,7 @@ docker compose up -d
 cd frontend && npm install && npm run dev
 ```
 
+- 모의 OTA 데모 콘솔: http://localhost:8081
 - 서버를 처음 켜면 시드 데이터가 들어감(`db/seed`)
   - 호텔 설정, 객실 타입 4개, 요금제 2개, 호실 80실, 채널 매핑 8개, 모의 OTA 상품 8개
   - 채널 매핑 7개와 모의 OTA 상품 7개는 판매 중, HSD-STE-NR은 미매핑 시연용이라 꺼 둠

@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StayLink 데모 콘솔</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; font-size: 14px; color: #1f2933; background: #f4f6f8; }
+  header { background: #0b5cad; color: #fff; padding: 14px 24px; display: flex; align-items: center; gap: 24px; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 18px; }
+  header .meta { font-size: 13px; opacity: .9; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 12px; background: #e3f2e7; color: #1e6b34; }
+  .badge.bad { background: #fde2e1; color: #b42318; }
+  main { display: grid; grid-template-columns: 380px 1fr; gap: 16px; padding: 16px 24px; }
+  section { background: #fff; border-radius: 8px; padding: 16px; box-shadow: 0 1px 2px rgba(0,0,0,.06); margin-bottom: 16px; }
+  h2 { margin: 0 0 12px; font-size: 15px; }
+  label { display: block; font-size: 12px; color: #52606d; margin: 8px 0 4px; }
+  input, select, textarea { width: 100%; padding: 6px 8px; border: 1px solid #cbd2d9; border-radius: 4px; font: inherit; }
+  textarea { resize: vertical; min-height: 48px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .check { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 13px; }
+  .check input { width: auto; }
+  button { margin-top: 12px; padding: 7px 14px; border: 0; border-radius: 4px; background: #0b5cad; color: #fff; font: inherit; cursor: pointer; }
+  button.secondary { background: #e4e7eb; color: #1f2933; }
+  button.small { margin: 0 2px; padding: 3px 8px; font-size: 12px; }
+  button.danger { background: #b42318; }
+  button:disabled { opacity: .5; cursor: default; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #eef0f2; vertical-align: top; }
+  th { color: #52606d; font-weight: 600; font-size: 12px; white-space: nowrap; }
+  td.nowrap { white-space: nowrap; }
+  td.actions button { margin-bottom: 4px; }
+  @media (max-width: 1100px) { main { grid-template-columns: 1fr; } }
+  tr.failed td.result { color: #b42318; font-weight: 600; }
+  tr.selected { background: #eef5fc; }
+  .mono { font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+  .toolbar { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .toolbar .count { color: #52606d; font-size: 12px; }
+  .notice { margin-top: 10px; padding: 8px 10px; border-radius: 4px; font-size: 13px; display: none; }
+  .notice.ok { display: block; background: #e3f2e7; color: #1e6b34; }
+  .notice.err { display: block; background: #fde2e1; color: #b42318; }
+  pre { margin: 0; max-height: 420px; overflow: auto; background: #1f2933; color: #e4e7eb; padding: 12px; border-radius: 6px; font-size: 12px; }
+  .muted { color: #7b8794; font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>StayLink 데모 콘솔</h1>
+  <span class="meta">호텔 <b id="hotelCode">-</b></span>
+  <span class="meta">PMS 수신 주소 <span id="pmsUrl" class="mono">-</span></span>
+  <span id="keyBadge" class="badge">서명 키 확인 중</span>
+</header>
+<main>
+  <div>
+    <section>
+      <h2>예약 보내기</h2>
+      <form id="bookingForm">
+        <label for="productCode">상품</label>
+        <select id="productCode" name="productCode" required></select>
+        <div class="row">
+          <div><label for="checkIn">체크인</label><input type="date" id="checkIn" name="checkIn" required></div>
+          <div><label for="checkOut">체크아웃</label><input type="date" id="checkOut" name="checkOut" required></div>
+        </div>
+        <div class="row">
+          <div><label for="adults">성인</label><input type="number" id="adults" name="adults" min="1" max="4" value="2" required></div>
+          <div><label for="children">아동</label><input type="number" id="children" name="children" min="0" max="3" value="0"></div>
+        </div>
+        <label for="guestName">이름</label>
+        <input id="guestName" name="guestName" maxlength="100" value="이서연" required>
+        <label for="phone">휴대폰 번호</label>
+        <input id="phone" name="phone" value="010-2345-6789" required>
+        <label for="email">이메일</label>
+        <input id="email" name="email" type="email" maxlength="100">
+        <div class="check"><input type="checkbox" id="emailHidden" name="emailHidden" checked><label for="emailHidden" style="margin:0">이메일 비공개</label></div>
+        <div class="row">
+          <div><label for="nationality">국적</label><input id="nationality" name="nationality" maxlength="2" value="KR"></div>
+          <div><label for="eta">도착 예정 시각</label><input type="time" id="eta" name="eta" value="16:00"></div>
+        </div>
+        <label for="specialRequest">특별 요청</label>
+        <textarea id="specialRequest" name="specialRequest" maxlength="200">높은 층이면 좋겠어요</textarea>
+        <button type="submit">예약하고 PMS로 보내기</button>
+        <div id="bookingNotice" class="notice"></div>
+      </form>
+    </section>
+    <section>
+      <h2>같은 메시지 다시 보내기</h2>
+      <label for="resendId">메시지 ID</label>
+      <input id="resendId" class="mono" placeholder="로그에서 행의 ID 넣기를 누르세요">
+      <button id="resendBtn" type="button">다시 보내기</button>
+      <div id="resendNotice" class="notice"></div>
+    </section>
+    <section>
+      <h2>동시 예약</h2>
+      <label for="ccProduct">상품</label>
+      <select id="ccProduct"></select>
+      <div class="row">
+        <div><label for="ccDate">숙박일(1박)</label><input type="date" id="ccDate"></div>
+        <div><label for="ccCount">건수</label><input type="number" id="ccCount" min="2" max="10" value="3"></div>
+      </div>
+      <button id="ccBtn" type="button">N건 동시 예약</button>
+      <div id="ccNotice" class="notice"></div>
+      <table id="ccTable" style="margin-top:8px;display:none">
+        <thead><tr><th>예약번호</th><th>결과</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </section>
+  </div>
+  <div>
+    <section>
+      <div class="toolbar">
+        <h2 style="margin:0">PMS로 보낸 메시지</h2>
+        <span class="count" id="logCount"></span>
+      </div>
+      <table>
+        <thead>
+          <tr><th>시각</th><th>종류</th><th>예약번호</th><th>전송</th><th>결과</th><th></th></tr>
+        </thead>
+        <tbody id="logBody"></tbody>
+      </table>
+      <p class="muted">자동 전송은 1초마다, 실패하면 5초, 15초, 30초, 1분, 2분 뒤 다시 보냅니다. 목록은 3초마다 새로 고칩니다.</p>
+    </section>
+    <section>
+      <div class="toolbar">
+        <h2 style="margin:0">메시지 내용</h2>
+        <span class="count" id="detailTitle"></span>
+      </div>
+      <pre id="detail">로그 행의 내용 보기를 누르세요.</pre>
+    </section>
+  </div>
+</main>
+<script>
+  const EVENT_NAMES = { NEW: '신규', MODIFY: '변경', CANCEL: '취소' };
+  const TRIGGER_NAMES = { RESEND: '재전송', CONCURRENT: '동시', RELEASE: '보냄', HOLD: '잡아 둠' };
+  let selectedMessageId = null;
+
+  async function api(method, url, body) {
+    const res = await fetch(url, {
+      method,
+      headers: body ? { 'Content-Type': 'application/json' } : {},
+      body: body ? JSON.stringify(body) : undefined
+    });
+    const json = await res.json().catch(() => ({ code: 'C001', message: '응답을 읽지 못했어요.' }));
+    if (!res.ok) {
+      const fields = Array.isArray(json.data) ? json.data.map(f => `${f.field}: ${f.message}`).join(', ') : '';
+      throw new Error(fields ? `${json.message} (${fields})` : json.message);
+    }
+    return json.data;
+  }
+
+  function notice(id, ok, text) {
+    const el = document.getElementById(id);
+    el.className = 'notice ' + (ok ? 'ok' : 'err');
+    el.textContent = text;
+  }
+
+  function addDays(date, days) {
+    const d = new Date(date + 'T00:00:00');
+    d.setDate(d.getDate() + days);
+    return d.toLocaleDateString('sv-SE');
+  }
+
+  function time(value) {
+    return new Date(value).toLocaleTimeString('en-GB', { hour12: false });
+  }
+
+  function escapeHtml(value) {
+    return String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  async function loadSettings() {
+    const s = await api('GET', '/api/console/settings');
+    document.getElementById('hotelCode').textContent = s.hotelCode;
+    document.getElementById('pmsUrl').textContent = s.pmsNotifUrl;
+    const badge = document.getElementById('keyBadge');
+    badge.textContent = s.signingKeyConfigured ? '서명 키 있음' : '서명 키 없음';
+    badge.className = 'badge' + (s.signingKeyConfigured ? '' : ' bad');
+  }
+
+  async function loadProducts() {
+    const products = await api('GET', '/api/console/products');
+    const options = products.map(p =>
+      `<option value="${escapeHtml(p.productCode)}" ${p.active ? '' : 'disabled'}>${escapeHtml(p.productCode)} ${escapeHtml(p.name)}${p.active ? '' : ' (비활성)'}</option>`).join('');
+    document.getElementById('productCode').innerHTML = options;
+    document.getElementById('ccProduct').innerHTML = options;
+    const firstActive = products.find(p => p.active);
+    if (firstActive) {
+      document.getElementById('productCode').value = firstActive.productCode;
+      document.getElementById('ccProduct').value = firstActive.productCode;
+    }
+  }
+
+  async function loadLogs() {
+    const page = await api('GET', '/api/console/messages?size=50');
+    document.getElementById('logCount').textContent = `오늘 ${page.totalElements}건`;
+    document.getElementById('logBody').innerHTML = page.content.map(row => {
+      const send = row.trigger === 'AUTO' ? `시도 ${row.attemptNo}` : (TRIGGER_NAMES[row.trigger] || row.trigger);
+      const canCancel = row.bookingStatus === 'CONFIRMED';
+      const classes = [row.failed ? 'failed' : '', row.messageId === selectedMessageId ? 'selected' : ''].join(' ');
+      return `<tr class="${classes}">
+        <td class="nowrap">${time(row.createdAt)}</td>
+        <td class="nowrap">${EVENT_NAMES[row.eventType] || row.eventType}</td>
+        <td class="mono nowrap">${escapeHtml(row.otaReservationNo)} v${row.revision}</td>
+        <td class="nowrap">${send}</td>
+        <td class="result">${escapeHtml(row.resultLabel)}${row.error ? `<div class="muted">${escapeHtml(row.error)}</div>` : ''}</td>
+        <td class="actions">
+          <button class="small secondary" onclick="pickId('${row.messageId}')">ID 넣기</button>
+          <button class="small secondary" onclick="showDetail('${row.messageId}')">내용 보기</button>
+          ${canCancel ? `<button class="small secondary" onclick="cancelBooking('${row.otaReservationNo}', 'GUEST_REQUEST')">취소(손님)</button>
+          <button class="small danger" onclick="cancelBooking('${row.otaReservationNo}', 'HOTEL_FAULT')">취소(호텔 사정)</button>` : ''}
+        </td>
+      </tr>`;
+    }).join('') || '<tr><td colspan="6" class="muted">오늘 보낸 메시지가 없어요.</td></tr>';
+  }
+
+  function pickId(messageId) {
+    selectedMessageId = messageId;
+    document.getElementById('resendId').value = messageId;
+    loadLogs();
+  }
+
+  async function showDetail(messageId) {
+    try {
+      const detail = await api('GET', `/api/console/messages/${messageId}`);
+      document.getElementById('detailTitle').textContent = `${detail.otaReservationNo} ${EVENT_NAMES[detail.eventType]} ${detail.status}`;
+      document.getElementById('detail').textContent = JSON.stringify(detail, null, 2);
+    } catch (e) {
+      document.getElementById('detail').textContent = e.message;
+    }
+  }
+
+  async function cancelBooking(no, reason) {
+    const label = reason === 'HOTEL_FAULT' ? '호텔 사정' : '손님 요청';
+    if (!confirm(`${no} 예약을 ${label}로 취소할까요?`)) return;
+    try {
+      const booking = await api('GET', `/api/bookings/${no}`);
+      await api('POST', `/api/bookings/${no}/cancel`, { revision: booking.revision, reason });
+      notice('bookingNotice', true, `${no} 예약을 취소했어요. 취소 통보를 곧 보냅니다.`);
+    } catch (e) {
+      notice('bookingNotice', false, e.message);
+    }
+    loadLogs();
+  }
+
+  document.getElementById('bookingForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const f = e.target;
+    const button = f.querySelector('button[type=submit]');
+    button.disabled = true;
+    try {
+      const body = {
+        productCode: f.productCode.value,
+        checkIn: f.checkIn.value,
+        checkOut: f.checkOut.value,
+        adults: Number(f.adults.value),
+        children: Number(f.children.value || 0),
+        guestName: f.guestName.value,
+        phone: f.phone.value,
+        email: f.email.value || null,
+        emailHidden: f.emailHidden.checked,
+        nationality: f.nationality.value ? f.nationality.value.toUpperCase() : null,
+        eta: f.eta.value || null,
+        specialRequest: f.specialRequest.value || null
+      };
+      const booking = await api('POST', '/api/bookings', body);
+      notice('bookingNotice', true, `${booking.otaReservationNo} 예약 완료. 총액 ${booking.totalAmount.toLocaleString()}원, 수수료 ${booking.commissionAmount.toLocaleString()}원. PMS로 곧 보냅니다.`);
+      setTimeout(loadLogs, 1500);
+    } catch (err) {
+      notice('bookingNotice', false, err.message);
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  document.getElementById('resendBtn').addEventListener('click', async () => {
+    const id = document.getElementById('resendId').value.trim();
+    if (!id) {
+      notice('resendNotice', false, '메시지 ID를 넣어 주세요.');
+      return;
+    }
+    try {
+      const row = await api('POST', `/api/console/messages/${id}/resend`);
+      notice('resendNotice', !row.failed, `${row.otaReservationNo}: ${row.resultLabel}`);
+    } catch (e) {
+      notice('resendNotice', false, e.message);
+    }
+    loadLogs();
+  });
+
+  document.getElementById('ccBtn').addEventListener('click', async () => {
+    const button = document.getElementById('ccBtn');
+    button.disabled = true;
+    try {
+      const result = await api('POST', '/api/console/concurrent-bookings', {
+        productCode: document.getElementById('ccProduct').value,
+        stayDate: document.getElementById('ccDate').value,
+        count: Number(document.getElementById('ccCount').value)
+      });
+      notice('ccNotice', true, `${result.requested}건 요청, ${result.created}건 예약하고 동시에 보냈어요.`);
+      const table = document.getElementById('ccTable');
+      table.style.display = '';
+      table.querySelector('tbody').innerHTML = result.results.map(r =>
+        `<tr><td class="mono">${escapeHtml(r.otaReservationNo || '-')}</td><td>${escapeHtml(r.resultLabel)}</td></tr>`).join('');
+    } catch (e) {
+      notice('ccNotice', false, e.message);
+    } finally {
+      button.disabled = false;
+    }
+    loadLogs();
+  });
+
+  document.getElementById('emailHidden').addEventListener('change', e => {
+    document.getElementById('email').disabled = e.target.checked;
+  });
+
+  const today = new Date().toLocaleDateString('sv-SE');
+  document.getElementById('checkIn').value = addDays(today, 7);
+  document.getElementById('checkOut').value = addDays(today, 9);
+  document.getElementById('ccDate').value = addDays(today, 14);
+  document.getElementById('email').disabled = true;
+
+  loadSettings();
+  loadProducts();
+  loadLogs();
+  setInterval(loadLogs, 3000);
+</script>
+</body>
+</html>
