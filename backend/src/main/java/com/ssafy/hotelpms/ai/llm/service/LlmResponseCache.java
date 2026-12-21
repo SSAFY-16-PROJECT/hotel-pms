@@ -9,7 +9,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.stereotype.Component;
 
 @Component
-class LlmResponseCache {
+public class LlmResponseCache {
 
     private static final int MAX_ENTRIES = 500;
 
@@ -22,7 +22,7 @@ class LlmResponseCache {
         this.llmClock = llmClock;
     }
 
-    Optional<String> get(String key) {
+    public Optional<String> get(String key) {
         Entry entry = entries.get(key);
         if (entry == null) {
             return Optional.empty();
@@ -34,7 +34,7 @@ class LlmResponseCache {
         return Optional.empty();
     }
 
-    void put(String key, String output) {
+    public void put(String key, String output) {
         Instant now = llmClock.instant();
         if (entries.size() >= MAX_ENTRIES) {
             entries.values().removeIf(entry -> !entry.expiresAt().isAfter(now));
