@@ -49,6 +49,14 @@ public class ReservationJdbcRepository {
             sql.append(" AND t.code = :typeCode");
             params.addValue("typeCode", condition.roomTypeCode());
         }
+        if (condition.guestId() != null) {
+            sql.append(" AND r.guest_id = :guestId");
+            params.addValue("guestId", condition.guestId());
+        }
+        if (condition.reservationNo() != null) {
+            sql.append(" AND r.reservation_no = :reservationNo");
+            params.addValue("reservationNo", condition.reservationNo());
+        }
         if (condition.keyword() != null) {
             sql.append(" AND (r.reservation_no ILIKE :pattern OR r.ota_reservation_no ILIKE :pattern"
                     + " OR r.booked_guest_name ILIKE :pattern");
@@ -61,6 +69,30 @@ public class ReservationJdbcRepository {
         }
         sql.append(" ORDER BY r.check_in_date, r.reservation_no");
         return namedJdbcTemplate.query(sql.toString(), params, (rs, rowNum) -> row(rs));
+    }
+
+    public List<SourceSales> findSourceSales(LocalDate from, LocalDate to) {
+        return namedJdbcTemplate.query("""
+                SELECT source, COUNT(*) AS reservation_count, COALESCE(SUM(total_amount), 0) AS revenue
+                FROM reservation
+                WHERE check_in_date BETWEEN :from AND :to
+                  AND status IN ('CONFIRMED', 'IN_HOUSE', 'CHECKED_OUT')
+                GROUP BY source
+                """, new MapSqlParameterSource("from", from).addValue("to", to),
+                (rs, rowNum) -> new SourceSales(rs.getString("source"), rs.getInt("reservation_count"),
+                        rs.getLong("revenue")));
+    }
+
+    public List<OpenOverbookingRow> findOpenOverbookings() {
+        return namedJdbcTemplate.query("""
+                SELECT o.id, o.stay_date, t.code AS room_type_code, o.over_count, o.status
+                FROM overbooking_case o
+                JOIN room_type t ON t.id = o.room_type_id
+                WHERE o.status = 'OPEN'
+                ORDER BY o.stay_date, t.rank
+                """, (rs, rowNum) -> new OpenOverbookingRow(rs.getLong("id"),
+                        rs.getObject("stay_date", LocalDate.class), rs.getString("room_type_code"),
+                        rs.getInt("over_count"), rs.getString("status")));
     }
 
     public Map<Long, List<Long>> findOpenOverbookingCaseIds(Collection<Long> reservationIds) {
@@ -125,7 +157,20 @@ public class ReservationJdbcRepository {
             LocalDate date,
             List<String> statuses,
             String source,
-            String roomTypeCode) {
+            String roomTypeCode,
+            Long guestId,
+            String reservationNo) {
+
+        public SearchCondition(String keyword, List<Long> guestIds, LocalDate from, LocalDate to, LocalDate date,
+                List<String> statuses, String source, String roomTypeCode) {
+            this(keyword, guestIds, from, to, date, statuses, source, roomTypeCode, null, null);
+        }
+    }
+
+    public record SourceSales(String source, int reservationCount, long revenue) {
+    }
+
+    public record OpenOverbookingRow(long id, LocalDate stayDate, String roomTypeCode, int overCount, String status) {
     }
 
     public record ReservationRow(

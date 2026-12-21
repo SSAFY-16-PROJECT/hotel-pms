@@ -12,6 +12,7 @@ import com.ssafy.hotelpms.sales.inventory.service.RoomCountContractService;
 import com.ssafy.hotelpms.sales.reservation.service.ReservationChangeContractService;
 import com.ssafy.hotelpms.sales.reservation.service.ReservationQueryContractService;
 import com.ssafy.hotelpms.sales.reservation.service.ReservationStatusContractService;
+import com.ssafy.hotelpms.sales.reservation.service.SalesQueryContractService;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
@@ -34,6 +35,7 @@ public class SalesContractService implements
     private final ReservationChangeContractService changeService;
     private final RoomCountContractService roomCountService;
     private final ReservationQueryContractService queryService;
+    private final SalesQueryContractService salesQueryService;
 
     @Override
     public ReservationSummary checkIn(CheckInCommand command) {
@@ -136,27 +138,27 @@ public class SalesContractService implements
     }
 
     @Override
-    public List<ReservationItem> searchReservations(ReservationSearch condition) {
-        return List.of();
+    public ReservationPage searchReservations(ReservationSearch condition) {
+        return salesQueryService.searchReservations(condition);
     }
 
     @Override
     public List<Availability> findAvailability(LocalDate from, LocalDate to) {
-        return List.of();
+        return salesQueryService.findAvailability(from, to);
     }
 
     @Override
     public List<ChannelSales> findChannelSales(LocalDate from, LocalDate to) {
-        return List.of();
+        return salesQueryService.findChannelSales(from, to);
     }
 
     @Override
     public List<StopSell> findStopSells(LocalDate from, LocalDate to) {
-        return List.of();
+        return salesQueryService.findStopSells(from, to);
     }
 
     @Override
     public List<OverbookingCase> findOpenOverbookings() {
-        return List.of();
+        return salesQueryService.findOpenOverbookings();
     }
 }
