@@ -1,6 +1,8 @@
 package com.ssafy.hotelpms.ai.llm.config;
 
 import java.time.Duration;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties("pms.ai")
@@ -15,11 +17,19 @@ public record AiProperties(
         Duration assistantTimeout,
         Duration proposalTtl) {
 
+    private static final Pattern GPT_VERSION = Pattern.compile("^gpt-(\\d+)");
+
     public record Models(String light, String assistant) {
     }
 
-    // 추론형 모델은 temperature 0을 거부하고 추론 강도를 받음
     public static boolean isReasoningModel(String model) {
-        return model != null && (model.startsWith("gpt-5") || model.matches("^o\\d.*"));
+        if (model == null) {
+            return false;
+        }
+        Matcher version = GPT_VERSION.matcher(model);
+        if (version.find()) {
+            return Integer.parseInt(version.group(1)) >= 5;
+        }
+        return model.matches("^o\\d.*");
     }
 }

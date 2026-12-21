@@ -22,7 +22,7 @@ import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.converter.BeanOutputConverter;
 import org.springframework.ai.openai.OpenAiChatModel.ResponseFormat;
 import org.springframework.ai.openai.OpenAiChatModel.ResponseFormat.Type;
-import org.springframework.ai.openai.OpenAiChatOptions;
+import org.springframework.ai.openai.responses.OpenAiResponsesChatOptions;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -63,7 +63,6 @@ public class LlmGateway {
         String model = properties.models().light();
         BeanOutputConverter<T> converter = new BeanOutputConverter<>(call.type());
 
-        // 한국어는 글자 하나를 토큰 하나로 넉넉히 봄
         int estimated = call.system().length() + user.length() + converter.getJsonSchema().length()
                 + call.maxOutputTokens();
         if (estimated > properties.maxTokensPerRequest()) {
@@ -100,11 +99,11 @@ public class LlmGateway {
     private <T> Optional<T> attempt(StructuredCall<T> call, String user, String model,
             BeanOutputConverter<T> converter, Duration timeout, String cacheKey) {
         boolean reasoning = AiProperties.isReasoningModel(model);
-        OpenAiChatOptions options = OpenAiChatOptions.builder()
+        OpenAiResponsesChatOptions options = OpenAiResponsesChatOptions.builder()
                 .model(model)
                 .temperature(reasoning ? null : 0.0)
                 .reasoningEffort(reasoning ? properties.reasoningEffort() : null)
-                .maxCompletionTokens(call.maxOutputTokens())
+                .maxOutputTokens(call.maxOutputTokens())
                 .responseFormat(ResponseFormat.builder()
                         .type(Type.JSON_SCHEMA)
                         .jsonSchema(converter.getJsonSchema())
@@ -161,7 +160,6 @@ public class LlmGateway {
         return Optional.of(value);
     }
 
-    // 기록이 실패해도 받은 응답은 씀
     private void record(CallRecord record) {
         try {
             aiCallLogService.record(record);

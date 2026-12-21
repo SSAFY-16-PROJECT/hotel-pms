@@ -26,7 +26,7 @@ import org.springframework.ai.model.tool.ToolCallingManager;
 import org.springframework.ai.model.tool.ToolExecutionResult;
 import org.springframework.ai.openai.OpenAiChatModel.ResponseFormat;
 import org.springframework.ai.openai.OpenAiChatModel.ResponseFormat.Type;
-import org.springframework.ai.openai.OpenAiChatOptions;
+import org.springframework.ai.openai.responses.OpenAiResponsesChatOptions;
 import org.springframework.ai.tool.definition.ToolDefinition;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -221,14 +221,15 @@ public class LlmToolGateway {
         return messages;
     }
 
-    private OpenAiChatOptions optionsOf(ToolChatCall<?> call, BeanOutputConverter<?> converter, Duration timeout) {
+    private OpenAiResponsesChatOptions optionsOf(ToolChatCall<?> call, BeanOutputConverter<?> converter,
+            Duration timeout) {
         String model = properties.models().assistant();
         boolean reasoning = AiProperties.isReasoningModel(model);
-        return OpenAiChatOptions.builder()
+        return OpenAiResponsesChatOptions.builder()
                 .model(model)
                 .temperature(reasoning ? null : 0.0)
                 .reasoningEffort(reasoning ? properties.reasoningEffort() : null)
-                .maxCompletionTokens(call.maxOutputTokens())
+                .maxOutputTokens(call.maxOutputTokens())
                 .toolCallbacks(call.toolCallbacks())
                 .toolContext(call.toolContext())
                 .responseFormat(ResponseFormat.builder()

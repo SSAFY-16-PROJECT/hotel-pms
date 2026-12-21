@@ -35,7 +35,7 @@ import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.Prompt;
-import org.springframework.ai.openai.OpenAiChatOptions;
+import org.springframework.ai.openai.responses.OpenAiResponsesChatOptions;
 
 // 실제 LLM을 부르지 않는다. ChatModel은 고정 응답, 시계는 손으로 움직임
 class LlmGatewayTest {
@@ -112,9 +112,9 @@ class LlmGatewayTest {
             assertThat(record.batchId()).isEqualTo(batchId);
             assertThat(record.createdBy()).isEqualTo(7L);
         });
-        OpenAiChatOptions options = (OpenAiChatOptions) lastPrompt().getOptions();
+        OpenAiResponsesChatOptions options = (OpenAiResponsesChatOptions) lastPrompt().getOptions();
         assertThat(options.getModel()).isEqualTo("gpt-4.1-mini");
-        assertThat(options.getMaxCompletionTokens()).isEqualTo(500);
+        assertThat(options.getMaxOutputTokens()).isEqualTo(500);
         assertThat(options.getTimeout()).isEqualTo(Duration.ofSeconds(12));
         assertThat(options.getResponseFormat().getJsonSchema()).contains("text");
         assertThat(options.getResponseFormat().getStrict()).isTrue();
@@ -123,22 +123,26 @@ class LlmGatewayTest {
     }
 
     @Test
-    @DisplayName("추론형 모델(gpt-5 계열)에는 temperature를 보내지 않고 추론 강도를 보낸다")
+    @DisplayName("추론형 모델(gpt-5 이후, o 계열)에는 temperature를 보내지 않고 추론 강도를 보낸다")
     void reasoningModelOptions() {
         properties = new AiProperties(300, 4000, 5, Duration.ofMinutes(5), Duration.ofSeconds(12),
-                new AiProperties.Models("gpt-5.6-sol", "gpt-5.6-sol"), "none", Duration.ofSeconds(30),
+                new AiProperties.Models("gpt-6.1-sol", "gpt-6.1-sol"), "low", Duration.ofSeconds(30),
                 Duration.ofHours(2));
         gateway = gatewayWithKey("test-key");
         respond(OK_JSON);
 
         gateway.structured(call("고층"));
 
-        OpenAiChatOptions options = (OpenAiChatOptions) lastPrompt().getOptions();
-        assertThat(options.getModel()).isEqualTo("gpt-5.6-sol");
+        OpenAiResponsesChatOptions options = (OpenAiResponsesChatOptions) lastPrompt().getOptions();
+        assertThat(options.getModel()).isEqualTo("gpt-6.1-sol");
         assertThat(options.getTemperature()).isNull();
-        assertThat(options.getReasoningEffort()).isEqualTo("none");
+        assertThat(options.getReasoningEffort()).isEqualTo("low");
+        assertThat(AiProperties.isReasoningModel("gpt-6.1-sol")).isTrue();
+        assertThat(AiProperties.isReasoningModel("gpt-10")).isTrue();
         assertThat(AiProperties.isReasoningModel("o4-mini")).isTrue();
         assertThat(AiProperties.isReasoningModel("gpt-4.1-mini")).isFalse();
+        assertThat(AiProperties.isReasoningModel("gpt-4o")).isFalse();
+        assertThat(AiProperties.isReasoningModel(null)).isFalse();
     }
 
     @Test
@@ -292,7 +296,7 @@ class LlmGatewayTest {
 
         gateway.structured(withDeadline(clock.instant().plusSeconds(5)));
 
-        assertThat(((OpenAiChatOptions) lastPrompt().getOptions()).getTimeout()).isEqualTo(Duration.ofSeconds(5));
+        assertThat(((OpenAiResponsesChatOptions) lastPrompt().getOptions()).getTimeout()).isEqualTo(Duration.ofSeconds(5));
     }
 
     @Test

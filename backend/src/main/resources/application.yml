@@ -33,8 +33,9 @@ spring:
       max-retries: 0
       timeout: 30s
       chat:
-        options:
-          model: ${pms.ai.models.light}
+        api: responses
+      responses:
+        model: ${pms.ai.models.light}
 
 pms:
   guest:
@@ -52,6 +53,6 @@ pms:
     assistant-timeout: 30s
     proposal-ttl: 2h
     models:
-      light: ${AI_MODEL_LIGHT:gpt-5.6-sol}
-      assistant: ${AI_MODEL_ASSISTANT:gpt-5.6-sol}
-    reasoning-effort: ${AI_REASONING_EFFORT:none}
+      light: ${AI_MODEL_LIGHT:gpt-6.1-sol}
+      assistant: ${AI_MODEL_ASSISTANT:gpt-6.1-sol}
+    reasoning-effort: ${AI_REASONING_EFFORT:low}

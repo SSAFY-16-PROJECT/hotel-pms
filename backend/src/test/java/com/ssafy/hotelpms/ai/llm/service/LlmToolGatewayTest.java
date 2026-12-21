@@ -41,7 +41,7 @@ import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.model.tool.ToolCallingManager;
-import org.springframework.ai.openai.OpenAiChatOptions;
+import org.springframework.ai.openai.responses.OpenAiResponsesChatOptions;
 import org.springframework.ai.support.ToolCallbacks;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
@@ -128,7 +128,7 @@ class LlmToolGatewayTest {
             assertThat(record.batchId()).isEqualTo(batchId);
             assertThat(record.createdBy()).isEqualTo(7L);
         });
-        OpenAiChatOptions options = (OpenAiChatOptions) prompts().getFirst().getOptions();
+        OpenAiResponsesChatOptions options = (OpenAiResponsesChatOptions) prompts().getFirst().getOptions();
         assertThat(options.getModel()).isEqualTo("gpt-4.1");
         assertThat(options.getToolCallbacks()).hasSize(3);
         assertThat(options.getResponseFormat().getJsonSchema()).contains("summary");
@@ -363,23 +363,23 @@ class LlmToolGatewayTest {
     }
 
     @Test
-    @DisplayName("추론형 모델(gpt-5 계열)에는 temperature를 보내지 않고 추론 강도를 보낸다")
+    @DisplayName("추론형 모델(gpt-5 이후, o 계열)에는 temperature를 보내지 않고 추론 강도를 보낸다")
     void reasoningModelOptions() {
-        properties = properties("gpt-5.6-sol");
+        properties = properties("gpt-6.1-sol");
         gateway = gatewayWithKey("test-key");
         respond(answer(ANSWER_JSON));
 
         gateway.chat(call(QUESTION, null));
 
-        OpenAiChatOptions options = (OpenAiChatOptions) prompts().getFirst().getOptions();
-        assertThat(options.getModel()).isEqualTo("gpt-5.6-sol");
+        OpenAiResponsesChatOptions options = (OpenAiResponsesChatOptions) prompts().getFirst().getOptions();
+        assertThat(options.getModel()).isEqualTo("gpt-6.1-sol");
         assertThat(options.getTemperature()).isNull();
-        assertThat(options.getReasoningEffort()).isEqualTo("none");
+        assertThat(options.getReasoningEffort()).isEqualTo("low");
     }
 
     private static AiProperties properties(String assistantModel) {
         return new AiProperties(300, 4000, 5, Duration.ofMinutes(5), Duration.ofSeconds(12),
-                new AiProperties.Models("gpt-4.1-mini", assistantModel), "none", Duration.ofSeconds(30),
+                new AiProperties.Models("gpt-4.1-mini", assistantModel), "low", Duration.ofSeconds(30),
                 Duration.ofHours(2));
     }
 
