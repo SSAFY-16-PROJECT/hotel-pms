@@ -1,6 +1,17 @@
 package com.ssafy.hotelpms.ai.assistant.domain;
 
-public record FinalAnswer(ReplyType type, String summary, String tableFrom, Screen screen) {
+import com.fasterxml.jackson.annotation.JsonPropertyDescription;
+
+// 칸 설명은 지시문 대신 답 형식 스키마로 모델에 감
+public record FinalAnswer(
+        @JsonPropertyDescription("ANSWER 도구 결과로 답함, CLARIFY 필요한 값을 되물음, UNSUPPORTED 할 수 없는 일")
+        ReplyType type,
+        @JsonPropertyDescription("합니다체 한두 문장. 답에 쓴 조건(기간·타입·출처·상태)을 함께 밝힘")
+        String summary,
+        @JsonPropertyDescription("화면 표로 보일 결과를 낸 도구 이름. 표가 필요 없으면 빈 문자열")
+        String tableFrom,
+        @JsonPropertyDescription("함께 보일 바로 가기 화면. 없으면 NONE")
+        Screen screen) {
 
     public enum ReplyType {
         ANSWER,

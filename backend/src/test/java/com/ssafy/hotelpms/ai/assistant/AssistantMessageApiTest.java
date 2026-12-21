@@ -278,7 +278,7 @@ class AssistantMessageApiTest {
         ToolChatCall<?> call = lastCall();
         assertThat(call.history()).extracting(Message::getText)
                 .containsExactly("나".repeat(600), "짧은 질문", "짧은 답");
-        assertThat(call.system()).contains("오늘: 2026-12-04(금)");
+        assertThat(call.system()).contains("오늘 2026-12-04(금)");
         assertThat(call.feature()).isEqualTo("AI-3");
         assertThat(call.requestedBy()).isEqualTo(adminId);
         assertThat(call.toolContext().get(AssistantTurn.KEY)).isInstanceOf(AssistantTurn.class);
