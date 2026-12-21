@@ -18,6 +18,8 @@ export function installHttpErrorHandling({ onUnauthorized, onForbidden }) {
         error.handled = true
         notifyWarn('권한이 없는 화면입니다')
         onForbidden()
+      } else if (status >= 500 && error.config?.skipServerErrorNotify) {
+        // 부르는 화면이 서버 문구를 직접 보임(비서 로그 등)
       } else if (!error.response || status >= 500) {
         error.handled = true
         const code = error.response?.data?.code
