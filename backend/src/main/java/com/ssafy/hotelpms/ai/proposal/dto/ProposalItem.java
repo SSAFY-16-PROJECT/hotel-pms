@@ -4,7 +4,6 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
-// AP-04 행. AP-05·AP-10 제안 카드도 같은 모양
 public record ProposalItem(
         long id,
         String kind,

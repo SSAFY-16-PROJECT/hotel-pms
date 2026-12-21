@@ -26,13 +26,10 @@ import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
-// AP-01 객실 배정 제안 만들기(AI-1, UC-21). 관리자 버튼으로만 실행(D-14)
-// LLM을 부르는 ②⑥은 DB 트랜잭션 밖, 저장 ⑦만 한 트랜잭션
 @Service
 @RequiredArgsConstructor
 public class RoomAutoAssignService {
 
-    // AP-01 전체 30초 안
     static final Duration LLM_BUDGET = Duration.ofSeconds(25);
 
     private final HotelSettingService hotelSettingService;
@@ -49,24 +46,19 @@ public class RoomAutoAssignService {
         HotelSettingResponse setting = hotelSettingService.get();
         LocalDate businessDate = setting.currentBusinessDate();
 
-        // ① 모으기
         List<ArrivalRequest> arrivals = arrivalCollector.collect(businessDate, setting.checkInTime());
         if (arrivals.isEmpty()) {
             throw new CustomException(AiErrorCode.NO_UNASSIGNED_ARRIVALS);
         }
         UUID batchId = UUID.randomUUID();
 
-        // ② 해석. 빠진 예약은 해석 실패로 봄
         Map<Long, Preference> preferences = preferenceInterpreter.interpret(arrivals, batchId, requestedBy,
                 deadline);
 
-        // ③ 후보 ④ 점수 ⑤ 배분
         Result result = RoomAllocator.allocate(roomOptionReader.read(arrivals, preferences));
 
-        // ⑥ 이유. 빠진 예약은 정형 문장
         Map<Long, String> reasons = reasonWriter.write(result.allocations(), batchId, requestedBy, deadline);
 
-        // ⑦ 저장
         Map<Long, String> typeCodes = roomTypeQueryContract.findRoomTypes().stream()
                 .collect(Collectors.toMap(RoomTypeItem::id, RoomTypeItem::code));
         int expired = proposalWriter.save(businessDate, batchId, requestedBy, result.allocations(),

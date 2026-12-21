@@ -22,7 +22,6 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
-// ⑥ 이유(FR-AI1-06). 배정은 끝났고 LLM은 문장만 씀. 검사에 걸린 예약은 정형 문장
 @Slf4j
 @Primary
 @Component
@@ -35,7 +34,6 @@ class LlmReasonWriter implements ReasonWriter {
     private static final int MAX_ROWS = 10;
     private static final int MAX_TEXT_CHARS = 100;
     private static final int MAX_OUTPUT_TOKENS = 900;
-    // UI 규칙 3
     private static final Pattern FORBIDDEN = Pattern.compile("(?i)AI|LLM|모델|인공지능|[\\r\\n]");
 
     static final String SYSTEM = """
@@ -116,7 +114,6 @@ class LlmReasonWriter implements ReasonWriter {
         return answer.items().stream().map(Item::reservationId).collect(Collectors.toSet()).equals(ids);
     }
 
-    // 게스트는 예약 id로만 보냄(BR-12)
     private List<List<Map<String, Object>>> chunks(List<Allocation> allocations) {
         List<List<Map<String, Object>>> chunks = new ArrayList<>();
         List<Map<String, Object>> current = new ArrayList<>();

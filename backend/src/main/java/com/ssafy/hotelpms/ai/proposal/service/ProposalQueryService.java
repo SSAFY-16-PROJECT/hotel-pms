@@ -27,7 +27,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 
-// AP-03 건수, AP-04 목록. 읽기 전에 만료 검사(그래서 GET이지만 EXPIRED 쓰기가 있음, FR-AI0-05)
+// 읽기 전에 만료 검사(그래서 GET이지만 EXPIRED 쓰기가 있음)
 @Service
 @RequiredArgsConstructor
 public class ProposalQueryService {
@@ -66,7 +66,6 @@ public class ProposalQueryService {
                 : findProcessed(condition, page, size);
     }
 
-    // 종류 탭: 행이 적어(영업일 하루치) 화면 순서로 정렬한 뒤 자름
     private PageResponse<ProposalItem> findOpen(Specification<AiProposal> condition, int page, int size) {
         List<ProposalItem> items = proposalViews.toItems(aiProposalRepository.findAll(condition)).stream()
                 .sorted(SCREEN_ORDER)
@@ -77,7 +76,6 @@ public class ProposalQueryService {
         return new PageResponse<>(items.subList(from, to), page, size, items.size(), totalPages);
     }
 
-    // 처리 완료 탭: 처리 시각(없으면 만든 시각) 최신 순, 쌓이므로 DB에서 자름
     private PageResponse<ProposalItem> findProcessed(Specification<AiProposal> condition, int page, int size) {
         return PageResponse.from(
                 aiProposalRepository.findAll(condition.and(ProposalSpecs.latestProcessedFirst()),
@@ -85,7 +83,6 @@ public class ProposalQueryService {
                 proposalViews::toItems);
     }
 
-    // ROOM_ASSIGN 도착 일시 순, HK_ASSIGN 담당자·순서 순, 나머지 만든 순
     static final Comparator<ProposalItem> SCREEN_ORDER = Comparator
             .comparing((ProposalItem item) -> ProposalKind.valueOf(item.kind()).ordinal())
             .thenComparing(ProposalQueryService::arrivalAt, Comparator.nullsLast(Comparator.naturalOrder()))

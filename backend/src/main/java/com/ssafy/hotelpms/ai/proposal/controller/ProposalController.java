@@ -34,7 +34,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-// 승인함(AI-01). 관리자만
 @RestController
 @RequestMapping("/api/proposals")
 @RequiredArgsConstructor
@@ -50,7 +49,6 @@ public class ProposalController {
         return BaseResponse.success(proposalQueryService.summarize());
     }
 
-    // 없는 kind·status 값은 변환 오류로 C002
     @GetMapping
     public BaseResponse<PageResponse<ProposalItem>> findProposals(
             @RequestParam(required = false) ProposalKind kind,

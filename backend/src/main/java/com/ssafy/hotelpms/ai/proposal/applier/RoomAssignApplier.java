@@ -22,12 +22,10 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
-// ROOM_ASSIGN 적용(계약 ⑨): 운영 배정 기능(OP-07과 같은 서비스). 상위 타입이면 그 안에서 계약 ② upgrade
 @Component
 @RequiredArgsConstructor
 public class RoomAssignApplier implements ProposalApplier {
 
-    // 승인할 호실 문제: 단건 승인은 롤백 후 PROPOSED로 두어 다른 호실을 고르게 함(AP-06)
     private static final Set<ErrorCode> NOT_ELIGIBLE = Set.of(OperationsErrorCode.ROOM_OUT_OF_ORDER,
             OperationsErrorCode.LOWER_ROOM_TYPE, OperationsErrorCode.OVER_MAX_OCCUPANCY,
             OperationsErrorCode.ASSIGN_ROOM_INACTIVE);
@@ -64,7 +62,6 @@ public class RoomAssignApplier implements ProposalApplier {
                 : result;
     }
 
-    // 고친 호실(approved_payload.roomId)이 1위 후보보다 앞
     private static long roomId(ProposalPayload payload) {
         Long approvedRoomId = payload.longValue("roomId");
         if (approvedRoomId != null) {

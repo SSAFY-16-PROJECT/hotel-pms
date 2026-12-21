@@ -4,7 +4,6 @@ import com.ssafy.hotelpms.common.exception.ErrorCode;
 import lombok.Getter;
 import org.springframework.http.HttpStatus;
 
-// 10 5장. I008~는 제안 만들기(#38, #40)·비서(#39)에서 이어 붙임
 @Getter
 public enum AiErrorCode implements ErrorCode {
 

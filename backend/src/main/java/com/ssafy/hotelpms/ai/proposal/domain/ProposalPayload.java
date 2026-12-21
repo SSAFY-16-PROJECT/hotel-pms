@@ -7,7 +7,6 @@ import java.util.List;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.MissingNode;
 
-// payload(10 5.1) 읽기. 없는 칸·null은 null로
 public record ProposalPayload(JsonNode node) {
 
     public static ProposalPayload of(JsonNode node) {

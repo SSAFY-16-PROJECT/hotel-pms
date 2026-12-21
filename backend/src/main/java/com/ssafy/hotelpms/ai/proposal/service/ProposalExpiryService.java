@@ -20,7 +20,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-// 제안 만료(FR-AI0-05, D-36). 스케줄러 없이 읽을 때·승인할 때 그 자리에서 바꿈
 @Service
 @RequiredArgsConstructor
 public class ProposalExpiryService {
@@ -33,7 +32,6 @@ public class ProposalExpiryService {
     private final HousekeepingTaskRepository housekeepingTaskRepository;
     private final HotelSettingService hotelSettingService;
 
-    // 목록·건수 앞(AP-03, AP-04). 만료한 수를 돌려줌
     @Transactional
     public int expireStale() {
         List<AiProposal> proposed = aiProposalRepository.findByStatus(ProposalStatus.PROPOSED);
@@ -41,7 +39,6 @@ public class ProposalExpiryService {
         return staleIds.isEmpty() ? 0 : aiProposalRepository.expireAll(staleIds);
     }
 
-    // 상세·승인·거절 앞(AP-05~AP-08). PROPOSED가 아니면 아무것도 안 함. true면 이번에 만료함
     @Transactional
     public boolean expireIfStale(long proposalId) {
         return aiProposalRepository.findById(proposalId)
@@ -51,13 +48,12 @@ public class ProposalExpiryService {
                 .orElse(false);
     }
 
-    // 승인 트랜잭션 안 다시 검사용. 상태를 바꾸지 않음(롤백되므로 만료는 부른 쪽이 따로 씀)
+    // 상태를 바꾸지 않음: 승인이 롤백되면 만료도 사라지므로 부른 쪽이 따로 씀
     @Transactional(readOnly = true)
     public boolean isStale(AiProposal proposal) {
         return !findStale(List.of(proposal)).isEmpty();
     }
 
-    // 일 마감 ⑤(FR-B8-03): 마감 트랜잭션 안에서 부름. 지난 날짜 제안도 함께(안전장치)
     @Transactional(propagation = Propagation.MANDATORY)
     public int expireForNightAudit(LocalDate closingBusinessDate) {
         return aiProposalRepository.expireUpToBusinessDate(closingBusinessDate);
@@ -84,8 +80,6 @@ public class ProposalExpiryService {
         return pastDeadline || pastBusinessDate;
     }
 
-    // 버전 없는 대상(호실)은 보지 않음. 대상을 읽지 못하면(예약은 지우지 않으므로 계약 stub일 때뿐) 만료하지 않고,
-    // 승인 때 적용기가 대상 없음으로 실패시킴
     private static boolean isVersionChanged(AiProposal proposal, Map<Long, Integer> reservationVersions,
             Map<Long, Integer> taskVersions) {
         if (proposal.getTargetVersion() == null || proposal.getTargetId() == null) {
@@ -109,7 +103,6 @@ public class ProposalExpiryService {
                 .toList();
     }
 
-    // 예약 버전은 계약 ⑭로 읽음(BR-05)
     private Map<Long, Integer> reservationVersions(List<Long> reservationIds) {
         if (reservationIds.isEmpty()) {
             return Map.of();

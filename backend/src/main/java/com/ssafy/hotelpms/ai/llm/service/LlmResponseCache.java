@@ -8,7 +8,6 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.stereotype.Component;
 
-// 키는 연락처를 가린 입력(FR-AI-08)
 @Component
 class LlmResponseCache {
 

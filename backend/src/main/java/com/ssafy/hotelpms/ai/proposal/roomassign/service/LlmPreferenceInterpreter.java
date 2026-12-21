@@ -19,7 +19,6 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
-// ② 해석(FR-AI1-02). 실패한 묶음의 예약은 대체 해석기 결과(해석 실패)로 남음
 @Slf4j
 @Primary
 @Component
@@ -94,7 +93,6 @@ class LlmPreferenceInterpreter implements PreferenceInterpreter {
         return answered.equals(ids);
     }
 
-    // 예약 id와 가린 글만 보냄(BR-12)
     private List<List<Map<String, Object>>> chunks(List<ArrivalRequest> arrivals) {
         List<List<Map<String, Object>>> chunks = new ArrayList<>();
         List<Map<String, Object>> current = new ArrayList<>();

@@ -75,7 +75,7 @@ public class AiProposal {
     @Column(nullable = false, updatable = false)
     private OffsetDateTime createdAt;
 
-    // 제안 만들기(AP-01·AP-02·비서). 상태 바꾸기는 저장소의 조건부 UPDATE로만 함
+    // 상태 바꾸기는 저장소의 조건부 UPDATE로만 함
     public static AiProposal propose(ProposalTarget target, String sourceFeature, UUID batchId, String payload,
             String reason, OffsetDateTime expiresAt) {
         AiProposal proposal = new AiProposal();

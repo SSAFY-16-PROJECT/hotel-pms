@@ -36,7 +36,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
-// 제안 행(AP-04)을 화면 값으로. 이름·호실 번호·청소 상태는 지금 값을 묶어서 읽음
 @Component
 @RequiredArgsConstructor
 public class ProposalViews {
@@ -162,7 +161,6 @@ public class ProposalViews {
                 .toList();
     }
 
-    // 승인할 호실의 타입이 예약 타입보다 높으면 업그레이드
     private static RoomTypeItem upgradeType(Lookups lookups, Long roomId, String reservationTypeCode) {
         Room room = roomId == null ? null : lookups.rooms().get(roomId);
         if (room == null || reservationTypeCode == null) {
@@ -179,7 +177,6 @@ public class ProposalViews {
         return roomType;
     }
 
-    // 행마다 색 하나(UI 규칙 1): 업그레이드 > 청소 대기 > 통과
     private static String check(Lookups lookups, Long roomId, RoomTypeItem upgradeType) {
         if (upgradeType != null) {
             return UPGRADE;
@@ -236,7 +233,6 @@ public class ProposalViews {
                         .collect(Collectors.toMap(RoomTypeItem::id, Function.identity())));
     }
 
-    // 고장 처리의 영향 예약은 payload에 게스트가 없어 계약 ⑭로 읽음
     private Map<Long, Long> guestOfReservation(List<Long> reservationIds) {
         if (reservationIds.isEmpty()) {
             return Map.of();
@@ -271,7 +267,6 @@ public class ProposalViews {
             return reservationId == null ? null : guestName(guestOfReservation.get(reservationId));
         }
 
-        // 지금 호실 번호, 호실이 없으면 payload 값
         String roomNo(Long roomId, String fallback) {
             if (roomId == null) {
                 return fallback;

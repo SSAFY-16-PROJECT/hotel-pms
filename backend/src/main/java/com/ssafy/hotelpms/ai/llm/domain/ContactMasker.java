@@ -2,7 +2,6 @@ package com.ssafy.hotelpms.ai.llm.domain;
 
 import java.util.regex.Pattern;
 
-// 자유 텍스트의 전화번호·이메일 모양을 [연락처]로(BR-12). LLM 입력, 호출 기록, 제안 payload에 같은 값을 씀
 public final class ContactMasker {
 
     public static final String MASK = "[연락처]";

@@ -26,7 +26,7 @@ import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
-// 모든 LLM 호출이 지나는 곳(FR-AI-04). DB 트랜잭션 밖에서 부름
+// DB 트랜잭션 밖에서 부름
 @Slf4j
 @Service
 public class LlmGateway {
