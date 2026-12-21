@@ -145,7 +145,7 @@
 
 | ID | 이름 | 메서드와 경로 | 화면 | 담당 | 상태 |
 | --- | --- | --- | --- | --- | --- |
-| [CH-21](3_채널.md#ch-21-예약-통보-받기-reservation_notif) | 예약 통보 받기 (RESERVATION_NOTIF) | `POST /api/ota/reservation-notifs` | SET-01 | 정기주 | 계획 |
+| [CH-21](3_채널.md#ch-21-예약-통보-받기-reservation_notif) | 예약 통보 받기 (RESERVATION_NOTIF) | `POST /api/ota/reservation-notifs` | SET-01 | 정기주 | 구현됨 |
 | [CH-22](3_채널.md#ch-22-재고요금-보내기-ari_update) | 재고·요금 보내기 (ARI_UPDATE) | `POST /api/channel/ari-updates` (모의 OTA) | 서버끼리 | 정기주 | 계획 |
 | [CH-23](3_채널.md#ch-23-상품-정보-보내기-content_upsert) | 상품 정보 보내기 (CONTENT_UPSERT) | `POST /api/channel/content-upserts` (모의 OTA) | 서버끼리 | 정기주 | 2차 |
 
