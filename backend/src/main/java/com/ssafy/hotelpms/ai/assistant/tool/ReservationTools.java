@@ -7,22 +7,22 @@ import com.ssafy.hotelpms.ai.assistant.dto.Condition;
 import com.ssafy.hotelpms.ai.assistant.dto.Link;
 import com.ssafy.hotelpms.ai.assistant.dto.ToolOutput;
 import com.ssafy.hotelpms.ai.assistant.tool.ToolSupport.DateRange;
-import com.ssafy.hotelpms.contract.inventory.RoomCountContract;
-import com.ssafy.hotelpms.contract.inventory.RoomCountContract.RoomCount;
 import com.ssafy.hotelpms.contract.query.RoomTypeQueryContract;
 import com.ssafy.hotelpms.contract.query.RoomTypeQueryContract.RoomTypeItem;
+import com.ssafy.hotelpms.contract.query.SalesQueryContract;
+import com.ssafy.hotelpms.contract.query.SalesQueryContract.ReservationPage;
+import com.ssafy.hotelpms.contract.query.SalesQueryContract.ReservationSearch;
 import com.ssafy.hotelpms.contract.reservation.ReservationQueryContract;
 import com.ssafy.hotelpms.contract.reservation.ReservationQueryContract.GuestStayCount;
-import com.ssafy.hotelpms.contract.reservation.ReservationQueryContract.ReservationView;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
-import java.util.TreeMap;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.ai.chat.model.ToolContext;
@@ -34,90 +34,50 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class ReservationTools {
 
-    private static final Set<String> ROOM_TYPES = Set.of("STD", "SUP", "DLX", "STE");
     private static final Set<String> SOURCES = Set.of("FRONT", "MOCK_OTA");
+    private static final Set<String> STATUSES =
+            Set.of("CONFIRMED", "IN_HOUSE", "CHECKED_OUT", "CANCELLED", "NO_SHOW");
     private static final int MAX_AVAILABILITY_DAYS = 14;
 
+    private final SalesQueryContract salesQueryContract;
     private final ReservationQueryContract reservationQueryContract;
     private final RoomTypeQueryContract roomTypeQueryContract;
-    private final RoomCountContract roomCountContract;
 
     @Tool(description = """
-            도착일 기간이나 게스트로 예약을 찾아 준다. 건수, 상태별·출처별 수, 재방문 예약 수(revisitCount)를 \
-            미리 센다. 기간으로 찾으면 확정(CONFIRMED)·투숙 중(IN_HOUSE)만 나오고 취소·노쇼·퇴실 예약은 볼 수 없다. \
-            guestId로 찾으면 모든 상태가 나온다""")
+            예약을 예약번호, 도착일 기간, 게스트 중 하나로 찾아 준다. 전체 건수(totalCount)와 상태별·출처별 수, \
+            재방문 예약 수(revisitCount)를 미리 센다. 건수 질문은 totalCount로 답한다. countsComplete가 false면 \
+            100건이 넘은 것이고, 세부 수와 revisitOnly로 거른 수는 앞 100건 기준이다""")
     public ReservationSearchResult searchReservations(
-            @ToolParam(required = false, description = "도착일 시작 yyyy-MM-dd. guestId가 없으면 필수") String from,
-            @ToolParam(required = false, description = "도착일 끝 yyyy-MM-dd(포함). guestId가 없으면 필수") String to,
+            @ToolParam(required = false, description = "도착일 시작 yyyy-MM-dd. 예약번호도 guestId도 없으면 필수")
+            String from,
+            @ToolParam(required = false, description = "도착일 끝 yyyy-MM-dd(포함). from과 함께")
+            String to,
+            @ToolParam(required = false, description = """
+                    상태 CONFIRMED(확정), IN_HOUSE(투숙 중), CHECKED_OUT(퇴실), CANCELLED(취소), NO_SHOW(노쇼) \
+                    중 여러 개. 비우면 모든 상태""")
+            List<String> statuses,
             @ToolParam(required = false, description = "객실 타입 STD, SUP, DLX, STE. 비우면 모든 타입")
             String roomTypeCode,
             @ToolParam(required = false, description = "출처 FRONT(프론트 예약), MOCK_OTA(StayLink 예약). 비우면 모두")
             String source,
             @ToolParam(required = false, description = "searchGuests로 찾은 게스트 번호") Long guestId,
+            @ToolParam(required = false, description = "예약번호(예: R261218-0003). 주면 다른 조건은 보지 않음")
+            String reservationNo,
             @ToolParam(required = false, description = "true면 지난 숙박이 1번 이상인 게스트의 예약만")
             Boolean revisitOnly,
             ToolContext context) {
-        String type = ToolSupport.code(roomTypeCode, ROOM_TYPES, "객실 타입");
-        String channel = ToolSupport.code(source, SOURCES, "출처");
-        boolean hasPeriod = from != null || to != null;
-        if (guestId == null && !hasPeriod) {
-            throw new ToolInputException("도착일 기간(from, to)이나 guestId 중 하나는 주십시오.");
-        }
-        DateRange range = hasPeriod ? ToolSupport.range(from, to, ToolSupport.MAX_DAYS) : null;
+        ReservationQuery query = ReservationQuery.of(from, to, statuses, roomTypeCode, source, guestId,
+                reservationNo, revisitOnly);
+        Found found = find(query);
+        List<ReservationRow> rows = withStayCounts(found.items(), query.revisitOnly());
+        boolean complete = found.totalCount() == found.items().size();
+        int totalCount = query.revisitOnly() ? rows.size() : found.totalCount();
 
-        List<ReservationView> found = guestId != null
-                ? reservationQueryContract.findByGuest(guestId)
-                : reservationQueryContract.findStaying(range.from(), range.to());
-        Map<Long, String> typeCodes = roomTypeQueryContract.findRoomTypes().stream()
-                .collect(Collectors.toMap(RoomTypeItem::id, RoomTypeItem::code));
-        List<ReservationView> matched = found.stream()
-                .filter(view -> range == null || !view.checkInDate().isBefore(range.from())
-                        && !view.checkInDate().isAfter(range.to()))
-                .filter(view -> type == null || type.equals(typeCodes.get(view.roomTypeId())))
-                .filter(view -> channel == null || channel.equals(view.source()))
-                .toList();
-        Map<Long, Integer> stays = stayCounts(matched);
-        List<ReservationRow> rows = matched.stream()
-                .map(view -> new ReservationRow(view.reservationNo(), view.guestId(),
-                        typeCodes.get(view.roomTypeId()), view.checkInDate(), view.checkOutDate(), view.status(),
-                        view.source(), view.totalAmount(), stays.getOrDefault(view.guestId(), 0)))
-                .filter(row -> !Boolean.TRUE.equals(revisitOnly) || row.stayCount() > 0)
-                .toList();
+        ToolSupport.turn(context).add(new ToolOutput("searchReservations", reservationTable(rows), totalCount,
+                query.conditions(), List.of(new Link("예약 목록에서 보기", "/reservations", query.listQuery()))));
 
-        List<Condition> conditions = new ArrayList<>();
-        if (range != null) {
-            conditions.add(new Condition("도착일", range.from() + " ~ " + range.to()));
-        }
-        if (guestId == null) {
-            conditions.add(new Condition("상태", "확정·투숙 중"));
-        } else {
-            conditions.add(new Condition("게스트", "선택한 게스트"));
-        }
-        if (type != null) {
-            conditions.add(new Condition("타입", type));
-        }
-        if (channel != null) {
-            conditions.add(new Condition("출처", channel));
-        }
-        if (Boolean.TRUE.equals(revisitOnly)) {
-            conditions.add(new Condition("게스트", "재방문만"));
-        }
-        List<Column> columns = List.of(new Column("reservationNo", "예약번호", LinkType.RESERVATION),
-                Column.of("roomTypeCode", "타입"), Column.of("checkInDate", "체크인"),
-                Column.of("checkOutDate", "체크아웃"), Column.of("status", "상태"), Column.of("source", "출처"),
-                Column.of("totalAmount", "금액(원)"), Column.of("stayCount", "지난 숙박"));
-        List<Map<String, Object>> tableRows = rows.stream()
-                .map(row -> ToolSupport.row("reservationNo", row.reservationNo(), "roomTypeCode",
-                        row.roomTypeCode(), "checkInDate", row.checkInDate(), "checkOutDate", row.checkOutDate(),
-                        "status", row.status(), "source", row.source(), "totalAmount", row.totalAmount(),
-                        "stayCount", row.stayCount()))
-                .toList();
-        ToolSupport.turn(context).add(new ToolOutput("searchReservations", AnswerTable.of(columns, tableRows),
-                rows.size(), conditions, List.of(new Link("예약 목록에서 보기", "/reservations",
-                        listQuery(range, channel, guestId == null)))));
-
-        return new ReservationSearchResult(rows.size(), guestId == null ? "CONFIRMED,IN_HOUSE" : "ALL",
-                countBy(rows, ReservationRow::status), countBy(rows, ReservationRow::source),
+        return new ReservationSearchResult(totalCount, query.statusesLabel(), complete,
+                ToolSupport.countBy(rows, ReservationRow::status), ToolSupport.countBy(rows, ReservationRow::source),
                 (int) rows.stream().filter(row -> row.stayCount() > 0).count(), ToolSupport.head(rows));
     }
 
@@ -129,29 +89,22 @@ public class ReservationTools {
             @ToolParam(description = "숙박일 끝 yyyy-MM-dd(포함)") String to,
             ToolContext context) {
         DateRange range = ToolSupport.range(from, to, MAX_AVAILABILITY_DAYS);
-        List<RoomTypeItem> types = roomTypeQueryContract.findRoomTypes().stream()
-                .filter(RoomTypeItem::onSale)
-                .sorted(Comparator.comparingInt(RoomTypeItem::rank))
+        List<AvailabilityRow> rows = salesQueryContract.findAvailability(range.from(), range.to()).stream()
+                .map(item -> new AvailabilityRow(item.date(), item.roomTypeCode(), item.totalRooms(),
+                        item.soldRooms(), item.availableRooms()))
                 .toList();
 
-        List<AvailabilityRow> rows = new ArrayList<>();
         Map<String, Integer> minAvailable = new LinkedHashMap<>();
-        List<String> missing = new ArrayList<>();
-        int days = (int) range.from().datesUntil(range.to().plusDays(1)).count();
-        for (RoomTypeItem type : types) {
-            List<RoomCount> counts = roomCountContract.findCounts(type.id(), range.from(), range.to());
-            counts.forEach(count -> rows.add(new AvailabilityRow(count.stayDate(), type.code(),
-                    count.roomCount() - count.outOfOrderCount(), count.soldCount(),
-                    count.roomCount() - count.outOfOrderCount() - count.soldCount())));
-            counts.stream()
-                    .mapToInt(count -> count.roomCount() - count.outOfOrderCount() - count.soldCount())
-                    .min()
-                    .ifPresent(min -> minAvailable.put(type.code(), min));
-            if (counts.size() < days) {
-                missing.add(type.code());
-            }
-        }
-        rows.sort(Comparator.comparing(AvailabilityRow::date));
+        rows.forEach(row -> minAvailable.merge(row.roomTypeCode(), row.availableRooms(), Math::min));
+        long days = ChronoUnit.DAYS.between(range.from(), range.to()) + 1;
+        Map<String, Long> daysByType = rows.stream()
+                .collect(Collectors.groupingBy(AvailabilityRow::roomTypeCode, Collectors.counting()));
+        List<String> missing = roomTypeQueryContract.findRoomTypes().stream()
+                .filter(RoomTypeItem::onSale)
+                .sorted(Comparator.comparingInt(RoomTypeItem::rank))
+                .map(RoomTypeItem::code)
+                .filter(code -> daysByType.getOrDefault(code, 0L) < days)
+                .toList();
 
         List<Column> columns = List.of(Column.of("date", "숙박일"), Column.of("roomTypeCode", "타입"),
                 Column.of("totalRooms", "판매 가능 객실"), Column.of("soldRooms", "판매"),
@@ -164,43 +117,145 @@ public class ReservationTools {
         ToolSupport.turn(context).add(new ToolOutput("findAvailability", AnswerTable.of(columns, tableRows),
                 rows.size(), List.of(new Condition("숙박일", range.from() + " ~ " + range.to())),
                 List.of(new Link("요금·재고에서 보기", "/inventory", Map.of()))));
-
-        // 최대 14일 × 4타입이라 20행으로 자르지 않음
+        
         return new AvailabilityResult(minAvailable, missing, rows);
     }
 
-    private Map<Long, Integer> stayCounts(List<ReservationView> views) {
-        List<Long> guestIds = views.stream().map(ReservationView::guestId).distinct().toList();
-        if (guestIds.isEmpty()) {
-            return Map.of();
+    private Found find(ReservationQuery query) {
+        if (query.number() != null) {
+            return fromPage(salesQueryContract.searchReservations(
+                    new ReservationSearch(null, null, List.of(), null, null, null, query.number())));
         }
-        return reservationQueryContract.countStays(guestIds).stream()
-                .collect(Collectors.toMap(GuestStayCount::guestId, GuestStayCount::checkedOutCount));
+        if (query.range() != null) {
+            return fromPage(salesQueryContract.searchReservations(new ReservationSearch(query.range().from(),
+                    query.range().to(), query.statuses(), query.source(), query.type(), query.guestId(), null)));
+        }
+        return fromGuest(query);
     }
 
-    private static Map<String, Integer> countBy(List<ReservationRow> rows, Function<ReservationRow, String> key) {
-        Map<String, Integer> counts = new TreeMap<>();
-        rows.forEach(row -> counts.merge(key.apply(row), 1, Integer::sum));
-        return counts;
+    private Found fromGuest(ReservationQuery query) {
+        Map<Long, String> typeCodes = roomTypeQueryContract.findRoomTypes().stream()
+                .collect(Collectors.toMap(RoomTypeItem::id, RoomTypeItem::code));
+        List<ReservationRow> rows = reservationQueryContract.findByGuest(query.guestId()).stream()
+                .filter(view -> query.statuses().isEmpty() || query.statuses().contains(view.status()))
+                .filter(view -> query.type() == null || query.type().equals(typeCodes.get(view.roomTypeId())))
+                .filter(view -> query.source() == null || query.source().equals(view.source()))
+                .map(view -> new ReservationRow(view.reservationNo(), view.guestId(),
+                        typeCodes.get(view.roomTypeId()), view.checkInDate(), view.checkOutDate(), view.status(),
+                        view.source(), view.totalAmount(), 0))
+                .toList();
+        return new Found(rows.size(), rows);
     }
 
-    private static Map<String, String> listQuery(DateRange range, String source, boolean activeOnly) {
-        Map<String, String> query = new LinkedHashMap<>();
-        if (range != null) {
-            query.put("from", range.from().toString());
-            query.put("to", range.to().toString());
-        }
-        if (source != null) {
-            query.put("source", source);
-        }
-        if (activeOnly) {
-            query.put("status", "CONFIRMED,IN_HOUSE");
-        }
-        return query;
+    private static Found fromPage(ReservationPage page) {
+        return new Found(page.totalCount(), page.items().stream()
+                .map(item -> new ReservationRow(item.reservationNo(), item.guestId(), item.roomTypeCode(),
+                        item.checkInDate(), item.checkOutDate(), item.status(), item.source(), item.totalAmount(), 0))
+                .toList());
     }
 
-    public record ReservationSearchResult(int totalCount, String statuses, Map<String, Integer> byStatus,
-            Map<String, Integer> bySource, int revisitCount, List<ReservationRow> rows) {
+    private List<ReservationRow> withStayCounts(List<ReservationRow> rows, boolean revisitOnly) {
+        List<Long> guestIds = rows.stream().map(ReservationRow::guestId).distinct().toList();
+        Map<Long, Integer> stays = guestIds.isEmpty() ? Map.of()
+                : reservationQueryContract.countStays(guestIds).stream()
+                        .collect(Collectors.toMap(GuestStayCount::guestId, GuestStayCount::checkedOutCount));
+        return rows.stream()
+                .map(row -> row.withStayCount(stays.getOrDefault(row.guestId(), 0)))
+                .filter(row -> !revisitOnly || row.stayCount() > 0)
+                .toList();
+    }
+
+    private static AnswerTable reservationTable(List<ReservationRow> rows) {
+        List<Column> columns = List.of(new Column("reservationNo", "예약번호", LinkType.RESERVATION),
+                Column.of("roomTypeCode", "타입"), Column.of("checkInDate", "체크인"),
+                Column.of("checkOutDate", "체크아웃"), Column.of("status", "상태"), Column.of("source", "출처"),
+                Column.of("totalAmount", "금액(원)"), Column.of("stayCount", "지난 숙박"));
+        return AnswerTable.of(columns, rows.stream()
+                .map(row -> ToolSupport.row("reservationNo", row.reservationNo(), "roomTypeCode",
+                        row.roomTypeCode(), "checkInDate", row.checkInDate(), "checkOutDate", row.checkOutDate(),
+                        "status", row.status(), "source", row.source(), "totalAmount", row.totalAmount(),
+                        "stayCount", row.stayCount()))
+                .toList());
+    }
+
+    private record ReservationQuery(String number, DateRange range, List<String> statuses, String type,
+            String source, Long guestId, boolean revisitOnly) {
+
+        static ReservationQuery of(String from, String to, List<String> statuses, String roomTypeCode,
+                String source, Long guestId, String reservationNo, Boolean revisitOnly) {
+            String number = reservationNo == null || reservationNo.isBlank() ? null : reservationNo.strip();
+            boolean hasPeriod = from != null || to != null;
+            if (number == null && guestId == null && !hasPeriod) {
+                throw new ToolInputException("예약번호, 도착일 기간(from, to), guestId 중 하나는 주십시오.");
+            }
+            List<String> wanted = statuses == null ? List.of() : statuses.stream()
+                    .map(status -> ToolSupport.code(status, STATUSES, "상태"))
+                    .filter(Objects::nonNull)
+                    .distinct()
+                    .toList();
+            return new ReservationQuery(number,
+                    number == null && hasPeriod ? ToolSupport.range(from, to, ToolSupport.MAX_DAYS) : null,
+                    wanted, ToolSupport.code(roomTypeCode, ToolSupport.ROOM_TYPES, "객실 타입"),
+                    ToolSupport.code(source, SOURCES, "출처"), guestId, Boolean.TRUE.equals(revisitOnly));
+        }
+
+        String statusesLabel() {
+            return statuses.isEmpty() ? "ALL" : String.join(",", statuses);
+        }
+
+        List<Condition> conditions() {
+            List<Condition> conditions = new ArrayList<>();
+            if (number != null) {
+                conditions.add(new Condition("예약번호", number));
+            } else {
+                if (range != null) {
+                    conditions.add(new Condition("도착일", range.from() + " ~ " + range.to()));
+                }
+                if (!statuses.isEmpty()) {
+                    conditions.add(new Condition("상태", String.join(", ", statuses)));
+                }
+                if (guestId != null) {
+                    conditions.add(new Condition("게스트", "선택한 게스트"));
+                }
+                if (type != null) {
+                    conditions.add(new Condition("타입", type));
+                }
+                if (source != null) {
+                    conditions.add(new Condition("출처", source));
+                }
+            }
+            if (revisitOnly) {
+                conditions.add(new Condition("게스트", "재방문만"));
+            }
+            return conditions;
+        }
+
+        Map<String, String> listQuery() {
+            Map<String, String> query = new LinkedHashMap<>();
+            if (number != null) {
+                query.put("q", number);
+                return query;
+            }
+            if (range != null) {
+                query.put("from", range.from().toString());
+                query.put("to", range.to().toString());
+            }
+            if (!statuses.isEmpty()) {
+                query.put("status", String.join(",", statuses));
+            }
+            if (source != null) {
+                query.put("source", source);
+            }
+            return query;
+        }
+    }
+
+    private record Found(int totalCount, List<ReservationRow> items) {
+    }
+
+    public record ReservationSearchResult(int totalCount, String statuses, boolean countsComplete,
+            Map<String, Integer> byStatus, Map<String, Integer> bySource, int revisitCount,
+            List<ReservationRow> rows) {
     }
 
     public record ReservationRow(
@@ -213,6 +268,11 @@ public class ReservationTools {
             String source,
             long totalAmount,
             int stayCount) {
+
+        ReservationRow withStayCount(int count) {
+            return new ReservationRow(reservationNo, guestId, roomTypeCode, checkInDate, checkOutDate, status, source,
+                    totalAmount, count);
+        }
     }
 
     public record AvailabilityResult(Map<String, Integer> minAvailableByType, List<String> typesWithMissingDates,

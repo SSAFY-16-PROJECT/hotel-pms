@@ -16,7 +16,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.TreeMap;
 import lombok.RequiredArgsConstructor;
 import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.tool.annotation.Tool;
@@ -27,7 +26,6 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class RoomTools {
 
-    private static final Set<String> ROOM_TYPES = Set.of("STD", "SUP", "DLX", "STE");
     private static final Set<String> HK_STATUSES = Set.of("DIRTY", "CLEANING", "CLEAN", "INSPECTED");
 
     private final RoomStatusService roomStatusService;
@@ -45,7 +43,7 @@ public class RoomTools {
                     비우면 모든 상태""")
             String hkStatus,
             ToolContext context) {
-        String type = ToolSupport.code(roomTypeCode, ROOM_TYPES, "객실 타입");
+        String type = ToolSupport.code(roomTypeCode, ToolSupport.ROOM_TYPES, "객실 타입");
         String status = ToolSupport.code(hkStatus, HK_STATUSES, "청소 상태");
         List<RoomRow> rooms = roomStatusService.findStatus().rooms().stream()
                 .filter(tile -> floor == null || tile.floor() == floor)
@@ -71,11 +69,9 @@ public class RoomTools {
         ToolSupport.turn(context).add(new ToolOutput("findRoomStatus", AnswerTable.of(columns, rows), rooms.size(),
                 conditions, List.of(new Link("객실 상태에서 보기", "/rooms/status", Map.of()))));
 
-        Map<String, Integer> byHkStatus = new TreeMap<>();
-        rooms.forEach(room -> byHkStatus.merge(room.hkStatus(), 1, Integer::sum));
         int outOfOrderCount = (int) rooms.stream().filter(RoomRow::outOfOrder).count();
         int occupiedCount = (int) rooms.stream().filter(RoomRow::occupied).count();
-        return new RoomStatusResult(rooms.size(), byHkStatus, outOfOrderCount, occupiedCount,
+        return new RoomStatusResult(rooms.size(), ToolSupport.countBy(rooms, RoomRow::hkStatus), outOfOrderCount, occupiedCount,
                 ToolSupport.head(rooms));
     }
 

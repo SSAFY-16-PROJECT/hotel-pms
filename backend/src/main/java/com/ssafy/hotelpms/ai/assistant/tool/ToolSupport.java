@@ -8,12 +8,15 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
+import java.util.function.Function;
 import org.springframework.ai.chat.model.ToolContext;
 
 final class ToolSupport {
 
     static final int MAX_LLM_ROWS = 20;
     static final int MAX_DAYS = 366;
+    static final Set<String> ROOM_TYPES = Set.of("STD", "SUP", "DLX", "STE");
 
     private ToolSupport() {
     }
@@ -59,6 +62,12 @@ final class ToolSupport {
 
     static <T> List<T> head(List<T> items) {
         return items.size() > MAX_LLM_ROWS ? List.copyOf(items.subList(0, MAX_LLM_ROWS)) : items;
+    }
+
+    static <T> Map<String, Integer> countBy(List<T> items, Function<T, String> key) {
+        Map<String, Integer> counts = new TreeMap<>();
+        items.forEach(item -> counts.merge(key.apply(item), 1, Integer::sum));
+        return counts;
     }
 
     static Map<String, Object> row(Object... keyValues) {
