@@ -1,0 +1,161 @@
+package com.ssafy.hotelpms.operations.nightaudit;
+
+import static com.ssafy.hotelpms.operations.nightaudit.NightAuditTestData.NIGHT_AMOUNT;
+import static com.ssafy.hotelpms.operations.nightaudit.NightAuditTestData.STD;
+import static com.ssafy.hotelpms.operations.nightaudit.NightAuditTestData.TODAY;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.ssafy.hotelpms.TestcontainersConfiguration;
+import com.ssafy.hotelpms.common.auth.domain.Role;
+import com.ssafy.hotelpms.contract.reservation.ReservationQueryContract;
+import com.ssafy.hotelpms.operations.nightaudit.domain.ClosingFailedException;
+import com.ssafy.hotelpms.operations.nightaudit.domain.ClosingReservations;
+import com.ssafy.hotelpms.operations.nightaudit.domain.ClosingResult.NoShow;
+import com.ssafy.hotelpms.operations.nightaudit.domain.ClosingResult.PostingError;
+import com.ssafy.hotelpms.operations.nightaudit.service.NoShowStep;
+import com.ssafy.hotelpms.operations.nightaudit.service.RoomChargeStep;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.support.TransactionTemplate;
+
+@SpringBootTest(properties = NightAuditTestData.DATABASE)
+@AutoConfigureMockMvc
+@Import(TestcontainersConfiguration.class)
+class NightAuditStepsTest {
+
+    @Autowired
+    ReservationQueryContract reservationQueryContract;
+
+    @Autowired
+    NoShowStep noShowStep;
+
+    @Autowired
+    RoomChargeStep roomChargeStep;
+
+    @Autowired
+    JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    TransactionTemplate transactionTemplate;
+
+    NightAuditTestData data;
+    long actorId;
+
+    @BeforeEach
+    void setUp() {
+        data = new NightAuditTestData(jdbcTemplate);
+        data.reset();
+        actorId = data.user("na-admin", Role.ADMIN);
+    }
+
+    @Test
+    @DisplayName("노쇼: 오늘 도착만 NO_SHOW. 첫 박 위약금, 나머지 환불, 재고 반환, 배정 해제, 폴리오 닫힘")
+    void noShow_settles() {
+        long reservationId = data.arrival("이서준", "2026-12-06");
+        data.folioItem(reservationId, "PAYMENT", "PREPAID", -2 * NIGHT_AMOUNT, "CARD", null);
+        data.assign(reservationId, data.room("7101", STD), "2026-12-04", "2026-12-06");
+        long tomorrow = data.reservation("내일 도착", "CONFIRMED", "2026-12-05", "2026-12-06");
+        data.syncInventory("2026-12-04", "2026-12-06");
+
+        List<NoShow> noShows = inClosing(closing -> noShowStep.apply(closing, actorId));
+
+        assertThat(noShows).singleElement().satisfies(noShow -> {
+            assertThat(noShow.reservationId()).isEqualTo(reservationId);
+            assertThat(noShow.guestName()).isEqualTo("이서준");
+            assertThat(noShow.penaltyAmount()).isEqualTo(NIGHT_AMOUNT);
+            assertThat(noShow.refundAmount()).isEqualTo(NIGHT_AMOUNT);
+        });
+        assertThat(reservationStatus(reservationId)).isEqualTo("NO_SHOW");
+        assertThat(reservationStatus(tomorrow)).isEqualTo("CONFIRMED");
+        assertThat(jdbcTemplate.queryForList(
+                "SELECT sold_count FROM inventory WHERE room_type_id = 1 ORDER BY stay_date", Integer.class))
+                .containsExactly(0, 1, 0);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM room_assignment WHERE released_at IS NULL", Integer.class)).isZero();
+        assertThat(folio(reservationId)).containsEntry("status", "CLOSED");
+        assertThat(((Number) folio(reservationId).get("balance")).longValue()).isZero();
+    }
+
+    @Test
+    @DisplayName("객실료: 투숙 중 예약마다 영업일 박 하나. 숙박일과 영업일은 마감하는 날, 작성자는 실행자")
+    void roomCharge_posts() {
+        long staying = data.inHouse("연박", data.room("7101", STD), "2026-12-03", "2026-12-06");
+        long departing = data.inHouse("퇴실", data.room("7102", STD), "2026-12-02", "2026-12-04");
+
+        List<PostingError> errors = inClosing(closing -> roomChargeStep.apply(closing, actorId));
+
+        assertThat(errors).isEmpty();
+        assertThat(roomCharges(staying)).singleElement().satisfies(item -> assertThat(item)
+                .containsEntry("amount", NIGHT_AMOUNT)
+                .containsEntry("stay_date", "2026-12-04")
+                .containsEntry("business_date", "2026-12-04")
+                .containsEntry("created_by", actorId));
+        assertThat(roomCharges(departing)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("객실료: 이미 전기된 박은 건너뛰고 기록")
+    void roomCharge_skipsPosted() {
+        long staying = data.inHouse("연박", data.room("7101", STD), "2026-12-03", "2026-12-06");
+        data.folioItem(staying, "ROOM_CHARGE", "ROOM", 90_000, null, "2026-12-04");
+
+        List<PostingError> errors = inClosing(closing -> roomChargeStep.apply(closing, actorId));
+
+        assertThat(errors).singleElement().satisfies(error ->
+                assertThat(error.reservationId()).isEqualTo(staying));
+        assertThat(roomCharges(staying)).singleElement().satisfies(item ->
+                assertThat(item).containsEntry("amount", 90_000L));
+    }
+
+    @Test
+    @DisplayName("객실료: 박 요금이 없으면 예약을 알려 주며 실패하고 앞선 전기도 되돌림")
+    void roomCharge_missingRate() {
+        long charged = data.inHouse("먼저", data.room("7101", STD), "2026-12-02", "2026-12-06");
+        long missing = data.inHouse("요금 없음", data.room("7102", STD), "2026-12-03", "2026-12-06");
+        jdbcTemplate.update("DELETE FROM reservation_night WHERE reservation_id = ? AND stay_date = '2026-12-04'",
+                missing);
+
+        assertThatThrownBy(() -> inClosing(closing -> roomChargeStep.apply(closing, actorId)))
+                .isInstanceOfSatisfying(ClosingFailedException.class, e -> {
+                    assertThat(e.getFailure().message()).isEqualTo("객실료 요금 없음");
+                    assertThat(e.getFailure().reservationId()).isEqualTo(missing);
+                });
+        assertThat(roomCharges(charged)).isEmpty();
+    }
+
+    private <T> T inClosing(Function<ClosingReservations, T> step) {
+        return transactionTemplate.execute(status -> step.apply(
+                ClosingReservations.of(TODAY, reservationQueryContract.findFrontDesk(TODAY))));
+    }
+
+    private String reservationStatus(long reservationId) {
+        return jdbcTemplate.queryForObject("SELECT status FROM reservation WHERE id = ?", String.class,
+                reservationId);
+    }
+
+    private Map<String, Object> folio(long reservationId) {
+        return jdbcTemplate.queryForMap("""
+                SELECT f.status, sum(i.amount) AS balance
+                FROM folio f JOIN folio_item i ON i.folio_id = f.id
+                WHERE f.reservation_id = ? GROUP BY f.id
+                """, reservationId);
+    }
+
+    private List<Map<String, Object>> roomCharges(long reservationId) {
+        return jdbcTemplate.queryForList("""
+                SELECT i.amount, i.stay_date::text, i.business_date::text, i.created_by
+                FROM folio_item i JOIN folio f ON f.id = i.folio_id
+                WHERE f.reservation_id = ? AND i.item_type = 'ROOM_CHARGE'
+                """, reservationId);
+    }
+}

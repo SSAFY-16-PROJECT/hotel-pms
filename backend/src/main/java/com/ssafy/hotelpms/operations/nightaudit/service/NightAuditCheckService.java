@@ -210,7 +210,7 @@ public class NightAuditCheckService {
         return (int) (roomRepository.countByActiveTrue() - outOfOrder);
     }
 
-    private Map<Long, String> guestNames(Collection<ReservationView> reservations) {
+    Map<Long, String> guestNames(Collection<ReservationView> reservations) {
         return guestRepository.findAllById(reservations.stream().map(ReservationView::guestId).distinct().toList())
                 .stream()
                 .collect(Collectors.toMap(Guest::getId,

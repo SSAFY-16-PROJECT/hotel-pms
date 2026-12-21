@@ -60,6 +60,11 @@ public class FolioItem {
     @Column(nullable = false, updatable = false)
     private OffsetDateTime createdAt;
 
+    public static FolioItem roomCharge(long folioId, long amount, LocalDate businessDate, long createdBy) {
+        requirePositive(amount);
+        return create(folioId, FolioItemCode.ROOM, amount, null, businessDate, businessDate, null, null, createdBy);
+    }
+
     // 예약 선결제: 받은 금액을 음수로 저장(FR-B7-05)
     public static FolioItem prepaid(long folioId, long amount, PaymentMethod method, LocalDate businessDate,
             long createdBy) {
