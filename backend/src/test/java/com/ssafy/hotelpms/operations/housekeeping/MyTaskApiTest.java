@@ -15,7 +15,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.ssafy.hotelpms.TestcontainersConfiguration;
 import com.ssafy.hotelpms.common.auth.domain.Role;
 import com.ssafy.hotelpms.contract.reservation.ReservationQueryContract.ReservationView;
-import com.ssafy.hotelpms.sales.SalesContractStub;
+import com.ssafy.hotelpms.sales.SalesContractService;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -46,7 +46,7 @@ class MyTaskApiTest {
     JdbcTemplate jdbcTemplate;
 
     @MockitoSpyBean
-    SalesContractStub salesContract;
+    SalesContractService salesContract;
 
     HousekeepingTestData data;
     MockHttpSession park;
