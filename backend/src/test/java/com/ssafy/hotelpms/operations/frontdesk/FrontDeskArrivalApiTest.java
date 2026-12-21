@@ -19,7 +19,7 @@ import com.ssafy.hotelpms.common.auth.domain.Role;
 import com.ssafy.hotelpms.contract.query.SalesQueryContract.OverbookingCase;
 import com.ssafy.hotelpms.contract.reservation.ReservationQueryContract.GuestStayCount;
 import com.ssafy.hotelpms.contract.reservation.ReservationQueryContract.ReservationView;
-import com.ssafy.hotelpms.sales.SalesContractStub;
+import com.ssafy.hotelpms.sales.SalesContractService;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
@@ -51,7 +51,7 @@ class FrontDeskArrivalApiTest {
     JdbcTemplate jdbcTemplate;
 
     @MockitoSpyBean
-    SalesContractStub salesContract;
+    SalesContractService salesContract;
 
     FrontDeskTestData data;
     MockHttpSession admin;

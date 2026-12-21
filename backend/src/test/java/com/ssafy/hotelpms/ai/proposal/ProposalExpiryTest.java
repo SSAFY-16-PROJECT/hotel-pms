@@ -10,7 +10,7 @@ import com.ssafy.hotelpms.TestcontainersConfiguration;
 import com.ssafy.hotelpms.ai.proposal.ProposalTestData.Proposal;
 import com.ssafy.hotelpms.ai.proposal.service.ProposalExpiryService;
 import com.ssafy.hotelpms.contract.reservation.ReservationQueryContract.ReservationView;
-import com.ssafy.hotelpms.sales.SalesContractStub;
+import com.ssafy.hotelpms.sales.SalesContractService;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.Map;
@@ -41,7 +41,7 @@ class ProposalExpiryTest {
     TransactionTemplate transactionTemplate;
 
     @MockitoSpyBean
-    SalesContractStub salesContract;
+    SalesContractService salesContract;
 
     ProposalTestData data;
     Map<Long, ReservationView> views;

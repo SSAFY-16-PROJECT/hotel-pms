@@ -8,14 +8,20 @@ import com.ssafy.hotelpms.contract.reservation.ReservationChangeContract;
 import com.ssafy.hotelpms.contract.reservation.ReservationQueryContract;
 import com.ssafy.hotelpms.contract.reservation.ReservationStatusContract;
 import com.ssafy.hotelpms.contract.reservation.ReservationSummary;
+import com.ssafy.hotelpms.sales.inventory.service.RoomCountContractService;
+import com.ssafy.hotelpms.sales.reservation.service.ReservationChangeContractService;
+import com.ssafy.hotelpms.sales.reservation.service.ReservationQueryContractService;
+import com.ssafy.hotelpms.sales.reservation.service.ReservationStatusContractService;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 @Component
-public class SalesContractStub implements
+@RequiredArgsConstructor
+public class SalesContractService implements
         ReservationStatusContract,
         ReservationChangeContract,
         RoomCountContract,
@@ -24,101 +30,109 @@ public class SalesContractStub implements
         SalesQueryContract,
         ReservationQueryContract {
 
+    private final ReservationStatusContractService statusService;
+    private final ReservationChangeContractService changeService;
+    private final RoomCountContractService roomCountService;
+    private final ReservationQueryContractService queryService;
+
     @Override
     public ReservationSummary checkIn(CheckInCommand command) {
-        return summary(command.reservationId(), "IN_HOUSE");
+        return statusService.checkIn(command);
     }
 
     @Override
     public ReservationSummary checkOut(CheckOutCommand command) {
-        return summary(command.reservationId(), "CHECKED_OUT");
+        return statusService.checkOut(command);
     }
 
     @Override
     public NoShowResult markNoShow(NoShowCommand command) {
-        return new NoShowResult(summary(command.reservationId(), "NO_SHOW"), 0, 0);
+        return statusService.markNoShow(command);
     }
 
     @Override
     public ReservationSummary departEarly(DepartEarlyCommand command) {
-        return summary(command.reservationId(), "IN_HOUSE");
+        return changeService.departEarly(command);
     }
 
     @Override
     public ReservationSummary extendStay(ExtendStayCommand command) {
-        return summary(command.reservationId(), "IN_HOUSE");
+        return changeService.extendStay(command);
     }
 
     @Override
     public ReservationSummary upgrade(UpgradeCommand command) {
-        return summary(command.reservationId(), "CONFIRMED");
+        return changeService.upgrade(command);
     }
 
     @Override
     public ReservationSummary revertUpgrade(RevertUpgradeCommand command) {
-        return summary(command.reservationId(), "CONFIRMED");
+        return changeService.revertUpgrade(command);
     }
 
     @Override
     public ReservationSummary touchForAssignment(TouchCommand command) {
-        return summary(command.reservationId(), "CONFIRMED");
+        return changeService.touchForAssignment(command);
     }
 
     @Override
     public void reduceForOutOfOrder(OutOfOrderCommand command) {
+        roomCountService.reduceForOutOfOrder(command);
     }
 
     @Override
     public void restoreForOutOfOrder(OutOfOrderCommand command) {
+        roomCountService.restoreForOutOfOrder(command);
     }
 
     @Override
     public void changeRoomCount(RoomCountCommand command) {
+        roomCountService.changeRoomCount(command);
     }
 
     @Override
     public List<RoomCount> findCounts(long roomTypeId, LocalDate from, LocalDate to) {
-        return List.of();
+        return roomCountService.findCounts(roomTypeId, from, to);
     }
 
     @Override
     public List<ReservationView> findReservations(Collection<Long> reservationIds) {
-        return List.of();
+        return queryService.findReservations(reservationIds);
     }
 
     @Override
     public List<ReservationView> findFrontDesk(LocalDate businessDate) {
-        return List.of();
+        return queryService.findFrontDesk(businessDate);
     }
 
     @Override
     public List<ReservationView> findStaying(LocalDate from, LocalDate to) {
-        return List.of();
+        return queryService.findStaying(from, to);
     }
 
     @Override
     public List<ReservationView> findByGuest(long guestId) {
-        return List.of();
+        return queryService.findByGuest(guestId);
     }
 
     @Override
     public List<GuestStayCount> countStays(Collection<Long> guestIds) {
-        return List.of();
+        return queryService.countStays(guestIds);
     }
 
     @Override
     public List<NightRate> findNightRates(long reservationId) {
-        return List.of();
+        return queryService.findNightRates(reservationId);
     }
 
     @Override
     public Map<Long, List<NightRate>> findNightRates(Collection<Long> reservationIds) {
-        return Map.of();
+        return queryService.findNightRates(reservationIds);
     }
 
     @Override
     public List<Arrival> findArrivals(LocalDate checkInDate) {
-        return List.of();
+        return queryService.findArrivals(checkInDate);
     }
 
     @Override
@@ -144,10 +158,5 @@ public class SalesContractStub implements
     @Override
     public List<OverbookingCase> findOpenOverbookings() {
         return List.of();
-    }
-
-    private ReservationSummary summary(long reservationId, String status) {
-        LocalDate today = LocalDate.now();
-        return new ReservationSummary(reservationId, "R000000-0000", status, 1L, 1L, 1L, today, today.plusDays(1), 0);
     }
 }

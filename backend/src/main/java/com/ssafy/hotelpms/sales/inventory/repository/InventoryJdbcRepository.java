@@ -88,6 +88,38 @@ public class InventoryJdbcRepository {
                 .addValue("count", count));
     }
 
+    public List<InventoryRow> lockRowsFrom(long roomTypeId, LocalDate from) {
+        return jdbcTemplate.query("""
+                SELECT stay_date, room_count, out_of_order_count, sold_count, stop_sell, min_stay
+                FROM inventory
+                WHERE room_type_id = ? AND stay_date >= ?
+                ORDER BY stay_date
+                FOR UPDATE
+                """, (rs, rowNum) -> new InventoryRow(
+                        rs.getObject("stay_date", LocalDate.class),
+                        rs.getInt("room_count"),
+                        rs.getInt("out_of_order_count"),
+                        rs.getInt("sold_count"),
+                        rs.getBoolean("stop_sell"),
+                        rs.getInt("min_stay")),
+                roomTypeId, from);
+    }
+
+    public void addRoomCount(long roomTypeId, LocalDate from, int delta) {
+        jdbcTemplate.update("""
+                UPDATE inventory SET room_count = room_count + ?, updated_at = now()
+                WHERE room_type_id = ? AND stay_date >= ?
+                """, delta, roomTypeId, from);
+    }
+
+    public void addOutOfOrder(long roomTypeId, LocalDate from, LocalDate to, int delta) {
+        jdbcTemplate.update("""
+                UPDATE inventory
+                SET out_of_order_count = GREATEST(out_of_order_count + ?, 0), updated_at = now()
+                WHERE room_type_id = ? AND stay_date BETWEEN ? AND ?
+                """, delta, roomTypeId, from, to);
+    }
+
     public void updateStopSell(long roomTypeId, Collection<LocalDate> dates, boolean stopSell) {
         update(roomTypeId, dates, "stop_sell", stopSell);
     }

@@ -16,7 +16,7 @@ import com.ssafy.hotelpms.common.auth.domain.Role;
 import com.ssafy.hotelpms.contract.inventory.RoomCountContract.OutOfOrderCommand;
 import com.ssafy.hotelpms.contract.inventory.RoomCountContract.RoomCount;
 import com.ssafy.hotelpms.contract.reservation.ReservationQueryContract.ReservationView;
-import com.ssafy.hotelpms.sales.SalesContractStub;
+import com.ssafy.hotelpms.sales.SalesContractService;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -50,7 +50,7 @@ class RoomOutOfOrderApiTest {
     JdbcTemplate jdbcTemplate;
 
     @MockitoSpyBean
-    SalesContractStub salesContract;
+    SalesContractService salesContract;
 
     RoomTestData data;
     MockHttpSession admin;

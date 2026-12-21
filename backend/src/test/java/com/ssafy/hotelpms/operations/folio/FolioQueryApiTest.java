@@ -8,7 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.ssafy.hotelpms.TestcontainersConfiguration;
 import com.ssafy.hotelpms.contract.reservation.NightRateContract.NightRate;
-import com.ssafy.hotelpms.sales.SalesContractStub;
+import com.ssafy.hotelpms.sales.SalesContractService;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -35,7 +35,7 @@ class FolioQueryApiTest {
     JdbcTemplate jdbcTemplate;
 
     @MockitoSpyBean
-    SalesContractStub salesContract;
+    SalesContractService salesContract;
 
     FolioTestData data;
     MockHttpSession admin;
@@ -144,6 +144,7 @@ class FolioQueryApiTest {
     @DisplayName("예약을 찾지 못하면 404")
     void findFolio_noReservation_returns404() throws Exception {
         data.insertFolio(reservationId, "OPEN");
+        doReturn(List.of()).when(salesContract).findReservations(List.of(reservationId));
 
         mockMvc.perform(get("/api/reservations/{id}/folio", reservationId).session(admin))
                 .andExpect(status().isNotFound())

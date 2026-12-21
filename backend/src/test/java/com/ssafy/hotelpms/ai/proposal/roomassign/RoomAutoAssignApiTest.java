@@ -26,7 +26,7 @@ import com.ssafy.hotelpms.contract.inventory.RoomCountContract.RoomCount;
 import com.ssafy.hotelpms.contract.reservation.ReservationChangeContract.TouchCommand;
 import com.ssafy.hotelpms.contract.reservation.ReservationChangeContract.UpgradeCommand;
 import com.ssafy.hotelpms.contract.reservation.ReservationQueryContract.GuestStayCount;
-import com.ssafy.hotelpms.sales.SalesContractStub;
+import com.ssafy.hotelpms.sales.SalesContractService;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.Collection;
@@ -79,7 +79,7 @@ class RoomAutoAssignApiTest {
     JdbcTemplate jdbcTemplate;
 
     @MockitoSpyBean
-    SalesContractStub salesContract;
+    SalesContractService salesContract;
 
     @MockitoBean
     ChatModel chatModel;
@@ -223,7 +223,7 @@ class RoomAutoAssignApiTest {
         assertThat(JsonPath.<Boolean>read(payload, "$.preferenceParsed")).isFalse();
         assertThat(JsonPath.<List<Integer>>read(payload, "$.rooms[*].rank")).containsExactly(1, 2, 3);
         assertThat(JsonPath.<List<Boolean>>read(payload, "$.rooms[*].upgrade")).containsOnly(false);
-        assertThat(payload).doesNotContain("자동").doesNotContain("8210270");
+        assertThat(payload).doesNotContain("자동").doesNotContain("8210250");
 
         // 두 예약이 서로 다른 방, 1위끼리 겹치지 않음
         List<String> firstRooms = rows.stream()

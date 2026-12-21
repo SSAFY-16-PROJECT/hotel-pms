@@ -18,7 +18,7 @@ import com.ssafy.hotelpms.TestcontainersConfiguration;
 import com.ssafy.hotelpms.common.auth.domain.Role;
 import com.ssafy.hotelpms.contract.reservation.ReservationQueryContract.ReservationView;
 import com.ssafy.hotelpms.contract.reservation.ReservationStatusContract.CheckOutCommand;
-import com.ssafy.hotelpms.sales.SalesContractStub;
+import com.ssafy.hotelpms.sales.SalesContractService;
 import java.sql.Connection;
 import java.sql.Statement;
 import java.time.LocalDate;
@@ -67,7 +67,7 @@ class CheckOutApiTest {
     DataSource dataSource;
 
     @MockitoSpyBean
-    SalesContractStub salesContract;
+    SalesContractService salesContract;
 
     FrontDeskTestData data;
     MockHttpSession admin;

@@ -17,7 +17,7 @@ import com.ssafy.hotelpms.common.auth.domain.Role;
 import com.ssafy.hotelpms.common.exception.CustomException;
 import com.ssafy.hotelpms.common.exception.ErrorCode;
 import com.ssafy.hotelpms.contract.inventory.RoomCountContract.RoomCountCommand;
-import com.ssafy.hotelpms.sales.SalesContractStub;
+import com.ssafy.hotelpms.sales.SalesContractService;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -53,7 +53,7 @@ class RoomCommandApiTest {
     JdbcTemplate jdbcTemplate;
 
     @MockitoSpyBean
-    SalesContractStub salesContract;
+    SalesContractService salesContract;
 
     RoomTestData data;
     MockHttpSession admin;

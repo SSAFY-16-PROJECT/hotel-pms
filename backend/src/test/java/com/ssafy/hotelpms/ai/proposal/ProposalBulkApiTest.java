@@ -18,7 +18,7 @@ import com.ssafy.hotelpms.common.auth.domain.Role;
 import com.ssafy.hotelpms.contract.reservation.ReservationChangeContract.TouchCommand;
 import com.ssafy.hotelpms.contract.reservation.ReservationQueryContract.ReservationView;
 import com.ssafy.hotelpms.contract.reservation.ReservationSummary;
-import com.ssafy.hotelpms.sales.SalesContractStub;
+import com.ssafy.hotelpms.sales.SalesContractService;
 import java.util.Collection;
 import java.util.Map;
 import java.util.Objects;
@@ -51,7 +51,7 @@ class ProposalBulkApiTest {
     JdbcTemplate jdbcTemplate;
 
     @MockitoSpyBean
-    SalesContractStub salesContract;
+    SalesContractService salesContract;
 
     ProposalTestData data;
     MockHttpSession admin;
