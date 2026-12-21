@@ -1,6 +1,7 @@
 <!-- FRT-01 도착 탭: 체크인 전 행, 이어서 체크인 완료 그룹. 행 안 파란 버튼은 지금 할 일 하나 -->
 <script setup>
 import { computed, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import Button from 'primevue/button'
 import Column from 'primevue/column'
 import DataTable from 'primevue/datatable'
@@ -26,6 +27,8 @@ const props = defineProps({
 
 // 배정·체크인 저장 뒤 목록과 요약을 다시 불러옴
 const emit = defineEmits(['changed'])
+
+const router = useRouter()
 
 const assignVisible = ref(false)
 const checkInVisible = ref(false)
@@ -146,13 +149,15 @@ function visitText(row) {
       <Column header="" class="col-action">
         <template #body="{ data }">
           <div class="row-actions">
-            <!-- 체크인 완료: 폴리오(회색) -->
-            <span
+            <!-- 체크인 완료: 폴리오 -->
+            <Button
               v-if="data.status === 'IN_HOUSE'"
-              v-tooltip.top="PENDING_SCREENS.reservationDetail"
-            >
-              <Button label="폴리오" text size="small" severity="secondary" disabled />
-            </span>
+              label="폴리오"
+              text
+              size="small"
+              severity="secondary"
+              @click="router.push(`/reservations/${data.reservationNo}?tab=folio`)"
+            />
             <!-- 미배정: 배정, 오버부킹 영향이면 처리도 -->
             <template v-else-if="!data.room">
               <span v-if="data.overbookingAffected" v-tooltip.top="PENDING_SCREENS.overbooking">

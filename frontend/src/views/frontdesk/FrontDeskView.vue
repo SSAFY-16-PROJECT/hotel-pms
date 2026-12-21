@@ -18,7 +18,7 @@ import AutoAssignButton from './AutoAssignButton.vue'
 import DepartureTable from './DepartureTable.vue'
 import FrontWarningBands from './FrontWarningBands.vue'
 import InHouseTable from './InHouseTable.vue'
-import { FRONT_TABS, PENDING_SCREENS } from './frontDeskLinks'
+import { FRONT_TABS } from './frontDeskLinks'
 
 const REFRESH_MS = 30_000
 const SEARCH_DELAY_MS = 300
@@ -180,9 +180,7 @@ onBeforeUnmount(() => {
         :pending-count="summary?.pendingRoomAssignProposals ?? 0"
         @done="load({ quiet: true })"
       />
-      <span v-tooltip.bottom="PENDING_SCREENS.newReservation">
-        <Button label="새 예약" icon="pi pi-plus" disabled />
-      </span>
+      <Button label="새 예약" icon="pi pi-plus" @click="router.push('/reservations/new')" />
     </template>
   </PageHeader>
 
@@ -248,9 +246,13 @@ onBeforeUnmount(() => {
     <Button label="검색어 지우기" text size="small" @click="clearFilters" />
   </EmptyState>
   <EmptyState v-else-if="!loading && rows.length === 0" :text="EMPTY_TEXT[tab]">
-    <span v-if="tab === 'arrivals'" v-tooltip.top="PENDING_SCREENS.newReservation">
-      <Button label="새 예약" text size="small" disabled />
-    </span>
+    <Button
+      v-if="tab === 'arrivals'"
+      label="새 예약"
+      text
+      size="small"
+      @click="router.push('/reservations/new')"
+    />
   </EmptyState>
   <ArrivalTable
     v-else-if="tab === 'arrivals' && summary"
