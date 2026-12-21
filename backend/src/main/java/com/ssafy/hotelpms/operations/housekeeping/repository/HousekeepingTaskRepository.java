@@ -67,6 +67,14 @@ public interface HousekeepingTaskRepository extends JpaRepository<HousekeepingTa
 
     @Modifying(flushAutomatically = true)
     @Query(value = """
+            INSERT INTO housekeeping_task (room_id, task_type, business_date, status, created_at, version)
+            VALUES (:roomId, 'STAYOVER', :businessDate, 'UNASSIGNED', now(), 0)
+            ON CONFLICT (room_id, business_date, task_type) DO NOTHING
+            """, nativeQuery = true)
+    int insertStayoverIfAbsent(@Param("roomId") long roomId, @Param("businessDate") LocalDate businessDate);
+
+    @Modifying(flushAutomatically = true)
+    @Query(value = """
             UPDATE housekeeping_task
             SET status = 'SKIPPED', skip_reason = 'SUPERSEDED', version = version + 1
             WHERE room_id = :roomId AND business_date = :businessDate AND task_type = 'STAYOVER'

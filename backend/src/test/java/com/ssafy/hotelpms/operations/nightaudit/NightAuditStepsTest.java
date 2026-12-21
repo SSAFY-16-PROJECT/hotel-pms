@@ -1,5 +1,6 @@
 package com.ssafy.hotelpms.operations.nightaudit;
 
+import static com.ssafy.hotelpms.operations.nightaudit.NightAuditTestData.DLX;
 import static com.ssafy.hotelpms.operations.nightaudit.NightAuditTestData.NIGHT_AMOUNT;
 import static com.ssafy.hotelpms.operations.nightaudit.NightAuditTestData.STD;
 import static com.ssafy.hotelpms.operations.nightaudit.NightAuditTestData.TODAY;
@@ -13,8 +14,12 @@ import com.ssafy.hotelpms.operations.nightaudit.domain.ClosingFailedException;
 import com.ssafy.hotelpms.operations.nightaudit.domain.ClosingReservations;
 import com.ssafy.hotelpms.operations.nightaudit.domain.ClosingResult.NoShow;
 import com.ssafy.hotelpms.operations.nightaudit.domain.ClosingResult.PostingError;
+import com.ssafy.hotelpms.operations.nightaudit.domain.ClosingResult.ReconcileWarning;
+import com.ssafy.hotelpms.operations.nightaudit.domain.ClosingResult.ReconcileWarning.Kind;
 import com.ssafy.hotelpms.operations.nightaudit.service.NoShowStep;
+import com.ssafy.hotelpms.operations.nightaudit.service.ReconcileStep;
 import com.ssafy.hotelpms.operations.nightaudit.service.RoomChargeStep;
+import com.ssafy.hotelpms.operations.nightaudit.service.StayoverStep;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -41,6 +46,12 @@ class NightAuditStepsTest {
 
     @Autowired
     RoomChargeStep roomChargeStep;
+
+    @Autowired
+    StayoverStep stayoverStep;
+
+    @Autowired
+    ReconcileStep reconcileStep;
 
     @Autowired
     JdbcTemplate jdbcTemplate;
@@ -131,6 +142,68 @@ class NightAuditStepsTest {
                     assertThat(e.getFailure().reservationId()).isEqualTo(missing);
                 });
         assertThat(roomCharges(charged)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("연박 정비: 투숙 중 호실은 DIRTY, 새 영업일 퇴실을 뺀 호실에 STAYOVER 작업(미배정)")
+    void stayover_createsTasks() {
+        long stayingRoom = data.room("7101", STD);
+        data.inHouse("연박", stayingRoom, "2026-12-03", "2026-12-06");
+        data.inHouse("내일 퇴실", data.room("7102", STD), "2026-12-03", "2026-12-05");
+        data.room("7103", STD);
+
+        inClosing(closing -> {
+            stayoverStep.apply(closing);
+            return null;
+        });
+
+        assertThat(jdbcTemplate.queryForList("SELECT hk_status FROM room ORDER BY room_no", String.class))
+                .containsExactly("DIRTY", "DIRTY", "CLEAN");
+        assertThat(jdbcTemplate.queryForList("""
+                SELECT room_id, task_type, business_date::text, status FROM housekeeping_task
+                """)).singleElement().satisfies(task -> assertThat(task)
+                .containsEntry("room_id", stayingRoom)
+                .containsEntry("task_type", "STAYOVER")
+                .containsEntry("business_date", "2026-12-05")
+                .containsEntry("status", "UNASSIGNED"));
+    }
+
+    @Test
+    @DisplayName("연박 정비: 객실 변경한 투숙은 영업일 밤에 묵은 호실만")
+    void stayover_movedGuest() {
+        long before = data.room("7101", STD);
+        long after = data.room("7102", STD);
+        long reservationId = data.inHouse("옮긴 손님", before, "2026-12-03", "2026-12-06");
+        jdbcTemplate.update("UPDATE room_assignment SET end_date = '2026-12-04' WHERE room_id = ?", before);
+        data.assign(reservationId, after, "2026-12-04", "2026-12-06");
+
+        inClosing(closing -> {
+            stayoverStep.apply(closing);
+            return null;
+        });
+
+        assertThat(jdbcTemplate.queryForList("SELECT room_id FROM housekeeping_task", Long.class))
+                .containsExactly(after);
+    }
+
+    @Test
+    @DisplayName("대조: 예약·고장과 재고가 맞으면 경고 없음, 다르면 날짜·타입별 경고")
+    void reconcile_warns() {
+        data.inHouse("연박", data.room("7101", STD), "2026-12-03", "2026-12-06");
+        data.arrival("오늘 도착", "2026-12-05");
+        data.outOfOrder(data.room("7102", STD), "2026-12-01", "2026-12-05");
+        data.outOfOrder(data.room("7301", DLX), "2026-12-05", "2026-12-06");
+        data.syncInventory("2026-12-04", "2026-12-08");
+        assertThat(reconcileStep.check(TODAY)).isEmpty();
+
+        jdbcTemplate.update("UPDATE inventory SET sold_count = 2 WHERE room_type_id = 1 AND stay_date = '2026-12-05'");
+        jdbcTemplate.update("""
+                UPDATE inventory SET out_of_order_count = 0 WHERE room_type_id = 3 AND stay_date = '2026-12-06'
+                """);
+
+        assertThat(reconcileStep.check(TODAY)).containsExactlyInAnyOrder(
+                new ReconcileWarning(Kind.SOLD_COUNT, "STD", TODAY.plusDays(1), 1, 2),
+                new ReconcileWarning(Kind.OUT_OF_ORDER_COUNT, "DLX", TODAY.plusDays(2), 1, 0));
     }
 
     private <T> T inClosing(Function<ClosingReservations, T> step) {
