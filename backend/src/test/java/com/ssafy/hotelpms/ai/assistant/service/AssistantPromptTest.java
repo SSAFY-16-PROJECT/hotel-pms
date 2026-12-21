@@ -2,13 +2,14 @@ package com.ssafy.hotelpms.ai.assistant.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.ssafy.hotelpms.ai.llm.prompt.Prompts;
 import java.time.LocalDate;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 class AssistantPromptTest {
 
-    private final AssistantPrompt prompt = new AssistantPrompt();
+    private final AssistantPrompt prompt = new AssistantPrompt(new Prompts());
 
     @Test
     @DisplayName("연말 영업일: 주·달이 해를 넘어가도 날짜를 그대로 풀어 준다")
@@ -31,6 +32,6 @@ class AssistantPromptTest {
                 .contains("오늘: 2027-01-31(일)")
                 .contains("이번 주: 2027-01-25 ~ 2027-01-31, 이번 주말: 2027-01-30 ~ 2027-01-31")
                 .contains("다음 달: 2027-02-01 ~ 2027-02-28")
-                .doesNotContain("%s");
+                .doesNotContain("{", "}");
     }
 }

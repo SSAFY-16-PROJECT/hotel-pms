@@ -8,6 +8,7 @@ import static org.mockito.Mockito.when;
 import com.ssafy.hotelpms.ai.llm.dto.LlmResult;
 import com.ssafy.hotelpms.ai.llm.dto.LlmResult.Outcome;
 import com.ssafy.hotelpms.ai.llm.dto.StructuredCall;
+import com.ssafy.hotelpms.ai.llm.prompt.Prompts;
 import com.ssafy.hotelpms.ai.llm.service.LlmGateway;
 import com.ssafy.hotelpms.ai.proposal.roomassign.domain.ArrivalRequest;
 import com.ssafy.hotelpms.ai.proposal.roomassign.domain.Preference;
@@ -49,7 +50,7 @@ class LlmReasonWriterTest {
     @BeforeEach
     void setUp() {
         gateway = mock(LlmGateway.class);
-        writer = new LlmReasonWriter(gateway, new TemplateReasonWriter(), JsonMapper.builder().build());
+        writer = new LlmReasonWriter(gateway, new TemplateReasonWriter(), new Prompts(), JsonMapper.builder().build());
         calls = new ArrayList<>();
         answers = new ArrayList<>();
         when(gateway.structured(any())).thenAnswer(invocation -> {

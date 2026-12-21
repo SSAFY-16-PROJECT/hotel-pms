@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 import com.ssafy.hotelpms.ai.llm.dto.LlmResult;
 import com.ssafy.hotelpms.ai.llm.dto.LlmResult.Outcome;
 import com.ssafy.hotelpms.ai.llm.dto.StructuredCall;
+import com.ssafy.hotelpms.ai.llm.prompt.Prompts;
 import com.ssafy.hotelpms.ai.llm.service.LlmGateway;
 import com.ssafy.hotelpms.ai.proposal.roomassign.domain.ArrivalRequest;
 import com.ssafy.hotelpms.ai.proposal.roomassign.domain.Preference;
@@ -43,7 +44,7 @@ class LlmPreferenceInterpreterTest {
     @SuppressWarnings("unchecked")
     void setUp() {
         gateway = mock(LlmGateway.class);
-        interpreter = new LlmPreferenceInterpreter(gateway, new FallbackPreferenceInterpreter(),
+        interpreter = new LlmPreferenceInterpreter(gateway, new FallbackPreferenceInterpreter(), new Prompts(),
                 JsonMapper.builder().build());
         calls = new ArrayList<>();
         answers = new ArrayList<>();
