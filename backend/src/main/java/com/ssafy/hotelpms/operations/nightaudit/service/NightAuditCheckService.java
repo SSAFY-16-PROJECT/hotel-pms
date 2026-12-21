@@ -1,0 +1,183 @@
+package com.ssafy.hotelpms.operations.nightaudit.service;
+
+import com.ssafy.hotelpms.ai.proposal.service.ProposalExpiryService;
+import com.ssafy.hotelpms.common.setting.dto.HotelSettingResponse;
+import com.ssafy.hotelpms.common.setting.service.HotelSettingService;
+import com.ssafy.hotelpms.contract.query.RoomTypeQueryContract;
+import com.ssafy.hotelpms.contract.query.RoomTypeQueryContract.RoomTypeItem;
+import com.ssafy.hotelpms.contract.reservation.NightRateContract;
+import com.ssafy.hotelpms.contract.reservation.NightRateContract.NightRate;
+import com.ssafy.hotelpms.contract.reservation.ReservationQueryContract;
+import com.ssafy.hotelpms.contract.reservation.ReservationQueryContract.ReservationView;
+import com.ssafy.hotelpms.operations.assignment.repository.RoomAssignmentRepository;
+import com.ssafy.hotelpms.operations.assignment.repository.RoomAssignmentRepository.LastRoom;
+import com.ssafy.hotelpms.operations.folio.dto.FolioBalance;
+import com.ssafy.hotelpms.operations.folio.service.FolioQueryService;
+import com.ssafy.hotelpms.operations.frontdesk.domain.StayTimes;
+import com.ssafy.hotelpms.operations.frontdesk.service.FrontDeskSummaryService;
+import com.ssafy.hotelpms.operations.guest.domain.Guest;
+import com.ssafy.hotelpms.operations.guest.domain.GuestNames;
+import com.ssafy.hotelpms.operations.guest.repository.GuestRepository;
+import com.ssafy.hotelpms.operations.nightaudit.domain.ClosingReservations;
+import com.ssafy.hotelpms.operations.nightaudit.domain.NightAuditRun;
+import com.ssafy.hotelpms.operations.nightaudit.domain.NightAuditStatus;
+import com.ssafy.hotelpms.operations.nightaudit.dto.NightAuditStatusResponse;
+import com.ssafy.hotelpms.operations.nightaudit.dto.NightAuditStatusResponse.Arrival;
+import com.ssafy.hotelpms.operations.nightaudit.dto.NightAuditStatusResponse.BlockReason;
+import com.ssafy.hotelpms.operations.nightaudit.dto.NightAuditStatusResponse.Departure;
+import com.ssafy.hotelpms.operations.nightaudit.dto.NightAuditStatusResponse.Passed;
+import com.ssafy.hotelpms.operations.nightaudit.dto.NightAuditStatusResponse.Plan;
+import com.ssafy.hotelpms.operations.nightaudit.dto.NightAuditStatusResponse.Run;
+import com.ssafy.hotelpms.operations.nightaudit.repository.NightAuditRunRepository;
+import com.ssafy.hotelpms.operations.room.domain.Room;
+import com.ssafy.hotelpms.operations.room.domain.RoomOutOfOrder;
+import com.ssafy.hotelpms.operations.room.repository.RoomOutOfOrderRepository;
+import com.ssafy.hotelpms.operations.room.repository.RoomRepository;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+public class NightAuditCheckService {
+
+    private final ReservationQueryContract reservationQueryContract;
+    private final RoomTypeQueryContract roomTypeQueryContract;
+    private final NightRateContract nightRateContract;
+    private final NightAuditRunRepository nightAuditRunRepository;
+    private final NightAuditGuard nightAuditGuard;
+    private final RoomAssignmentRepository roomAssignmentRepository;
+    private final RoomRepository roomRepository;
+    private final RoomOutOfOrderRepository roomOutOfOrderRepository;
+    private final GuestRepository guestRepository;
+    private final FolioQueryService folioQueryService;
+    private final ProposalExpiryService proposalExpiryService;
+    private final HotelSettingService hotelSettingService;
+
+    @Transactional(readOnly = true)
+    public NightAuditStatusResponse findStatus() {
+        HotelSettingResponse setting = hotelSettingService.get();
+        LocalDate businessDate = setting.currentBusinessDate();
+        OffsetDateTime now = StayTimes.now();
+        boolean isRunning = nightAuditGuard.isRunning();
+        NightAuditRun run = nightAuditRunRepository.findByBusinessDate(businessDate).orElse(null);
+
+        ClosingReservations closing = findReservations(businessDate);
+        List<Arrival> arrivals = arrivalsOf(closing);
+        BlockReason blockReason = blockReason(run, isRunning, closing);
+        return new NightAuditStatusResponse(businessDate, businessDate.plusDays(1), now, setting.nightAuditTime(),
+                !isRunning && FrontDeskSummaryService.isBusinessDateBehind(businessDate, setting.nightAuditTime(),
+                        now),
+                isRunning, runOf(run, isRunning), departuresOf(closing), arrivals,
+                new Passed((int) arrivals.stream().filter(arrival -> arrival.roomNo() == null).count(),
+                        countMissingRates(closing)),
+                List.of(), planOf(closing), blockReason == null, blockReason);
+    }
+
+    ClosingReservations findReservations(LocalDate businessDate) {
+        return ClosingReservations.of(businessDate, reservationQueryContract.findFrontDesk(businessDate));
+    }
+
+    List<Departure> departuresOf(ClosingReservations closing) {
+        List<ReservationView> departures = closing.departures();
+        Map<Long, String> guestNames = guestNames(departures);
+        Map<Long, String> roomNos = roomNos(departures);
+        Map<Long, FolioBalance> balances = folioQueryService.findBalances(departures);
+        return departures.stream()
+                .map(reservation -> {
+                    FolioBalance balance = balances.get(reservation.reservationId());
+                    return new Departure(reservation.reservationId(), reservation.reservationNo(),
+                            guestNames.get(reservation.guestId()), roomNos.get(reservation.reservationId()),
+                            balance == null ? 0 : balance.balance());
+                })
+                .toList();
+    }
+
+    List<Arrival> arrivalsOf(ClosingReservations closing) {
+        List<ReservationView> arrivals = closing.arrivals();
+        Map<Long, String> guestNames = guestNames(arrivals);
+        Map<Long, String> roomNos = roomNos(arrivals);
+        Map<Long, String> typeCodes = roomTypeQueryContract.findRoomTypes().stream()
+                .collect(Collectors.toMap(RoomTypeItem::id, RoomTypeItem::code));
+        return arrivals.stream()
+                .map(reservation -> new Arrival(reservation.reservationId(), reservation.reservationNo(),
+                        guestNames.get(reservation.guestId()), typeCodes.get(reservation.roomTypeId()),
+                        roomNos.get(reservation.reservationId()), reservation.eta(), null, null))
+                .toList();
+    }
+
+    private static Run runOf(NightAuditRun run, boolean isRunning) {
+        if (run == null) {
+            return null;
+        }
+        boolean isAbandoned = run.getStatus() == NightAuditStatus.RUNNING && !isRunning;
+        return new Run(run.getId(), isAbandoned ? NightAuditStatus.FAILED : run.getStatus(), run.getAttemptCount(),
+                run.getLastError());
+    }
+
+    private static BlockReason blockReason(NightAuditRun run, boolean isRunning, ClosingReservations closing) {
+        if (isRunning) {
+            return BlockReason.RUNNING;
+        }
+        if (run != null && run.getStatus() == NightAuditStatus.DONE) {
+            return BlockReason.ALREADY_DONE;
+        }
+        return closing.departures().isEmpty() ? null : BlockReason.DEPARTURES_REMAIN;
+    }
+
+    private int countMissingRates(ClosingReservations closing) {
+        if (closing.staying().isEmpty()) {
+            return 0;
+        }
+        Map<Long, List<NightRate>> rates = nightRateContract.findNightRates(idsOf(closing.staying()));
+        return (int) closing.staying().stream()
+                .filter(reservation -> rates.getOrDefault(reservation.reservationId(), List.of()).stream()
+                        .noneMatch(night -> night.stayDate().equals(closing.businessDate())))
+                .count();
+    }
+
+    private Plan planOf(ClosingReservations closing) {
+        int roomCharges = closing.staying().size();
+        int available = countAvailableRooms(closing.businessDate());
+        BigDecimal occupancy = available <= 0 ? BigDecimal.ZERO
+                : BigDecimal.valueOf(roomCharges).divide(BigDecimal.valueOf(available), 4, RoundingMode.HALF_UP);
+        return new Plan(closing.arrivals().size(), null, roomCharges, closing.stayingOver().size(), 0,
+                proposalExpiryService.countForNightAudit(closing.businessDate()), occupancy);
+    }
+
+    private int countAvailableRooms(LocalDate businessDate) {
+        Set<Long> outOfOrderRoomIds = roomOutOfOrderRepository.findOverlapping(businessDate, businessDate).stream()
+                .map(RoomOutOfOrder::getRoomId)
+                .collect(Collectors.toSet());
+        long outOfOrder = roomRepository.findAllById(outOfOrderRoomIds).stream().filter(Room::isActive).count();
+        return (int) (roomRepository.countByActiveTrue() - outOfOrder);
+    }
+
+    private Map<Long, String> guestNames(Collection<ReservationView> reservations) {
+        return guestRepository.findAllById(reservations.stream().map(ReservationView::guestId).distinct().toList())
+                .stream()
+                .collect(Collectors.toMap(Guest::getId,
+                        guest -> GuestNames.displayName(guest.getNameKo(), guest.getNameEn())));
+    }
+
+    private Map<Long, String> roomNos(Collection<ReservationView> reservations) {
+        if (reservations.isEmpty()) {
+            return Map.of();
+        }
+        return roomAssignmentRepository.findLastRooms(idsOf(reservations)).stream()
+                .collect(Collectors.toMap(LastRoom::getReservationId, LastRoom::getRoomNo));
+    }
+
+    private static List<Long> idsOf(Collection<ReservationView> reservations) {
+        return reservations.stream().map(ReservationView::reservationId).toList();
+    }
+}

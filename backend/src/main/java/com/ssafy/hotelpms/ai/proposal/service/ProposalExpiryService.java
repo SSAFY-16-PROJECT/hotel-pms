@@ -59,6 +59,13 @@ public class ProposalExpiryService {
         return aiProposalRepository.expireUpToBusinessDate(closingBusinessDate);
     }
 
+    @Transactional(readOnly = true)
+    public int countForNightAudit(LocalDate closingBusinessDate) {
+        return (int) aiProposalRepository.count((root, query, cb) -> cb.and(
+                cb.equal(root.get("status"), ProposalStatus.PROPOSED),
+                cb.lessThanOrEqualTo(root.get("targetBusinessDate"), closingBusinessDate)));
+    }
+
     private List<AiProposal> findStale(List<AiProposal> proposals) {
         if (proposals.isEmpty()) {
             return List.of();
