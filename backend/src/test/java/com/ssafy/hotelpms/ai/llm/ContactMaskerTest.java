@@ -20,6 +20,8 @@ class ContactMaskerTest {
             "고층, 조용한 방 부탁드립니다|고층, 조용한 방 부탁드립니다",
             "2026-12-19 도착, 2명|2026-12-19 도착, 2명",
             "12월 24일 기념일, 욕조 있는 방|12월 24일 기념일, 욕조 있는 방",
+            "R261218-0003 예약 취소해 줘|R261218-0003 예약 취소해 줘",
+            "R261218-0003 손님 번호 010-1234-5678|R261218-0003 손님 번호 [연락처]",
     })
     void masksContacts(String text, String expected) {
         assertThat(ContactMasker.mask(text)).isEqualTo(expected);
