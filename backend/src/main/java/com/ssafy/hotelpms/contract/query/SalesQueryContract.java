@@ -5,7 +5,7 @@ import java.util.List;
 
 public interface SalesQueryContract {
 
-    List<ReservationItem> searchReservations(ReservationSearch condition);
+    ReservationPage searchReservations(ReservationSearch condition);
 
     List<Availability> findAvailability(LocalDate from, LocalDate to);
 
@@ -15,7 +15,17 @@ public interface SalesQueryContract {
 
     List<OverbookingCase> findOpenOverbookings();
 
-    record ReservationSearch(LocalDate from, LocalDate to, String status, String source, Long guestId) {
+    record ReservationSearch(
+            LocalDate from,
+            LocalDate to,
+            List<String> statuses,
+            String source,
+            String roomTypeCode,
+            Long guestId,
+            String reservationNo) {
+    }
+
+    record ReservationPage(int totalCount, List<ReservationItem> items) {
     }
 
     record ReservationItem(
