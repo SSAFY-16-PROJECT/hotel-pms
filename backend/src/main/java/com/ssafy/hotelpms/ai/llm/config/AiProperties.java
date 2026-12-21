@@ -11,7 +11,9 @@ public record AiProperties(
         Duration cacheTtl,
         Duration lightTimeout,
         Models models,
-        String reasoningEffort) {
+        String reasoningEffort,
+        Duration assistantTimeout,
+        Duration proposalTtl) {
 
     public record Models(String light, String assistant) {
     }

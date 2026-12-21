@@ -23,7 +23,7 @@ class LlmSettingsTest {
     Environment environment;
 
     @Test
-    @DisplayName("pms.ai 설정을 읽고, 기본 모델은 해석·비서 모두 gpt-5.6-sol, 추론 강도 none")
+    @DisplayName("pms.ai 설정을 읽고, 기본 모델은 해석·비서 모두 gpt-5.6-sol, 추론 강도 none, 비서 30초, 비서 제안 기한 2시간")
     void bindsAiProperties() {
         assertThat(properties.dailyCallLimit()).isEqualTo(300);
         assertThat(properties.maxTokensPerRequest()).isEqualTo(4000);
@@ -33,6 +33,8 @@ class LlmSettingsTest {
         assertThat(properties.models().light()).isEqualTo("gpt-5.6-sol");
         assertThat(properties.models().assistant()).isEqualTo("gpt-5.6-sol");
         assertThat(properties.reasoningEffort()).isEqualTo("none");
+        assertThat(properties.assistantTimeout()).isEqualTo(Duration.ofSeconds(30));
+        assertThat(properties.proposalTtl()).isEqualTo(Duration.ofHours(2));
     }
 
     @Test

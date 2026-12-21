@@ -51,6 +51,8 @@ pms:
     max-tool-calls-per-question: 5
     cache-ttl: 5m
     light-timeout: 12s
+    assistant-timeout: 30s
+    proposal-ttl: 2h
     models:
       light: ${AI_MODEL_LIGHT:gpt-5.6-sol}
       assistant: ${AI_MODEL_ASSISTANT:gpt-5.6-sol}

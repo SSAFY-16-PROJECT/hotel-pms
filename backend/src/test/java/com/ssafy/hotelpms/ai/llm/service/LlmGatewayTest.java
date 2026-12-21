@@ -60,7 +60,8 @@ class LlmGatewayTest {
         aiCallLogService = mock(AiCallLogService.class);
         clock = new MutableClock(Instant.parse("2026-12-20T05:00:00Z"));
         properties = new AiProperties(300, 4000, 5, Duration.ofMinutes(5), Duration.ofSeconds(12),
-                new AiProperties.Models("gpt-4.1-mini", "gpt-4.1"), "none");
+                new AiProperties.Models("gpt-4.1-mini", "gpt-4.1"), "none", Duration.ofSeconds(30),
+                Duration.ofHours(2));
         records = new ArrayList<>();
         todayCount = 0;
         doAnswer(invocation -> {
@@ -125,7 +126,8 @@ class LlmGatewayTest {
     @DisplayName("추론형 모델(gpt-5 계열)에는 temperature를 보내지 않고 추론 강도를 보낸다")
     void reasoningModelOptions() {
         properties = new AiProperties(300, 4000, 5, Duration.ofMinutes(5), Duration.ofSeconds(12),
-                new AiProperties.Models("gpt-5.6-sol", "gpt-5.6-sol"), "none");
+                new AiProperties.Models("gpt-5.6-sol", "gpt-5.6-sol"), "none", Duration.ofSeconds(30),
+                Duration.ofHours(2));
         gateway = gatewayWithKey("test-key");
         respond(OK_JSON);
 

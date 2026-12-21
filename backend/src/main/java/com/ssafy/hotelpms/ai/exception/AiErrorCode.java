@@ -24,7 +24,13 @@ public enum AiErrorCode implements ErrorCode {
     APPLY_FAILED(HttpStatus.UNPROCESSABLE_CONTENT, "I007",
             "적용하지 못했습니다."),
     NO_UNASSIGNED_ARRIVALS(HttpStatus.UNPROCESSABLE_CONTENT, "I008",
-            "미배정 도착 예약이 없습니다.");
+            "미배정 도착 예약이 없습니다."),
+    ASSISTANT_FAILED(HttpStatus.SERVICE_UNAVAILABLE, "I011",
+            "지금은 답을 드리기 어렵습니다. 잠시 후 다시 물어 주십시오."),
+    TOOL_CALL_LIMIT(HttpStatus.UNPROCESSABLE_CONTENT, "I012",
+            "한 번에 찾을 내용이 많습니다. 날짜나 조건을 좁혀 다시 물어 주십시오."),
+    DAILY_CALL_LIMIT(HttpStatus.SERVICE_UNAVAILABLE, "I013",
+            "오늘 비서 사용 한도를 모두 썼습니다. 필요한 내용은 각 화면에서 확인하십시오.");
 
     private final HttpStatus status;
     private final String code;
