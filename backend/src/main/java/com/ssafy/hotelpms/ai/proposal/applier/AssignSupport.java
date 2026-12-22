@@ -13,7 +13,7 @@ final class AssignSupport {
 
     private static final Set<ErrorCode> NOT_ELIGIBLE = Set.of(OperationsErrorCode.ROOM_OUT_OF_ORDER,
             OperationsErrorCode.LOWER_ROOM_TYPE, OperationsErrorCode.OVER_MAX_OCCUPANCY,
-            OperationsErrorCode.ASSIGN_ROOM_INACTIVE);
+            OperationsErrorCode.ASSIGN_ROOM_INACTIVE, OperationsErrorCode.MOVE_ROOM_NOT_READY);
 
     private AssignSupport() {
     }

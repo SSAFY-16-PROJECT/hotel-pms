@@ -22,6 +22,7 @@ import com.ssafy.hotelpms.contract.reservation.ReservationQueryContract.Reservat
 import com.ssafy.hotelpms.operations.assignment.dto.RoomCandidatesResponse;
 import com.ssafy.hotelpms.operations.assignment.dto.RoomCandidatesResponse.CandidateRoom;
 import com.ssafy.hotelpms.operations.assignment.service.RoomCandidateService;
+import com.ssafy.hotelpms.operations.exception.OperationsErrorCode;
 import com.ssafy.hotelpms.operations.room.domain.Room;
 import com.ssafy.hotelpms.operations.room.dto.AssignedReservation;
 import com.ssafy.hotelpms.operations.room.dto.OutOfOrderImpactResponse;
@@ -119,6 +120,9 @@ public class AssistantProposalService {
         try {
             candidates = roomCandidateService.findCandidates(reservationId);
         } catch (CustomException e) {
+            if (e.getErrorCode() == OperationsErrorCode.NO_NIGHTS_TO_SHORTEN) {
+                return MoveLookup.fail(e.getMessage());
+            }
             return MoveLookup.fail("체크인 전이거나 투숙 중인 예약만 객실을 바꿀 수 있습니다.");
         }
         if (candidates.reservation().currentRoomId() == null) {
