@@ -100,6 +100,7 @@ public class NightAuditRunService {
         proposalExpiryService.expireForNightAudit(businessDate);
         ClosingResult result = new ClosingResult(noShows, postingErrors, expiredOverbookings,
                 reconcileStep.check(businessDate), null);
+        nightAuditSupportContract.openNextDay(businessDate);
         hotelSettingService.advanceBusinessDate(businessDate, AuditActor.user(actorId));
         nightAuditRunRecorder.complete(attempt, result);
     }

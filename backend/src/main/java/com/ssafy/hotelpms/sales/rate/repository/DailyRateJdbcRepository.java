@@ -37,6 +37,17 @@ public class DailyRateJdbcRepository {
                 """, ratePlanId, amount, roomTypeId, from);
     }
 
+    public void extendRates(long roomTypeId, LocalDate openedDate, LocalDate lastDate) {
+        jdbcTemplate.update("""
+                INSERT INTO daily_rate (room_type_id, rate_plan_id, stay_date, amount)
+                SELECT r.room_type_id, r.rate_plan_id, d::date, r.amount
+                FROM generate_series(?::date + 1, ?::date, interval '1 day') AS d
+                JOIN daily_rate r ON r.room_type_id = ?
+                                 AND r.stay_date = d::date - 7 * ((d::date - ?::date - 1) / 7 + 1)
+                ON CONFLICT DO NOTHING
+                """, openedDate, lastDate, roomTypeId, openedDate);
+    }
+
     public Map<LocalDate, Map<Long, Long>> findAmounts(long roomTypeId, LocalDate from, LocalDate to) {
         Map<LocalDate, Map<Long, Long>> amounts = new HashMap<>();
         jdbcTemplate.query("""

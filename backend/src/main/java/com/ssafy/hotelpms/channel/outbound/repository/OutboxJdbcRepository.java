@@ -97,7 +97,8 @@ public class OutboxJdbcRepository {
         namedJdbcTemplate.query("""
                 SELECT o.id, m.ota_product_code, i.stay_date, i.room_count, i.out_of_order_count, i.sold_count,
                        i.stop_sell, i.min_stay, t.overbook_rate, r.amount,
-                       (m.status = 'CLOSED' OR NOT t.on_sale OR NOT p.on_sale) AS closed
+                       (m.status = 'CLOSED' OR NOT t.on_sale OR NOT p.on_sale
+                        OR i.stay_date < (SELECT current_business_date FROM hotel_setting)) AS closed
                 FROM outbox_message o
                 JOIN inventory i ON i.room_type_id = split_part(o.merge_key, ':', 2)::bigint
                                 AND i.stay_date = split_part(o.merge_key, ':', 3)::date
