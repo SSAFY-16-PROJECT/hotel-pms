@@ -9,6 +9,7 @@ import Select from 'primevue/select'
 import { formatTime } from '@/common/format'
 import { findStatus } from '@/common/status'
 import { fetchRoomStatus } from '@/api/rooms'
+import HkAssignButton from '@/views/housekeeping/HkAssignButton.vue'
 import HkStatusDialog from './HkStatusDialog.vue'
 import RoomOutOfOrderDialog from './RoomOutOfOrderDialog.vue'
 import RoomStatusPanel from './RoomStatusPanel.vue'
@@ -192,7 +193,14 @@ onBeforeUnmount(() => {
       <span v-if="item.note" class="summary-note tabular-nums">{{ item.note }}</span>
     </div>
     <span v-if="status" class="status-as-of tabular-nums">{{ formatTime(status.asOf) }} 기준</span>
-    <Button label="청소 배정" class="status-action" @click="router.push('/housekeeping/tasks')" />
+    <div class="status-actions">
+      <HkAssignButton
+        v-if="status"
+        :unassigned-count="status.unassignedTaskCount"
+        :housekeeper-count="status.activeHousekeeperCount"
+      />
+      <Button label="청소 배정" @click="router.push('/housekeeping/tasks')" />
+    </div>
   </header>
 
   <div class="status-toolbar">
@@ -359,7 +367,10 @@ onBeforeUnmount(() => {
   color: var(--p-pms-muted);
 }
 
-.status-action {
+.status-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   margin-left: auto;
 }
 
