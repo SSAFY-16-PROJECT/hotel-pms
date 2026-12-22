@@ -13,7 +13,6 @@ import DateRangeText from '@/common/components/DateRangeText.vue'
 import EmptyState from '@/common/components/EmptyState.vue'
 import FormField from '@/common/components/FormField.vue'
 import MoneyText from '@/common/components/MoneyText.vue'
-import PageHeader from '@/common/components/PageHeader.vue'
 import StatusBadge from '@/common/components/StatusBadge.vue'
 import { useApiError } from '@/common/composables/useApiError'
 import { useConfirmAction } from '@/common/composables/useConfirmAction'
@@ -47,9 +46,10 @@ const changed = computed(
       TEXT_FIELDS.some((key) => (form.value[key] ?? '') !== (guest.value[key] ?? ''))),
 )
 const summary = computed(() =>
-  [`방문 ${formatCount(guest.value.visitCount, '회')}`, guest.value.nationality]
-    .filter(Boolean)
-    .join(' · '),
+  [
+    { label: '방문', value: formatCount(guest.value.visitCount, '회') },
+    { label: '국적', value: guest.value.nationality },
+  ].filter((item) => item.value),
 )
 
 function toForm(detail) {
@@ -166,13 +166,18 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', warnUnload))
   </EmptyState>
 
   <template v-else-if="guest && form">
-    <PageHeader :title="guest.nameKo || guest.nameEn" :description="summary">
-      <template #actions>
-        <Button label="저장" :loading="saving" :disabled="!changed" @click="save" />
-      </template>
-    </PageHeader>
+    <header class="guest-header">
+      <h1 class="guest-title">{{ guest.nameKo || guest.nameEn }}</h1>
+      <div v-for="item in summary" :key="item.label" class="guest-summary">
+        <span class="summary-label">{{ item.label }}</span>
+        <span class="summary-value tabular-nums">{{ item.value }}</span>
+      </div>
+      <Button label="저장" class="guest-save" :loading="saving" :disabled="!changed" @click="save" />
+    </header>
 
+    <div class="guest-body">
     <form class="guest-form" novalidate @submit.prevent="save">
+      <h2 class="guest-section-title">게스트 정보</h2>
       <Message v-if="banner" :severity="banner.severity">{{ banner.text }}</Message>
 
       <div class="guest-grid">
@@ -217,7 +222,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', warnUnload))
         </FormField>
         <div />
 
-        <FormField label="연락처" for-id="guest-phone" required :error="fieldErrors.phone">
+        <FormField label="연락처" for-id="guest-phone" required class="guest-wide" :error="fieldErrors.phone">
           <GuestContactInput
             v-model="form.phone"
             v-model:editing="form.editPhone"
@@ -235,6 +240,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', warnUnload))
         <FormField
           label="이메일"
           for-id="guest-email"
+          class="guest-wide"
           :help="form.editEmail ? '비워 두고 저장하면 이메일을 지웁니다' : ''"
           :error="fieldErrors.email"
         >
@@ -266,8 +272,8 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', warnUnload))
     </form>
 
     <section class="guest-history">
-      <h2 class="guest-history-title">
-        예약 이력 <span class="guest-sub tabular-nums">{{ guest.reservations.length }}</span>
+      <h2 class="guest-section-title">
+        예약 이력 <span class="guest-section-count tabular-nums">{{ guest.reservations.length }}</span>
       </h2>
       <DataTable
         :value="guest.reservations"
@@ -278,27 +284,28 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', warnUnload))
         @row-click="openReservation($event.data)"
       >
         <template #empty><EmptyState text="예약 이력이 없습니다" /></template>
-        <Column field="reservationNo" header="예약번호" />
+        <Column field="reservationNo" header="예약번호" class="col-no" />
         <Column header="기간">
           <template #body="{ data }">
             <DateRangeText :from="data.checkInDate" :to="data.checkOutDate" />
           </template>
         </Column>
-        <Column header="타입·호실">
+        <Column header="타입·호실" class="col-room">
           <template #body="{ data }">
             {{ [data.roomTypeCode, data.roomNo].filter(Boolean).join(' ') || EMPTY }}
           </template>
         </Column>
-        <Column header="상태">
+        <Column header="상태" class="col-status">
           <template #body="{ data }">
             <StatusBadge type="reservation" :code="data.status" />
           </template>
         </Column>
-        <Column header="총액" class="guest-number">
+        <Column header="총액" class="col-amount">
           <template #body="{ data }"><MoneyText :value="data.totalAmount" /></template>
         </Column>
       </DataTable>
     </section>
+    </div>
   </template>
 </template>
 
@@ -307,23 +314,73 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', warnUnload))
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  margin-bottom: 8px;
-  font-size: 13px;
+  margin-bottom: 6px;
+  font-size: 12px;
   color: var(--p-pms-muted);
   text-decoration: none;
 }
 
+.guest-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 28px;
+  min-height: 36px;
+  margin-bottom: 14px;
+}
+
+.guest-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--p-pms-strong);
+}
+
+.guest-summary {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+}
+
+.summary-label {
+  font-size: 13px;
+  color: var(--p-pms-muted);
+}
+
+.summary-value {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--p-pms-strong);
+}
+
+.guest-save {
+  min-width: 76px;
+  margin-left: auto;
+}
+
+.guest-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 28px;
+  margin-top: 20px;
+}
+
 .guest-form {
   display: flex;
+  flex: 0 1 440px;
+  min-width: 0;
   flex-direction: column;
-  gap: 16px;
-  max-width: 720px;
+  gap: 14px;
 }
 
 .guest-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px 24px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px 12px;
+}
+
+.guest-wide {
+  grid-column: 1 / -1;
 }
 
 .guest-sub {
@@ -332,21 +389,62 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', warnUnload))
 }
 
 .guest-history {
-  margin-top: 32px;
+  flex: 1;
+  min-width: 580px;
 }
 
-.guest-history-title {
-  margin: 0 0 8px;
+.guest-section-title {
+  margin: 0;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--p-pms-line-head);
   font-size: 15px;
   font-weight: 600;
   color: var(--p-pms-strong);
 }
 
+.guest-section-count {
+  margin-left: 2px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--p-pms-muted);
+}
+
+.guest-table :deep(table) {
+  table-layout: fixed;
+}
+
 .guest-table :deep(tbody tr) {
+  height: 44px;
   cursor: pointer;
 }
 
-.guest-table :deep(.guest-number) {
+.guest-table :deep(th),
+.guest-table :deep(td) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.guest-table :deep(.col-no) {
+  width: 126px;
+}
+
+.guest-table :deep(td.col-no),
+.guest-table :deep(td.col-amount) {
+  font-weight: 600;
+  color: var(--p-pms-strong);
+}
+
+.guest-table :deep(.col-room) {
+  width: 84px;
+}
+
+.guest-table :deep(.col-status) {
+  width: 72px;
+}
+
+.guest-table :deep(.col-amount) {
+  width: 96px;
   text-align: right;
 }
 </style>
