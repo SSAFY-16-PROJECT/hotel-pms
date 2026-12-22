@@ -60,8 +60,7 @@ payload
 | ROOM_MOVE | IN_HOUSE: 새 호실이 남은 기간 비었음, 고장 아님, CLEAN·INSPECTED, 같은 타입 또는 상위. CONFIRMED: ROOM_ASSIGN과 같음 | IN_HOUSE: 운영 객실 변경 기능(RSV-P04 `POST /api/reservations/{id}/room-change`과 같은 서비스, FR-B4-07). CONFIRMED: 운영 배정 기능으로 재배정. 상위 타입이면 계약 ② |
 
 - 고장 처리 다시 검사 실패는 I007로 사유를 남긴다: 배정이 남음 "배정된 예약이 있어 고장 처리할 수 없습니다. 묶인 객실 변경 제안을 먼저 승인하십시오.", 기간 겹침 "그 기간에 이미 고장이 잡혀 있습니다.", 사용 안 함 "사용하지 않는 호실입니다." 묶음은 객실 변경을 먼저 승인한다(#39)
-- 투숙 중(IN_HOUSE) 객실 변경은 운영 객실 변경 기능(#31)이 들어오기 전까지 I007 "적용하지 못했습니다. 투숙 중 객실 변경은 프론트 화면에서 하십시오."로 APPLY_FAILED가 된다(#39)
-- 객실 변경(CONFIRMED)의 호실 문제는 객실 배정과 같이 I003·I004로 돌려주고 PROPOSED로 둔다
+- 객실 변경의 호실 문제는 객실 배정과 같이 I003·I004로 돌려주고 PROPOSED로 둔다. 투숙 중이면 새 호실 청소가 끝나지 않은 것도 I004다(#31)
 
 - 적용으로 바뀐 데이터의 감사 로그는 각 주인 기능이 남기고, 실행자 = 승인한 관리자(USER), 사유 = `제안 #{id}`(BR-14, D-38)
 - 제안 자체의 감사 로그: 만들 때 CREATE(AI_PROPOSAL)(실행자 AI, 사유 없음), 승인 때 APPROVE(AI_PROPOSAL)(실행자 승인한 사람, 사유 `제안 #{id}`, after에 approved_payload), 거절 때 REJECT(AI_PROPOSAL)(사유에 거절 사유와 메모)

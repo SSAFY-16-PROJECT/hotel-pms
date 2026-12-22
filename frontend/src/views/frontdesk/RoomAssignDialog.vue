@@ -3,21 +3,30 @@
 import { computed, ref, watch } from 'vue'
 import Button from 'primevue/button'
 import Dialog from 'primevue/dialog'
+import InputText from 'primevue/inputtext'
 import Message from 'primevue/message'
 import RadioButton from 'primevue/radiobutton'
+import Select from 'primevue/select'
 import Tab from 'primevue/tab'
 import TabList from 'primevue/tablist'
 import TabPanel from 'primevue/tabpanel'
 import TabPanels from 'primevue/tabpanels'
 import Tabs from 'primevue/tabs'
+import FormField from '@/common/components/FormField.vue'
 import StatusBadge from '@/common/components/StatusBadge.vue'
 import { useApiError } from '@/common/composables/useApiError'
 import { useConfirmAction } from '@/common/composables/useConfirmAction'
-import { formatShortDate } from '@/common/format'
+import { formatDateRange, formatShortDate } from '@/common/format'
 import { notifySuccess } from '@/common/notify'
-import { assignRoom, fetchRoomCandidates } from '@/api/frontdesk'
+import { assignRoom, changeRoom, fetchRoomCandidates } from '@/api/frontdesk'
 import { featureLabels } from '@/views/rooms/roomFeatures'
 import { housekeepingText, staySubtitle } from './frontdeskFormat'
+
+const REASONS = [
+  { value: 'OUT_OF_ORDER', label: '고장' },
+  { value: 'GUEST_REQUEST', label: '고객 요청' },
+  { value: 'OTHER', label: '기타(직접 입력)' },
+]
 
 const visible = defineModel('visible', { type: Boolean, default: false })
 
@@ -25,11 +34,12 @@ const props = defineProps({
   reservationId: { type: Number, default: null },
   // FRT-01 "204로 변경"에서 열 때 미리 고를 호실
   preselectRoomId: { type: Number, default: null },
+  defaultReason: { type: String, default: null },
 })
 
 const emit = defineEmits(['assigned'])
 
-const { banner, handle, clear } = useApiError()
+const { fieldErrors, banner, handle, clear } = useApiError()
 const { confirmAction } = useConfirmAction()
 
 const candidates = ref(null)
@@ -38,10 +48,37 @@ const tab = ref('same')
 const selectedRoomId = ref(null)
 const openUnavailable = ref({})
 const saving = ref(false)
+const reasonCode = ref(null)
+const reasonText = ref('')
 
 const reservation = computed(() => candidates.value?.reservation ?? null)
-const title = computed(() => (reservation.value?.currentRoomId ? '호실 변경' : '호실 배정'))
-const subtitle = computed(() => (reservation.value ? staySubtitle(reservation.value) : ''))
+const isMove = computed(() => candidates.value?.mode === 'MOVE')
+const title = computed(() => {
+  if (isMove.value) {
+    return '객실 변경'
+  }
+  return reservation.value?.currentRoomId ? '호실 변경' : '호실 배정'
+})
+const subtitle = computed(() => {
+  if (!reservation.value) {
+    return ''
+  }
+  if (isMove.value) {
+    const { currentRoomNo, roomTypeCode } = reservation.value
+    const { fromDate, toDate } = candidates.value
+    return `${currentRoomNo} ${roomTypeCode} · 남은 기간 ${formatDateRange(fromDate, toDate)}`
+  }
+  return staySubtitle(reservation.value)
+})
+const moveNotice = computed(() => {
+  const { currentRoomNo, checkInDate } = reservation.value
+  const dirty = `${currentRoomNo}호는 청소 필요가 되고 퇴실 정비 작업이 생깁니다.`
+  return checkInDate === candidates.value.fromDate ? `기존 배정을 해제합니다. ${dirty}` : dirty
+})
+const hasReason = computed(
+  () => reasonCode.value !== null && (reasonCode.value !== 'OTHER' || reasonText.value.trim() !== ''),
+)
+const canSave = computed(() => selected.value !== null && (!isMove.value || hasReason.value))
 const groups = computed(() => {
   if (!candidates.value) {
     return []
@@ -64,7 +101,13 @@ const selected = computed(() => {
 const isUpgrade = computed(
   () => selected.value?.group.isUpper && selected.value.group.roomTypeCode !== reservation.value.roomTypeCode,
 )
-const submitLabel = computed(() => (selected.value ? `${selected.value.room.roomNo} 배정` : '배정'))
+const submitLabel = computed(() => {
+  const roomNo = selected.value?.room.roomNo
+  if (isMove.value) {
+    return roomNo ? `${roomNo}호로 변경` : '변경'
+  }
+  return roomNo ? `${roomNo} 배정` : '배정'
+})
 
 watch(visible, (open) => {
   if (!open) {
@@ -75,6 +118,8 @@ watch(visible, (open) => {
   tab.value = 'same'
   selectedRoomId.value = props.preselectRoomId
   openUnavailable.value = {}
+  reasonCode.value = props.defaultReason
+  reasonText.value = ''
   load()
 })
 
@@ -122,7 +167,7 @@ function toggleUnavailable(roomTypeId) {
 }
 
 async function save() {
-  if (!selected.value || saving.value) {
+  if (!canSave.value || saving.value) {
     return
   }
   const { room, group } = selected.value
@@ -130,7 +175,7 @@ async function save() {
     const ok = await confirmAction({
       header: '무상 업그레이드',
       message: `${group.roomTypeCode}로 무상 업그레이드합니다. 요금 차액은 받지 않습니다.`,
-      acceptLabel: `${room.roomNo} 배정`,
+      acceptLabel: submitLabel.value,
       severity: 'primary',
     })
     if (!ok) {
@@ -140,11 +185,15 @@ async function save() {
   clear()
   saving.value = true
   try {
-    const result = await assignRoom(props.reservationId, {
-      roomId: room.roomId,
-      version: reservation.value.version,
-    })
-    notifySuccess(`${room.roomNo}호를 배정했습니다`)
+    const body = { roomId: room.roomId, version: reservation.value.version }
+    const result = isMove.value
+      ? await changeRoom(props.reservationId, {
+          ...body,
+          reasonCode: reasonCode.value,
+          reasonText: reasonText.value.trim() || null,
+        })
+      : await assignRoom(props.reservationId, body)
+    notifySuccess(isMove.value ? `${room.roomNo}호로 옮겼습니다` : `${room.roomNo}호를 배정했습니다`)
     emit('assigned', result)
     visible.value = false
   } catch (error) {
@@ -180,7 +229,7 @@ async function save() {
       <p v-if="loading && !candidates" class="assign-muted">후보 호실을 불러오고 있습니다</p>
 
       <template v-if="candidates">
-        <dl v-if="reservation.currentRoomNo" class="assign-request">
+        <dl v-if="reservation.currentRoomNo && !isMove" class="assign-request">
           <dt>현재 호실</dt>
           <dd class="tabular-nums">{{ reservation.currentRoomNo }}</dd>
         </dl>
@@ -203,7 +252,7 @@ async function save() {
               </span>
             </Tab>
           </TabList>
-          <TabPanels>
+          <TabPanels :class="{ 'assign-scroll': isMove }">
             <TabPanel
               v-for="panel in ['same', 'upper']"
               :key="panel"
@@ -218,7 +267,13 @@ async function save() {
                   {{ group.roomTypeCode }} {{ group.roomTypeName }} · 남은 {{ group.remaining }}실 ·
                   최대 {{ group.maxOccupancy }}명
                 </h3>
-                <p v-if="group.rooms.length === 0" class="assign-muted">고를 수 있는 호실이 없습니다</p>
+                <p v-if="group.rooms.length === 0" class="assign-muted">
+                  {{
+                    isMove && !group.isUpper
+                      ? '옮길 수 있는 호실이 없습니다. 청소가 끝나길 기다리거나 상위 타입을 확인하십시오.'
+                      : '고를 수 있는 호실이 없습니다'
+                  }}
+                </p>
                 <label v-for="room in group.rooms" :key="room.roomId" class="assign-room">
                   <RadioButton v-model="selectedRoomId" name="assign-room" :value="room.roomId" />
                   <span class="assign-room-no tabular-nums">{{ room.roomNo }}</span>
@@ -263,6 +318,33 @@ async function save() {
         <p v-if="selected && !selected.room.ready" class="assign-muted">
           {{ selected.room.roomNo }}은 청소가 끝나야 체크인 가능
         </p>
+
+        <template v-if="isMove">
+          <FormField
+            label="사유"
+            for-id="room-change-reason"
+            required
+            :error="fieldErrors.reasonCode || fieldErrors.reasonText"
+          >
+            <div class="assign-reason">
+              <Select
+                v-model="reasonCode"
+                input-id="room-change-reason"
+                :options="REASONS"
+                option-label="label"
+                option-value="value"
+                placeholder="사유 선택"
+              />
+              <InputText
+                v-model="reasonText"
+                maxlength="200"
+                aria-label="사유 내용"
+                :placeholder="reasonCode === 'OTHER' ? '사유 입력' : '내용(선택)'"
+              />
+            </div>
+          </FormField>
+          <p class="assign-muted">{{ moveNotice }}</p>
+        </template>
       </template>
     </div>
 
@@ -272,7 +354,7 @@ async function save() {
         type="button"
         :label="submitLabel"
         :loading="saving"
-        :disabled="!selected"
+        :disabled="!canSave"
         @click="save"
       />
     </template>
@@ -317,6 +399,17 @@ async function save() {
 
 .assign-request dd {
   margin: 0;
+}
+
+.assign-scroll {
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
+.assign-reason {
+  display: grid;
+  grid-template-columns: 180px 1fr;
+  gap: 8px;
 }
 
 .assign-tab-label {

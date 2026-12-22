@@ -20,6 +20,7 @@ import com.ssafy.hotelpms.operations.assignment.dto.RoomCandidatesResponse.SameT
 import com.ssafy.hotelpms.operations.assignment.dto.RoomCandidatesResponse.UnavailableRoom;
 import com.ssafy.hotelpms.operations.assignment.dto.RoomCandidatesResponse.UpperTypeGroup;
 import com.ssafy.hotelpms.operations.assignment.repository.RoomAssignmentRepository;
+import com.ssafy.hotelpms.operations.exception.OperationsErrorCode;
 import com.ssafy.hotelpms.operations.frontdesk.domain.StayTimes;
 import com.ssafy.hotelpms.operations.housekeeping.dto.HousekeepingProgress;
 import com.ssafy.hotelpms.operations.housekeeping.service.HousekeepingQueue;
@@ -77,6 +78,9 @@ public class RoomCandidateService {
             fromDate = reservation.checkInDate();
             sameTypeId = reservation.bookedRoomTypeId();
         } else if (IN_HOUSE.equals(reservation.status())) {
+            if (!reservation.checkOutDate().isAfter(businessDate)) {
+                throw new CustomException(OperationsErrorCode.NO_NIGHTS_TO_SHORTEN);
+            }
             mode = CandidateMode.MOVE;
             fromDate = businessDate;
             sameTypeId = reservation.roomTypeId();

@@ -15,6 +15,11 @@ export async function assignRoom(reservationId, body) {
   return data.data
 }
 
+export async function changeRoom(reservationId, body) {
+  const { data } = await http.post(`/reservations/${reservationId}/room-change`, body)
+  return data.data
+}
+
 export async function checkIn(reservationId, body) {
   const { data } = await http.post(`/reservations/${reservationId}/check-in`, body)
   return data.data

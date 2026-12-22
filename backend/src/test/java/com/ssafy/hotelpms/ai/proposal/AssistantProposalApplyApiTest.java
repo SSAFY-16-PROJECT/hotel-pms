@@ -240,16 +240,48 @@ class AssistantProposalApplyApiTest {
     }
 
     @Test
-    @DisplayName("투숙 중 예약의 객실 변경은 아직 적용하지 않는다: I007, APPLY_FAILED")
-    void move_inHouse_applyFailed() throws Exception {
-        long move = roomMove(reservationId, 3, "IN_HOUSE", UUID.randomUUID(), spare);
+    @DisplayName("투숙 중 객실 변경 승인: 옛 배정은 영업일에 끝, 새 배정에 제안 번호, 옛 호실은 청소 필요. 이어서 고장 처리도 적용")
+    void move_inHouse_thenOutOfOrder() throws Exception {
+        long id = inHouse();
+        data.assignment(id, broken, "2026-12-03", "2026-12-07");
+        UUID batch = UUID.randomUUID();
+        long move = roomMove(id, 3, "IN_HOUSE", batch, spare);
+        long outOfOrder = data.proposal(outOfOrderProposal(broken, "6501").batch(batch.toString()));
+
+        approve(move, null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("APPLIED"))
+                .andExpect(jsonPath("$.data.applyResult")
+                        .value(views.get(id).reservationNo() + " 예약을 6502호로 옮겼습니다"));
+        approve(outOfOrder, null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("APPLIED"));
+
+        List<Map<String, Object>> assignments = jdbcTemplate.queryForList("""
+                SELECT room_id, end_date::text AS end_date, ai_proposal_id FROM room_assignment
+                WHERE reservation_id = ? AND released_at IS NULL ORDER BY start_date
+                """, id);
+        assertThat(assignments).hasSize(2);
+        assertThat(assignments.getFirst()).containsEntry("room_id", broken).containsEntry("end_date", "2026-12-04");
+        assertThat(assignments.getLast()).containsEntry("room_id", spare).containsEntry("end_date", "2026-12-07")
+                .containsEntry("ai_proposal_id", move);
+        assertThat(jdbcTemplate.queryForObject("SELECT hk_status FROM room WHERE id = ?", String.class, broken))
+                .isEqualTo("DIRTY");
+    }
+
+    @Test
+    @DisplayName("투숙 중 객실 변경: 고른 호실이 청소 전이면 I004, 제안은 PROPOSED로 남는다")
+    void move_inHouseRoomNotReady_staysProposed() throws Exception {
+        long id = inHouse();
+        data.assignment(id, broken, "2026-12-03", "2026-12-07");
+        long dirty = data.room("6504", STD, "DIRTY");
+        long move = roomMove(id, 3, "IN_HOUSE", UUID.randomUUID(), dirty);
 
         approve(move, null)
                 .andExpect(status().isUnprocessableContent())
-                .andExpect(jsonPath("$.code").value("I007"))
-                .andExpect(jsonPath("$.message").value("적용하지 못했습니다. 투숙 중 객실 변경은 프론트 화면에서 하십시오."));
+                .andExpect(jsonPath("$.code").value("I004"));
 
-        assertThat(data.status(move)).isEqualTo("APPLY_FAILED");
+        assertThat(data.status(move)).isEqualTo("PROPOSED");
         verify(salesContract, never()).touchForAssignment(any());
     }
 
@@ -294,6 +326,17 @@ class AssistantProposalApplyApiTest {
     private long reservation() {
         long id = data.reservation(guestId, STD, "2026-12-05", "2026-12-07");
         views.put(id, ProposalTestData.view(id, guestId, STD, "2026-12-05", "2026-12-07", 3));
+        return id;
+    }
+
+    private long inHouse() {
+        long id = data.reservation(guestId, STD, "2026-12-03", "2026-12-07");
+        jdbcTemplate.update("UPDATE reservation SET status = 'IN_HOUSE' WHERE id = ?", id);
+        ReservationView v = ProposalTestData.view(id, guestId, STD, "2026-12-03", "2026-12-07", 3);
+        views.put(id, new ReservationView(v.reservationId(), v.reservationNo(), "IN_HOUSE", v.source(),
+                v.otaReservationNo(), v.guestId(), v.bookedGuestName(), v.bookedRoomTypeId(), v.roomTypeId(),
+                v.ratePlanCode(), v.checkInDate(), v.checkOutDate(), v.adults(), v.children(), v.specialRequest(),
+                v.eta(), v.cancelPolicy(), v.totalAmount(), v.version()));
         return id;
     }
 

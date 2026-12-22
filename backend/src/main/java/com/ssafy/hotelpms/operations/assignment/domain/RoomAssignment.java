@@ -62,6 +62,10 @@ public class RoomAssignment {
         return !night.isBefore(startDate) && night.isBefore(endDate);
     }
 
+    public void endOn(LocalDate endDate) {
+        this.endDate = endDate;
+    }
+
     // 한 번도 쓰지 않은 배정만(D-34)
     public void release() {
         this.releasedAt = OffsetDateTime.now();
