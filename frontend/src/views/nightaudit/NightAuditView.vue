@@ -217,10 +217,9 @@ onBeforeUnmount(() => clearTimeout(refreshTimer))
         <span class="row-guest">{{ arrival.guestName }}</span>
         <span class="row-no tabular-nums">{{ arrival.reservationNo }}</span>
         <span class="row-info tabular-nums">
-          {{ arrival.roomTypeCode }} · 도착 예정 {{ formatTime(arrival.eta) }}
-          <template v-if="arrival.noShowPenalty !== null">
-            · 노쇼 위약금 {{ formatMoney(arrival.noShowPenalty) }}
-          </template>
+          {{ arrival.roomTypeCode }} · 도착 예정 {{ formatTime(arrival.eta) }} · 위약금
+          {{ formatMoney(arrival.noShowPenalty) }} · 환불
+          {{ formatMoney(arrival.noShowRefund) }}
         </span>
         <span class="row-actions">
           <Button
@@ -242,6 +241,37 @@ onBeforeUnmount(() => clearTimeout(refreshTimer))
             <Checkbox v-model="confirmedIds" :value="arrival.reservationId" />
             노쇼 처리
           </label>
+        </span>
+      </div>
+    </section>
+
+    <section class="audit-section">
+      <h2 class="section-title">
+        <i
+          :class="
+            status.cleanings.length > 0
+              ? 'pi pi-times-circle is-danger'
+              : 'pi pi-check-circle is-ok'
+          "
+          aria-hidden="true"
+        />
+        진행 중인 청소
+        <span class="tabular-nums">{{ status.cleanings.length }}</span>
+        <span v-if="status.cleanings.length > 0" class="section-note"
+          >끝내거나 건너뛰어야 마감할 수 있음</span
+        >
+      </h2>
+      <div v-for="cleaning in status.cleanings" :key="cleaning.taskId" class="audit-row">
+        <span class="row-room tabular-nums">{{ cleaning.roomNo }}</span>
+        <span class="row-guest">{{ cleaning.assigneeName }}</span>
+        <span class="row-actions">
+          <Button
+            label="객실 상태 열기"
+            size="small"
+            severity="secondary"
+            outlined
+            @click="router.push('/rooms/status')"
+          />
         </span>
       </div>
     </section>
@@ -354,23 +384,27 @@ onBeforeUnmount(() => clearTimeout(refreshTimer))
 }
 
 .row-room {
+  flex-shrink: 0;
   width: 56px;
   font-weight: 600;
   color: var(--p-pms-strong);
 }
 
 .row-guest {
-  width: 140px;
+  flex-shrink: 0;
+  width: 112px;
   color: var(--p-pms-strong);
 }
 
 .row-no {
-  width: 128px;
+  flex-shrink: 0;
+  width: 112px;
   color: var(--p-pms-muted);
 }
 
 .row-actions {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 8px;
   margin-left: auto;
