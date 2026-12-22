@@ -28,6 +28,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -36,6 +37,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 @RequiredArgsConstructor
 class CleaningCollector {
+
+    private static final Pattern REPORTER = Pattern.compile(
+            "(?m)^\\[\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2} [^\\]\\r\\n]*\\] *");
 
     private final HousekeepingTaskRepository housekeepingTaskRepository;
     private final RoomRepository roomRepository;
@@ -78,7 +82,12 @@ class CleaningCollector {
 
     private static CleaningJob jobOf(HousekeepingTask task, Room room, HousekeepingPriority priority) {
         return new CleaningJob(task.getId(), task.getVersion(), room.getId(), room.getRoomNo(), room.getFloor(),
-                task.getTaskType(), priority, ContactMasker.mask(room.getMemo()));
+                task.getTaskType(), priority, memoOf(room));
+    }
+
+    private static String memoOf(Room room) {
+        return room.getMemo() == null ? null
+                : ContactMasker.mask(REPORTER.matcher(room.getMemo()).replaceAll(""));
     }
 
     private static StaffQueue queueOf(AppUser user, List<HousekeepingTask> tasks, Map<Long, Room> rooms,

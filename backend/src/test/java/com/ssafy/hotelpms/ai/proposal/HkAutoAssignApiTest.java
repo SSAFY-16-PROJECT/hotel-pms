@@ -242,10 +242,16 @@ class HkAutoAssignApiTest {
     }
 
     @Test
-    @DisplayName("메모 요약은 payload와 이유에 남고, 연락처는 가려서 보낸다")
+    @DisplayName("메모 요약은 payload와 이유에 남고, 연락처와 신고한 직원 이름은 빼고 보낸다")
     void summarizesMemo() throws Exception {
         long task = task("6101", "DIRTY", "CHECKOUT", "UNASSIGNED", null, null);
-        jdbcTemplate.update("UPDATE room SET memo = '어린이 침대 필요, 010-1234-5678' WHERE room_no = '6101'");
+        mockMvc.perform(post("/api/rooms/{id}/issue-reports", roomId("6101"))
+                        .session(data.login("proposal-hk1", Role.HOUSEKEEPING))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"memo\": \"어린이 침대 필요, 010-1234-5678\"}"))
+                .andExpect(status().isOk());
+        assertThat(jdbcTemplate.queryForObject("SELECT memo FROM room WHERE room_no = '6101'", String.class))
+                .contains("proposal-hk1");
         ArgumentCaptor<Prompt> prompt = ArgumentCaptor.forClass(Prompt.class);
         doReturn(new ChatResponse(List.of(new Generation(new AssistantMessage("""
                 {"items": [{"taskId": %d, "summary": "어린이 침대 준비", "reason": "퇴실 정비, 어린이 침대 준비"}]}
@@ -255,7 +261,7 @@ class HkAutoAssignApiTest {
 
         assertThat(JsonPath.<String>read(payload(task), "$.memoSummary")).isEqualTo("어린이 침대 준비");
         assertThat(reason(task)).isEqualTo("퇴실 정비, 어린이 침대 준비");
-        assertThat(prompt.getValue().getContents()).contains("어린이 침대 필요, [연락처]").doesNotContain("1234");
+        assertThat(prompt.getValue().getContents()).contains("어린이 침대 필요, [연락처]").doesNotContain("1234", "proposal-hk1");
     }
 
     @Test

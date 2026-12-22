@@ -131,6 +131,6 @@ class MemoSummarizer {
 
     private static String memoOf(CleaningJob job) {
         String memo = job.memo().strip();
-        return memo.length() <= MAX_MEMO_CHARS ? memo : memo.substring(0, MAX_MEMO_CHARS);
+        return memo.length() <= MAX_MEMO_CHARS ? memo : memo.substring(memo.length() - MAX_MEMO_CHARS);
     }
 }
