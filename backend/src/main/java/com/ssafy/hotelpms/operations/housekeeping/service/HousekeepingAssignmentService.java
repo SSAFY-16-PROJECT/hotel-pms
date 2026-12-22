@@ -151,25 +151,28 @@ public class HousekeepingAssignmentService {
         queue.add(HousekeepingOrder.insertIndex(queue.stream().map(priorityOf).toList(), priorityOf.apply(target)),
                 target);
 
-        int last = mine.stream()
+        int lastStarted = mine.stream()
                 .filter(task -> task.getStatus() != HousekeepingTaskStatus.ASSIGNED && task.getSeq() != null)
                 .mapToInt(HousekeepingTask::getSeq)
                 .max()
                 .orElse(0);
-        for (HousekeepingTask task : queue) {
-            boolean isInOrder = task != target && task.getSeq() != null && task.getSeq() > last;
-            int seq = isInOrder ? task.getSeq() : last + 1;
-            if (!isInOrder) {
-                Map<String, Object> before = auditFields(task);
-                if (task == target) {
-                    task.assignByProposal(command.assigneeId(), (short) seq, command.aiProposalId());
-                } else {
-                    task.changeSeq((short) seq);
-                }
-                auditLogService.record(new AuditEntry(AuditActor.user(command.actorId()), AuditAction.UPDATE,
-                        AUDIT_TARGET, task.getId(), before, auditFields(task), command.reason()));
+        List<Integer> seqs = HousekeepingOrder.seqs(queue.stream()
+                .map(task -> task == target || task.getSeq() == null ? null : task.getSeq().intValue())
+                .toList(), lastStarted);
+        for (int i = 0; i < queue.size(); i++) {
+            HousekeepingTask task = queue.get(i);
+            short seq = seqs.get(i).shortValue();
+            if (task != target && task.getSeq() != null && task.getSeq() == seq) {
+                continue;
             }
-            last = seq;
+            Map<String, Object> before = auditFields(task);
+            if (task == target) {
+                task.assignByProposal(command.assigneeId(), seq, command.aiProposalId());
+            } else {
+                task.changeSeq(seq);
+            }
+            auditLogService.record(new AuditEntry(AuditActor.user(command.actorId()), AuditAction.UPDATE,
+                    AUDIT_TARGET, task.getId(), before, auditFields(task), command.reason()));
         }
     }
 

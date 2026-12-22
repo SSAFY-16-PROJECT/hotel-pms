@@ -1,5 +1,6 @@
 package com.ssafy.hotelpms.operations.housekeeping.domain;
 
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.function.Function;
@@ -22,5 +23,15 @@ public final class HousekeepingOrder {
             }
         }
         return waiting.size();
+    }
+
+    public static List<Integer> seqs(List<Integer> current, int lastStarted) {
+        List<Integer> seqs = new ArrayList<>();
+        int last = lastStarted;
+        for (Integer seq : current) {
+            last = seq != null && seq > last ? seq : last + 1;
+            seqs.add(last);
+        }
+        return seqs;
     }
 }
