@@ -39,6 +39,7 @@ public class LlmToolGateway {
 
     private static final int MAX_ATTEMPTS = 2;
     private static final Duration MIN_ATTEMPT_TIME = Duration.ofSeconds(3);
+    private static final Duration PRIMARY_TIMEOUT = Duration.ofSeconds(10);
     private static final int MAX_INPUT_SUMMARY = 4000;
     private static final int MAX_OUTPUT = 8000;
     private static final int MAX_ERROR = 500;
@@ -79,11 +80,13 @@ public class LlmToolGateway {
 
         int toolCalls = 0;
         boolean formatRetried = false;
+        boolean fallback = false;
         while (true) {
-            Attempt attempt = callModel(call, converter, messages);
+            Attempt attempt = callModel(call, converter, messages, fallback);
             if (attempt.stop() != null) {
                 return ToolChatResult.end(attempt.stop(), toolCalls);
             }
+            fallback = attempt.fallback();
             AssistantMessage output = attempt.response().getResult().getOutput();
 
             if (!output.hasToolCalls()) {
@@ -95,6 +98,7 @@ public class LlmToolGateway {
                     return ToolChatResult.end(Outcome.FAILED, toolCalls);
                 }
                 formatRetried = true;
+                fallback = true;
                 continue;
             }
 
@@ -123,14 +127,17 @@ public class LlmToolGateway {
             return null;
         }
         try {
-            return converter.convert(text);
+            int start = text.indexOf('{');
+            boolean prefixed = start > 0 && text.stripTrailing().endsWith("}");
+            return converter.convert(prefixed ? text.substring(start) : text);
         } catch (RuntimeException e) {
             log.warn("비서 최종 답 형식 오류: error={}", e.toString());
             return null;
         }
     }
 
-    private Attempt callModel(ToolChatCall<?> call, BeanOutputConverter<?> converter, List<Message> messages) {
+    private Attempt callModel(ToolChatCall<?> call, BeanOutputConverter<?> converter, List<Message> messages,
+            boolean fallback) {
         for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
             Duration remaining = Duration.between(llmClock.instant(), call.deadline());
             if (remaining.compareTo(MIN_ATTEMPT_TIME) < 0) {
@@ -140,17 +147,18 @@ public class LlmToolGateway {
                 log.warn("LLM 하루 호출 상한을 넘어 부르지 않음: feature={}", call.feature());
                 return Attempt.stop(Outcome.LIMIT_EXCEEDED);
             }
-            Prompt prompt = new Prompt(messages, optionsOf(call, converter, remaining));
+            Prompt prompt = new Prompt(messages, optionsOf(call, converter, remaining, fallback));
             ChatResponse response = send(call, prompt);
             if (response != null) {
-                return new Attempt(prompt, response, null);
+                return new Attempt(prompt, response, fallback, null);
             }
+            fallback = true;
         }
         return Attempt.stop(Outcome.FAILED);
     }
 
     private ChatResponse send(ToolChatCall<?> call, Prompt prompt) {
-        String model = properties.models().assistant();
+        String model = prompt.getOptions().getModel();
         Instant started = llmClock.instant();
         ChatResponse response;
         try {
@@ -171,6 +179,10 @@ public class LlmToolGateway {
         boolean hasToolCalls = output != null && output.hasToolCalls();
         boolean empty = !hasToolCalls && (text == null || text.isBlank());
         Usage usage = response == null || response.getMetadata() == null ? null : response.getMetadata().getUsage();
+        log.info("비서 모델 호출: batchId={}, model={}, promptTokens={}, cachedTokens={}, completionTokens={}",
+                call.batchId(), model, usage == null ? null : usage.getPromptTokens(),
+                usage == null ? null : usage.getCacheReadInputTokens(),
+                usage == null ? null : usage.getCompletionTokens());
 
         record(new CallRecord(call.feature(), model, truncate(call.user(), MAX_INPUT_SUMMARY),
                 truncate(text, MAX_OUTPUT), hasToolCalls ? toolCallsJson(output) : null, latency,
@@ -206,10 +218,10 @@ public class LlmToolGateway {
         return text.substring(0, max);
     }
 
-    private record Attempt(Prompt prompt, ChatResponse response, Outcome stop) {
+    private record Attempt(Prompt prompt, ChatResponse response, boolean fallback, Outcome stop) {
 
         static Attempt stop(Outcome outcome) {
-            return new Attempt(null, null, outcome);
+            return new Attempt(null, null, false, outcome);
         }
     }
 
@@ -222,13 +234,17 @@ public class LlmToolGateway {
     }
 
     private OpenAiResponsesChatOptions optionsOf(ToolChatCall<?> call, BeanOutputConverter<?> converter,
-            Duration timeout) {
-        String model = properties.models().assistant();
+            Duration remaining, boolean fallback) {
+        AiProperties.Models models = properties.models();
+        String model = fallback ? models.assistantFallback() : models.assistant();
+        String effort = fallback ? properties.reasoningEffort() : properties.assistantReasoningEffort();
         boolean reasoning = AiProperties.isReasoningModel(model);
+        boolean limited = !fallback && !models.assistant().equals(models.assistantFallback())
+                && remaining.compareTo(PRIMARY_TIMEOUT) > 0;
         return OpenAiResponsesChatOptions.builder()
                 .model(model)
                 .temperature(reasoning ? null : 0.0)
-                .reasoningEffort(reasoning ? properties.reasoningEffort() : null)
+                .reasoningEffort(reasoning ? effort : null)
                 .maxOutputTokens(call.maxOutputTokens())
                 .toolCallbacks(call.toolCallbacks())
                 .toolContext(call.toolContext())
@@ -237,12 +253,12 @@ public class LlmToolGateway {
                         .jsonSchema(converter.getJsonSchema())
                         .strict(true)
                         .build())
-                .timeout(timeout)
+                .timeout(limited ? PRIMARY_TIMEOUT : remaining)
                 .build();
     }
 
     private int toolDefinitionLength(ToolChatCall<?> call, BeanOutputConverter<?> converter) {
-        return toolCallingManager.resolveToolDefinitions(optionsOf(call, converter, properties.assistantTimeout()))
+        return toolCallingManager.resolveToolDefinitions(optionsOf(call, converter, properties.assistantTimeout(), false))
                 .stream()
                 .mapToInt(definition -> length(definition))
                 .sum();

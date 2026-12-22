@@ -32,13 +32,10 @@ public class FrontDeskTools {
 
     private final FrontDeskQueryService frontDeskQueryService;
 
-    @Tool(description = """
-            오늘 영업일 프론트 목록을 준다. ARRIVAL은 오늘 도착(체크인 전·후), DEPARTURE는 오늘 출발(퇴실 전·후), \
-            IN_HOUSE는 지금 투숙 중 전체. 체크인·미배정·퇴실 여부별 건수(counts)를 미리 센다""")
+    @Tool(description = "오늘 프론트 목록과 체크인·미배정·퇴실별 건수. ARRIVAL 도착, DEPARTURE 출발, IN_HOUSE 투숙 중")
     public FrontListResult findFrontList(
-            @ToolParam(description = "목록 ARRIVAL, DEPARTURE, IN_HOUSE 중 하나") String tab,
-            @ToolParam(required = false, description = """
-                    true면 ARRIVAL에서 체크인 전이고 호실이 정해지지 않은 예약만. 다른 목록에서는 무시""")
+            @ToolParam(description = "ARRIVAL, DEPARTURE, IN_HOUSE") String tab,
+            @ToolParam(required = false, description = "true면 ARRIVAL 중 체크인 전 미배정만")
             Boolean unassignedOnly,
             ToolContext context) {
         String list = ToolSupport.code(tab, TABS, "목록");

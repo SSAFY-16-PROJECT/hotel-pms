@@ -377,10 +377,79 @@ class LlmToolGatewayTest {
         assertThat(options.getReasoningEffort()).isEqualTo("low");
     }
 
+    @Test
+    @DisplayName("작은 모델이 실패하면 큰 모델로 다시 부르고, 남은 호출도 큰 모델로 한다")
+    void fallsBackOnError() {
+        useLunaWithSolFallback();
+        when(chatModel.call(any(Prompt.class)))
+                .thenThrow(new IllegalStateException("500"))
+                .thenReturn(toolCalls(toolCall("rooms", "{\"floor\":9}")), answer(ANSWER_JSON));
+
+        ToolChatResult<Answer> result = gateway.chat(call(QUESTION, null));
+
+        assertThat(result.outcome()).isEqualTo(Outcome.OK);
+        assertThat(tools.roomCalls).hasValue(1);
+        assertThat(records).extracting(CallRecord::model)
+                .containsExactly("gpt-6-luna", "gpt-6.1-sol", "gpt-6.1-sol");
+        assertThat(records).extracting(CallRecord::success).containsExactly(false, true, true);
+        assertThat(options()).extracting(OpenAiResponsesChatOptions::getReasoningEffort)
+                .containsExactly("none", "low", "low");
+        assertThat(options()).extracting(OpenAiResponsesChatOptions::getTimeout)
+                .containsExactly(Duration.ofSeconds(10), Duration.ofSeconds(30), Duration.ofSeconds(30));
+    }
+
+    @Test
+    @DisplayName("작은 모델의 최종 답 형식이 틀리면 큰 모델로 다시 부른다. 도구는 다시 실행하지 않는다")
+    void fallsBackOnFormatError() {
+        useLunaWithSolFallback();
+        respond(toolCalls(toolCall("rooms", "{\"floor\":9}")), answer("형식 아님"), answer(ANSWER_JSON));
+
+        ToolChatResult<Answer> result = gateway.chat(call(QUESTION, null));
+
+        assertThat(result.outcome()).isEqualTo(Outcome.OK);
+        assertThat(tools.roomCalls).hasValue(1);
+        assertThat(records).extracting(CallRecord::model)
+                .containsExactly("gpt-6-luna", "gpt-6-luna", "gpt-6.1-sol");
+    }
+
+    @Test
+    @DisplayName("JSON 앞에 문장이 붙은 답은 JSON만 읽고 큰 모델을 부르지 않는다")
+    void readsJsonAfterText() {
+        useLunaWithSolFallback();
+        respond(answer("1001호를 언제까지 막을까요?" + ANSWER_JSON));
+
+        ToolChatResult<Answer> result = gateway.chat(call(QUESTION, null));
+
+        assertThat(result.value()).isEqualTo(new Answer("ANSWER", "9층은 1실이 청소 완료입니다."));
+        assertThat(records).extracting(CallRecord::model).containsExactly("gpt-6-luna");
+    }
+
+    @Test
+    @DisplayName("작은 모델이 답하면 큰 모델을 부르지 않는다")
+    void staysOnPrimary() {
+        useLunaWithSolFallback();
+        respond(toolCalls(toolCall("rooms", "{\"floor\":9}")), answer(ANSWER_JSON));
+
+        gateway.chat(call(QUESTION, null));
+
+        assertThat(records).extracting(CallRecord::model).containsExactly("gpt-6-luna", "gpt-6-luna");
+    }
+
+    private void useLunaWithSolFallback() {
+        properties = new AiProperties(300, 4000, 5, Duration.ofMinutes(5), Duration.ofSeconds(12),
+                new AiProperties.Models("gpt-6.1-sol", "gpt-6-luna", "gpt-6.1-sol"), "low", "none",
+                Duration.ofSeconds(30), Duration.ofHours(2));
+        gateway = gatewayWithKey("test-key");
+    }
+
+    private List<OpenAiResponsesChatOptions> options() {
+        return prompts().stream().map(prompt -> (OpenAiResponsesChatOptions) prompt.getOptions()).toList();
+    }
+
     private static AiProperties properties(String assistantModel) {
         return new AiProperties(300, 4000, 5, Duration.ofMinutes(5), Duration.ofSeconds(12),
-                new AiProperties.Models("gpt-4.1-mini", assistantModel), "low", Duration.ofSeconds(30),
-                Duration.ofHours(2));
+                new AiProperties.Models("gpt-4.1-mini", assistantModel, assistantModel), "low", "low",
+                Duration.ofSeconds(30), Duration.ofHours(2));
     }
 
     private LlmToolGateway gatewayWithKey(String apiKey) {

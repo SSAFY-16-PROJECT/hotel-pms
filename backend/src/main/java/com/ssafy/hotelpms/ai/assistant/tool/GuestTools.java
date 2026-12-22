@@ -20,11 +20,9 @@ public class GuestTools {
     private final GuestContractService guestContractService;
     private final ReservationQueryContract reservationQueryContract;
 
-    @Tool(description = """
-            게스트를 이름으로 찾아 내부 번호(guestId)와 지난 숙박 수(stayCount)를 준다. 이름은 돌려주지 않는다. \
-            찾은 guestId로 예약을 보려면 searchReservations를 쓴다""")
+    @Tool(description = "게스트를 이름으로 찾아 guestId와 지난 숙박 수를 준다. 예약은 guestId로 searchReservations에서 찾는다")
     public GuestSearchResult searchGuests(
-            @ToolParam(description = "게스트 이름. 한글·영문, 일부만 써도 됨") String name,
+            @ToolParam(description = "이름(한글·영문, 일부도 됨)") String name,
             ToolContext context) {
         if (name == null || name.isBlank()) {
             throw new ToolInputException("찾을 이름을 주십시오.");

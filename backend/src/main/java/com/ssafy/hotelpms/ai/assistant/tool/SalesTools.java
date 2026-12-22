@@ -25,12 +25,10 @@ public class SalesTools {
 
     private final SalesQueryContract salesQueryContract;
 
-    @Tool(description = """
-            도착일 기간의 출처별(FRONT 프론트, MOCK_OTA StayLink) 예약 수와 매출(원)을 준다. \
-            확정·투숙 중·퇴실 예약만 세고 취소·노쇼는 뺀다. 전체 예약 수와 매출을 미리 더한다""")
+    @Tool(description = "도착일 기간의 출처별(FRONT, MOCK_OTA=StayLink) 예약 수와 매출(원). 취소·노쇼 제외")
     public ChannelSalesResult findChannelSales(
             @ToolParam(description = "도착일 시작 yyyy-MM-dd") String from,
-            @ToolParam(description = "도착일 끝 yyyy-MM-dd(포함)") String to,
+            @ToolParam(description = "도착일 끝(포함)") String to,
             ToolContext context) {
         DateRange range = ToolSupport.range(from, to, ToolSupport.MAX_DAYS);
         List<ChannelSales> sales = salesQueryContract.findChannelSales(range.from(), range.to());
@@ -54,12 +52,10 @@ public class SalesTools {
                 .toList());
     }
 
-    @Tool(description = """
-            숙박일 기간에 판매를 막아 둔(판매 중지) 날짜와 객실 타입을 준다(판매 중인 타입만). \
-            전체 건수와 타입별 건수를 미리 센다""")
+    @Tool(description = "숙박일 기간의 판매 중지 날짜와 객실 타입, 건수")
     public StopSellResult findStopSells(
             @ToolParam(description = "숙박일 시작 yyyy-MM-dd") String from,
-            @ToolParam(description = "숙박일 끝 yyyy-MM-dd(포함)") String to,
+            @ToolParam(description = "숙박일 끝(포함)") String to,
             ToolContext context) {
         DateRange range = ToolSupport.range(from, to, ToolSupport.MAX_DAYS);
         List<StopSellRow> stopSells = salesQueryContract.findStopSells(range.from(), range.to()).stream()
@@ -78,9 +74,7 @@ public class SalesTools {
                 ToolSupport.head(stopSells));
     }
 
-    @Tool(description = """
-            아직 해소되지 않은(OPEN) 오버부킹 건을 준다. 건마다 숙박일, 객실 타입, 초과 객실 수. \
-            전체 건수와 초과 객실 수 합을 미리 센다""")
+    @Tool(description = "해소되지 않은 오버부킹의 숙박일, 객실 타입, 초과 객실 수와 합계")
     public OverbookingResult findOpenOverbookings(ToolContext context) {
         List<OverbookingRow> cases = salesQueryContract.findOpenOverbookings().stream()
                 .map(row -> new OverbookingRow(row.caseId(), row.date(), row.roomTypeCode(), row.overCount()))

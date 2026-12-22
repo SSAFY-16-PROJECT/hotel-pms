@@ -74,8 +74,10 @@ LLM 호출
 | `pms.ai.max-tool-calls-per-question` | 5 | 비서 질문당 도구 호출 |
 | `pms.ai.cache-ttl` | 5m | 같은 입력 캐시(서버 메모리). 키는 연락처를 가린 입력 |
 | `pms.ai.light-timeout` | 12s | 해석·이유 문장 호출 한 번의 시간 제한(새로 둠, #36) |
-| `pms.ai.models.light` / `assistant` | gpt-6.1-sol / gpt-6.1-sol (환경변수 `AI_MODEL_LIGHT`·`AI_MODEL_ASSISTANT`로 덮어씀) | 해석·이유 문장용과 비서용. GMS가 주는 모델 중에서 고르고 재시작만으로 바꾼다(D-05, #36, #39) |
-| `pms.ai.reasoning-effort` | low (환경변수 `AI_REASONING_EFFORT`) | 추론형 모델(gpt-5 이후·o 계열)에만 보내는 추론 강도. 추론형 모델에는 temperature를 보내지 않는다(0을 거부함, #36). gpt-6.1-sol은 none을 받지 않아 low부터 쓴다(#39) |
+| `pms.ai.models.light` / `assistant` | gpt-6.1-sol / gpt-6-luna (환경변수 `AI_MODEL_LIGHT`·`AI_MODEL_ASSISTANT`로 덮어씀) | 해석·이유 문장용과 비서용. GMS가 주는 모델 중에서 고르고 재시작만으로 바꾼다(D-05, #36, #39, #97) |
+| `pms.ai.models.assistant-fallback` | gpt-6.1-sol (환경변수 `AI_MODEL_ASSISTANT_FALLBACK`) | 비서 모델이 오류·10초 초과·빈 답·형식 오류를 내면 다시 부르는 모델. 그 질문의 남은 호출도 맡는다(#97) |
+| `pms.ai.reasoning-effort` | low (환경변수 `AI_REASONING_EFFORT`) | 추론형 모델(gpt-5 이후·o 계열)에만 보내는 추론 강도. 추론형 모델에는 temperature를 보내지 않는다(0을 거부함, #36). gpt-6.1-sol은 none을 받지 않아 low부터 쓴다(#39). 해석·이유 문장과 비서의 예비 모델에 쓴다(#97) |
+| `pms.ai.assistant-reasoning-effort` | none (환경변수 `AI_ASSISTANT_REASONING_EFFORT`) | 비서 모델의 추론 강도. 비서 모델을 gpt-6.1-sol로 바꾸면 low로 함께 바꾼다(#97) |
 | `pms.ai.assistant-timeout` | 30s | 비서 응답 시간 상한(새로 둠) |
 | `pms.ai.proposal-ttl` | 2h | 비서 제안(고장 처리, 객실 변경)의 `expires_at`(새로 둠) |
 
