@@ -9,6 +9,7 @@ import { formatMonthDay, formatTime } from '@/common/format'
 import { fetchAssistantMessages, sendAssistantMessage } from '@/api/assistant'
 import { useAssistantStore } from '@/stores/assistant'
 import { useAuthStore } from '@/stores/auth'
+import { useProposalStore } from '@/stores/proposals'
 import AssistantAnswer from './AssistantAnswer.vue'
 import { ACTION_GROUPS, QUICK_ACTIONS } from './assistantActions'
 
@@ -22,6 +23,7 @@ const ANSWER_LABEL = {
 
 const store = useAssistantStore()
 const auth = useAuthStore()
+const proposals = useProposalStore()
 
 const businessDate = ref(null)
 const userName = ref('')
@@ -115,6 +117,9 @@ async function send(text = draft.value) {
       answer: reply.answer,
       createdAt: reply.answer.createdAt,
     })
+    if (reply.answer.type === 'PROPOSAL') {
+      proposals.refresh().catch(() => {})
+    }
   } catch (error) {
     const response = error.response
     if (response?.status === 400 && Array.isArray(response.data?.data)) {
@@ -127,7 +132,7 @@ async function send(text = draft.value) {
         error.handled || !response
           ? '답을 받지 못했습니다. 다시 보내 주십시오.'
           : (response.data?.message ?? '답을 받지 못했습니다.')
-      Object.assign(pending, { kind: 'error', text, retry: content })
+      Object.assign(pending, { kind: 'error', text, retry: content, question })
     }
   } finally {
     sending.value = false
@@ -137,7 +142,7 @@ async function send(text = draft.value) {
 }
 
 function retry(entry) {
-  store.remove(entry)
+  store.remove(entry, entry.question)
   send(entry.retry)
 }
 

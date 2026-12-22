@@ -75,7 +75,8 @@ class LlmReasonWriter implements ReasonWriter {
                 Allocation allocation = byId.get(item.reservationId());
                 String sentence = clean(item.reason());
                 if (allocation.room().readiness() != Readiness.GUEST_STAYING
-                        && isAcceptable(sentence, allocation.room().room())) {
+                        && isAcceptable(sentence, allocation.room().room())
+                        && !namesUnmatchedFeature(sentence, allocation)) {
                     reasons.put(item.reservationId(), RoomAssignReasons.withParseNote(allocation, sentence));
                 }
             }
@@ -91,6 +92,14 @@ class LlmReasonWriter implements ReasonWriter {
             return false;
         }
         return !room.isUpgrade() || sentence.contains("업그레이드");
+    }
+
+    private static boolean namesUnmatchedFeature(String sentence, Allocation allocation) {
+        String request = join(allocation.arrival().specialRequest(), allocation.arrival().preferenceMemo());
+        return allocation.preference().tags().stream()
+                .filter(tag -> !allocation.room().matched().contains(tag))
+                .map(tag -> RoomAssignReasons.labels(List.of(tag)))
+                .anyMatch(label -> sentence.contains(label) && (request == null || !request.contains(label)));
     }
 
     private static String clean(String reason) {

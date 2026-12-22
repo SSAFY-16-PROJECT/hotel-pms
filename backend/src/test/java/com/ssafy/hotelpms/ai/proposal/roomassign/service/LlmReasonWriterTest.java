@@ -102,6 +102,20 @@ class LlmReasonWriterTest {
     }
 
     @Test
+    @DisplayName("요청에 없고 맞추지도 못한 특징을 적은 문장은 정형 문장으로 바꾼다")
+    void rejectsUnaskedFeature() {
+        RoomOption room101 = new RoomOption(101, "101", 1, "STD", List.of("FAR_ELEVATOR"), true, null, null, 0);
+        answers.add(ok(new Item(1, "고층·조용한 방 요청 → 엘리베이터에서 먼 1층 101호, 청소 완료"),
+                new Item(2, "고층 요청, 맞는 빈 방 없음 → 1층 101호, 청소 완료")));
+
+        Map<Long, String> reasons = writer.write(List.of(allocation(1, QUIET, room101, "조용한 방"),
+                allocation(2, QUIET, room101, "고층의 조용한 방")), BATCH, 9L, DEADLINE);
+
+        assertThat(reasons.get(1L)).isEqualTo("엘리베이터 원거리 요청 → 1층 101호, 청소 완료");
+        assertThat(reasons.get(2L)).isEqualTo("고층 요청, 맞는 빈 방 없음 → 1층 101호, 청소 완료");
+    }
+
+    @Test
     @DisplayName("LLM이 실패하면 모두 정형 문장")
     void fallsBackOnFailure() {
         answers.add(LlmResult.fail(Outcome.NO_TIME));
