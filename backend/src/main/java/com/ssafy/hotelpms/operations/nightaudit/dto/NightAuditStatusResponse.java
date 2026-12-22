@@ -28,7 +28,6 @@ public record NightAuditStatusResponse(
         BlockReason blockReason) {
 
     public enum BlockReason {
-        BUSINESS_DATE_AHEAD,
         DEPARTURES_REMAIN,
         CLEANING_IN_PROGRESS,
         ROOM_RATE_MISSING,

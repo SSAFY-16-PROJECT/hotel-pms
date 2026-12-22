@@ -87,7 +87,7 @@ class NightAuditStatusApiTest {
     }
 
     @Test
-    @DisplayName("점검: 영업일이 오늘이면 이른 마감으로 알리고, 오늘보다 앞서면 실행 불가")
+    @DisplayName("점검: 영업일이 오늘이거나 오늘보다 앞서면 이른 마감으로 알리고 실행은 막지 않음")
     void status_early() throws Exception {
         LocalDate today = StayTimes.now().toLocalDate();
         data.businessDate(today);
@@ -95,9 +95,8 @@ class NightAuditStatusApiTest {
                 .andExpect(jsonPath("$.data.canRun").value(true));
 
         data.businessDate(today.plusDays(1));
-        find().andExpect(jsonPath("$.data.closingEarly").value(false))
-                .andExpect(jsonPath("$.data.canRun").value(false))
-                .andExpect(jsonPath("$.data.blockReason").value("BUSINESS_DATE_AHEAD"));
+        find().andExpect(jsonPath("$.data.closingEarly").value(true))
+                .andExpect(jsonPath("$.data.canRun").value(true));
     }
 
     @Test
