@@ -56,7 +56,7 @@ pms:
     proposal-ttl: 2h
     models:
       light: ${AI_MODEL_LIGHT:gpt-6.1-sol}
-      assistant: ${AI_MODEL_ASSISTANT:gpt-6.1-sol}
+      assistant: ${AI_MODEL_ASSISTANT:gpt-6-luna}
       assistant-fallback: ${AI_MODEL_ASSISTANT_FALLBACK:gpt-6.1-sol}
     reasoning-effort: ${AI_REASONING_EFFORT:low}
-    assistant-reasoning-effort: ${AI_ASSISTANT_REASONING_EFFORT:low}
+    assistant-reasoning-effort: ${AI_ASSISTANT_REASONING_EFFORT:none}
