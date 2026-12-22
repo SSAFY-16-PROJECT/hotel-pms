@@ -20,7 +20,7 @@ const props = defineProps({
   reservationId: { type: Number, default: null },
 })
 
-const emit = defineEmits(['checked-out'])
+const emit = defineEmits(['checked-out', 'changed'])
 
 const { banner, handle, clear } = useApiError()
 
@@ -126,6 +126,7 @@ async function save() {
 }
 
 function onFolioChanged() {
+  emit('changed')
   clear()
   load()
 }

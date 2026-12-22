@@ -354,7 +354,12 @@ onMounted(load)
       :reservation-id="targetId"
       @assigned="onAssigned"
     />
-    <CheckInDialog v-model:visible="checkInVisible" :reservation-id="targetId" @checked-in="load" />
+    <CheckInDialog
+      v-model:visible="checkInVisible"
+      :reservation-id="targetId"
+      @checked-in="load"
+      @changed="load"
+    />
     <ReservationCancelDialog
       v-if="cancelTarget"
       v-model:visible="cancelVisible"

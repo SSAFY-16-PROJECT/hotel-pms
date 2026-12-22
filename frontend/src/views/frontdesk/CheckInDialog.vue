@@ -33,7 +33,7 @@ const props = defineProps({
   reservationId: { type: Number, default: null },
 })
 
-const emit = defineEmits(['checked-in'])
+const emit = defineEmits(['checked-in', 'changed'])
 
 const { fieldErrors, banner, handle, clear } = useApiError()
 
@@ -192,6 +192,7 @@ async function save() {
 }
 
 function onAssigned() {
+  emit('changed')
   clear()
   load(false)
 }

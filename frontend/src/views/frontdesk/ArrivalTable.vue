@@ -205,6 +205,7 @@ function visitText(row) {
     v-model:visible="checkInVisible"
     :reservation-id="target?.reservationId"
     @checked-in="emit('changed')"
+    @changed="emit('changed')"
   />
 </template>
 

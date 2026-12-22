@@ -174,6 +174,7 @@ const ACTION_LABEL = { checkOut: '체크아웃', payment: '결제', refund: '환
     v-model:visible="checkOutVisible"
     :reservation-id="target?.reservationId"
     @checked-out="emit('changed')"
+    @changed="emit('changed')"
   />
   <template v-if="folio">
     <FolioPaymentDialog
