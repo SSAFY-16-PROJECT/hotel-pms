@@ -186,7 +186,7 @@
 | [OP-11](4_운영_프론트.md#op-11-연장) | 연장 | `POST /api/reservations/{id}/extend` | RSV-P03 | 이종규 | 계획 |
 | [OP-12](4_운영_프론트.md#op-12-조기-퇴실-계산) | 조기 퇴실 계산 | `GET /api/reservations/{id}/early-departure-quote` | RSV-P03 | 이종규 | 계획 |
 | [OP-13](4_운영_프론트.md#op-13-조기-퇴실) | 조기 퇴실 | `POST /api/reservations/{id}/early-departure` | RSV-P03 | 이종규 | 계획 |
-| [OP-14](4_운영_프론트.md#op-14-투숙-중-객실-변경) | 투숙 중 객실 변경 | `POST /api/reservations/{id}/room-change` | RSV-P04 | 이종규 | 계획 |
+| [OP-14](4_운영_프론트.md#op-14-투숙-중-객실-변경) | 투숙 중 객실 변경 | `POST /api/reservations/{id}/room-change` | RSV-P04 | 이종규 | 구현됨 |
 
 **4.6 폴리오**
 
