@@ -9,17 +9,17 @@ import DataTable from 'primevue/datatable'
 import DatePicker from 'primevue/datepicker'
 import Message from 'primevue/message'
 import Select from 'primevue/select'
-import PageHeader from '@/common/components/PageHeader.vue'
 import StatusBadge from '@/common/components/StatusBadge.vue'
 import { useApiError } from '@/common/composables/useApiError'
 import { useConfirmAction } from '@/common/composables/useConfirmAction'
-import { EMPTY, formatBusinessDate } from '@/common/format'
+import { EMPTY } from '@/common/format'
 import { findStatus } from '@/common/status'
 import { notifySuccess } from '@/common/notify'
 import { fetchHousekeepingTasks, saveHousekeepingAssignments } from '@/api/housekeeping'
 import {
   STATUS_TABS,
   floorsText,
+  isDoneTask,
   isEditableTask,
   priorityText,
   skipText,
@@ -39,6 +39,7 @@ const saving = ref(false)
 const drafts = ref({})
 const selected = ref([])
 const bulkAssignee = ref(null)
+const expanded = ref([])
 const datePickerKey = ref(0)
 
 const statusKey = computed(() => route.query.status ?? '')
@@ -57,9 +58,55 @@ const assigneeFilterOptions = computed(() => [
 ])
 
 const tasks = computed(() => (result.value?.tasks ?? []).map(withDraft))
-const visibleTasks = computed(() => {
-  const tab = STATUS_TABS.find((item) => item.key === statusKey.value) ?? STATUS_TABS[0]
-  return tasks.value.filter((task) => tab.match(task) && matchesAssignee(task))
+const activeTab = computed(
+  () => STATUS_TABS.find((item) => item.key === statusKey.value) ?? STATUS_TABS[0],
+)
+const collapsible = computed(() => statusKey.value === '')
+const groups = computed(() => {
+  const members = [
+    { key: null, name: '미배정', floors: '' },
+    ...staff.value.map((member) => ({
+      key: member.userId,
+      name: member.name,
+      floors: floorsText(member.floors),
+    })),
+  ]
+  const known = new Set(members.map((member) => member.key))
+  for (const task of tasks.value) {
+    if (!known.has(task.assigneeId)) {
+      known.add(task.assigneeId)
+      members.push({ key: task.assigneeId, name: task.assigneeName ?? EMPTY, floors: '' })
+    }
+  }
+  return members.map(toGroup)
+})
+const shownGroups = computed(() => groups.value.filter((group) => group.matched > 0))
+const visibleTasks = computed(() =>
+  shownGroups.value.flatMap((group) => group.parts.flatMap((part) => part.rows)),
+)
+const doneRate = computed(() => {
+  const counts = result.value?.counts
+  return counts ? `완료 ${counts.done} / ${counts.all}` : ''
+})
+const summary = computed(() => {
+  const counts = result.value?.counts
+  if (!counts) {
+    return []
+  }
+  return [
+    { label: '남은 작업', value: counts.all - counts.done, note: `/ ${counts.all}` },
+    { label: '미배정', value: counts.unassigned, tone: 'warn' },
+    { label: '진행 중', value: counts.inProgress },
+    { label: '완료', value: counts.done },
+    { label: '직원', value: staff.value.length, note: '명' },
+  ]
+})
+const selectedText = computed(() => {
+  const rooms = tasks.value
+    .filter((task) => selected.value.includes(task.id))
+    .map((task) => task.roomNo)
+  const shown = rooms.slice(0, 6).join(', ')
+  return rooms.length > 6 ? `${shown} 외 ${rooms.length - 6}` : shown
 })
 const changedTasks = computed(() => tasks.value.filter((task) => isChanged(task)))
 const selectableIds = computed(() =>
@@ -72,13 +119,6 @@ const allSelected = computed(
     selectableIds.value.length > 0 &&
     selectableIds.value.every((id) => selected.value.includes(id)),
 )
-const headerText = computed(() => {
-  if (!result.value) {
-    return ''
-  }
-  const date = formatBusinessDate(result.value.date)
-  return `${date} · 작업 ${result.value.counts.all}, 직원 ${staff.value.length}명`
-})
 const readOnlyText = computed(() =>
   result.value?.date > result.value?.businessDate
     ? '아직 오지 않은 영업일 작업은 볼 수만 있습니다'
@@ -103,14 +143,68 @@ function isChanged(task, field) {
   return draft.assigneeId !== task.original.assigneeId || draft.seq !== task.original.seq
 }
 
-function matchesAssignee(task) {
+function matchesAssignee(key) {
   if (!assigneeKey.value) {
     return true
   }
   if (assigneeKey.value === 'none') {
-    return task.assigneeId === null
+    return key === null
   }
-  return String(task.assigneeId) === assigneeKey.value
+  return String(key) === assigneeKey.value
+}
+
+function seqOrder(task) {
+  return task.seq ?? Number.MAX_SAFE_INTEGER
+}
+
+function toGroup(member) {
+  const id = String(member.key)
+  const own = tasks.value
+    .filter((task) => task.assigneeId === member.key)
+    .sort((a, b) => seqOrder(a) - seqOrder(b))
+  const doneCount = own.filter(isDoneTask).length
+  const matched = matchesAssignee(member.key) ? own.filter(activeTab.value.match) : []
+  const open = matched.filter((task) => !isDoneTask(task))
+  const closed = matched.filter(isDoneTask)
+  const isExpanded = expanded.value.includes(id)
+  const parts = []
+  if (!collapsible.value) {
+    parts.push({ id, rows: matched, done: false })
+  } else {
+    if (open.length > 0) {
+      parts.push({ id, rows: open, done: false })
+    }
+    if (isExpanded && closed.length > 0) {
+      parts.push({ id: `${id}-done`, rows: closed, done: true })
+    }
+  }
+  return {
+    ...member,
+    id,
+    total: own.length,
+    doneCount,
+    left: own.length - doneCount,
+    percent: own.length === 0 ? 0 : Math.round((doneCount / own.length) * 100),
+    matched: matched.length,
+    hiddenDone: collapsible.value ? closed.length : 0,
+    isExpanded,
+    parts,
+  }
+}
+
+function toggleExpanded(id) {
+  expanded.value = expanded.value.includes(id)
+    ? expanded.value.filter((value) => value !== id)
+    : [...expanded.value, id]
+}
+
+function toggleAssignee(group) {
+  const value = group.key === null ? 'none' : group.id
+  setQuery({ assignee: assigneeKey.value === value ? undefined : value })
+}
+
+function isActiveGroup(group) {
+  return assigneeKey.value === (group.key === null ? 'none' : group.id)
 }
 
 function setDraft(task, assigneeId, seq) {
@@ -287,16 +381,28 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', warnUnload))
 </script>
 
 <template>
-  <PageHeader title="청소 배정" :description="headerText">
-    <template #actions>
+  <header class="task-header">
+    <h1 class="task-title">청소 배정</h1>
+    <div v-for="item in summary" :key="item.label" class="task-summary">
+      <span class="summary-label">{{ item.label }}</span>
+      <span
+        :class="['summary-value', 'tabular-nums', item.value > 0 && item.tone && `is-${item.tone}`]"
+        >{{ item.value }}</span
+      >
+      <span v-if="item.note" class="summary-note tabular-nums">{{ item.note }}</span>
+    </div>
+    <div class="task-actions">
+      <span v-if="changedTasks.length > 0" class="task-unsaved tabular-nums">
+        저장 안 한 변경 {{ changedTasks.length }}건
+      </span>
       <Button
         label="변경 저장"
         :loading="saving"
         :disabled="!editable || changedTasks.length === 0"
         @click="save"
       />
-    </template>
-  </PageHeader>
+    </div>
+  </header>
 
   <Message v-if="banner" :severity="banner.severity" class="task-banner">
     {{ banner.text }}
@@ -339,7 +445,11 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', warnUnload))
       class="task-date"
       @update:model-value="pickDate"
     />
-    <span class="task-bulk">
+    <div class="task-bulk">
+      <template v-if="selected.length > 0">
+        <span class="bulk-count tabular-nums">{{ selected.length }}건 선택</span>
+        <span class="bulk-rooms tabular-nums">{{ selectedText }}</span>
+      </template>
       <Select
         v-model="bulkAssignee"
         :options="staffOptions"
@@ -349,144 +459,269 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', warnUnload))
         size="small"
         :disabled="!editable"
         aria-label="선택 담당"
+        class="bulk-select"
       />
       <Button
         label="선택 담당 지정"
-        severity="secondary"
+        outlined
         size="small"
         :disabled="selected.length === 0 || bulkAssignee === null"
         @click="assignSelected"
       />
-    </span>
+    </div>
   </div>
 
   <div class="task-body">
-    <DataTable
-      :value="visibleTasks"
-      :loading="loading"
-      data-key="id"
-      size="small"
-      row-hover
-      class="task-table"
-      @row-click="openRoom($event.data)"
-    >
-      <template #empty>
-        <span class="task-empty">청소 작업이 없습니다</span>
-      </template>
-      <Column class="col-check">
-        <template #header>
-          <Checkbox
-            :model-value="allSelected"
-            binary
-            :disabled="selectableIds.length === 0"
-            aria-label="전체 선택"
-            @update:model-value="toggleAll"
-          />
-        </template>
-        <template #body="{ data }">
-          <Checkbox
-            v-if="selectableIds.includes(data.id)"
-            :model-value="selected.includes(data.id)"
-            binary
-            :aria-label="`${data.roomNo} 선택`"
-            @click.stop
-            @update:model-value="toggle(data.id, $event)"
-          />
-        </template>
-      </Column>
-      <Column header="호실">
-        <template #body="{ data }">
-          <span class="cell-room">{{ data.roomNo }}</span>
-          <span class="cell-sub">{{ data.roomTypeCode }}</span>
-        </template>
-      </Column>
-      <Column header="작업">
-        <template #body="{ data }">
-          {{ findStatus('housekeepingTaskType', data.taskType).label }}
-        </template>
-      </Column>
-      <Column header="우선">
-        <template #body="{ data }">
-          <span :class="{ 'is-warn': data.priority.kind === 'ARRIVAL' }">
-            {{ priorityText(data.priority) }}
+    <div class="task-list">
+      <DataTable :value="[]" size="small" class="task-table task-head">
+        <Column class="col-check">
+          <template #header>
+            <Checkbox
+              :model-value="allSelected"
+              binary
+              :disabled="selectableIds.length === 0"
+              aria-label="전체 선택"
+              @update:model-value="toggleAll"
+            />
+          </template>
+        </Column>
+        <Column header="순서" class="col-seq" />
+        <Column header="호실" class="col-room" />
+        <Column header="작업" class="col-type" />
+        <Column header="우선" class="col-priority" />
+        <Column header="상태" class="col-status" />
+        <Column header="담당" class="col-assignee" />
+      </DataTable>
+      <p v-if="!loading && shownGroups.length === 0" class="task-empty">청소 작업이 없습니다</p>
+
+      <template v-for="group in shownGroups" :key="group.id">
+        <h2 :class="['task-group', { 'is-warn': group.key === null }]">
+          <span>{{ group.name }}</span>
+          <span class="tabular-nums">남은 {{ group.left }}</span>
+          <span v-if="group.key !== null" class="group-done tabular-nums">
+            완료 {{ group.doneCount }}
           </span>
-          <span v-if="data.priority.earlyCheckInRequested" class="cell-sub">얼리</span>
-        </template>
-      </Column>
-      <Column header="상태">
-        <template #body="{ data }">
-          <StatusBadge type="housekeepingTask" :code="data.status" />
-          <span class="cell-sub">{{ statusText(data) }}</span>
-        </template>
-      </Column>
-      <Column header="담당" class="col-assignee">
-        <template #body="{ data }">
-          <Select
-            v-if="editable && isEditableTask(data)"
-            :model-value="data.assigneeId"
-            :options="staffOptions"
-            option-label="label"
-            option-value="value"
-            placeholder="지정"
-            show-clear
-            size="small"
-            :aria-label="`${data.roomNo} 담당`"
-            :class="{ 'is-changed': isChanged(data, 'assigneeId') }"
-            @click.stop
-            @update:model-value="changeAssignee(data, $event)"
-          />
-          <span v-else>{{ data.assigneeName ?? EMPTY }}</span>
-        </template>
-      </Column>
-      <Column header="순서" class="col-seq">
-        <template #body="{ data }">
-          <span :class="['tabular-nums', { 'is-changed': isChanged(data, 'seq') }]">
-            {{ data.seq ?? EMPTY }}
+          <span class="group-note">
+            {{ group.key === null ? '담당을 정하면 그 직원 묶음 맨 뒤로 갑니다' : group.floors }}
           </span>
-          <span
-            v-if="editable && isEditableTask(data) && data.assigneeId !== null"
-            class="seq-moves"
+        </h2>
+        <template v-for="part in group.parts" :key="part.id">
+          <button
+            v-if="part.done"
+            type="button"
+            class="task-more"
+            :aria-expanded="true"
+            @click="toggleExpanded(group.id)"
           >
-            <Button
-              icon="pi pi-arrow-up"
-              text
-              size="small"
-              :disabled="!canMove(data, -1)"
-              :aria-label="`${data.roomNo} 순서 올리기`"
-              @click.stop="move(data, -1)"
-            />
-            <Button
-              icon="pi pi-arrow-down"
-              text
-              size="small"
-              :disabled="!canMove(data, 1)"
-              :aria-label="`${data.roomNo} 순서 내리기`"
-              @click.stop="move(data, 1)"
-            />
-          </span>
+            <i class="pi pi-chevron-down" />
+            완료한 작업 {{ group.hiddenDone }}건 접기
+          </button>
+          <DataTable
+            :value="part.rows"
+            :show-headers="false"
+            data-key="id"
+            size="small"
+            row-hover
+            :class="['task-table', { 'is-done': part.done }]"
+            @row-click="openRoom($event.data)"
+          >
+            <Column class="col-check">
+              <template #body="{ data }">
+                <Checkbox
+                  v-if="selectableIds.includes(data.id)"
+                  :model-value="selected.includes(data.id)"
+                  binary
+                  :aria-label="`${data.roomNo} 선택`"
+                  @click.stop
+                  @update:model-value="toggle(data.id, $event)"
+                />
+              </template>
+            </Column>
+            <Column header="순서" class="col-seq">
+              <template #body="{ data }">
+                <div class="seq-cell">
+                  <span
+                    :class="['seq-no', 'tabular-nums', { 'is-changed': isChanged(data, 'seq') }]"
+                  >
+                    {{ data.seq ?? EMPTY }}
+                  </span>
+                  <span
+                    v-if="editable && isEditableTask(data) && data.assigneeId !== null"
+                    class="seq-moves"
+                  >
+                    <Button
+                      icon="pi pi-arrow-up"
+                      text
+                      size="small"
+                      severity="secondary"
+                      class="seq-button"
+                      :disabled="!canMove(data, -1)"
+                      :aria-label="`${data.roomNo} 순서 올리기`"
+                      @click.stop="move(data, -1)"
+                    />
+                    <Button
+                      icon="pi pi-arrow-down"
+                      text
+                      size="small"
+                      severity="secondary"
+                      class="seq-button"
+                      :disabled="!canMove(data, 1)"
+                      :aria-label="`${data.roomNo} 순서 내리기`"
+                      @click.stop="move(data, 1)"
+                    />
+                  </span>
+                </div>
+              </template>
+            </Column>
+            <Column header="호실" class="col-room">
+              <template #body="{ data }">
+                <span class="cell-room tabular-nums">{{ data.roomNo }}</span>
+                <span class="cell-sub">{{ data.roomTypeCode }}</span>
+              </template>
+            </Column>
+            <Column header="작업" class="col-type">
+              <template #body="{ data }">
+                {{ findStatus('housekeepingTaskType', data.taskType).label }}
+              </template>
+            </Column>
+            <Column header="우선" class="col-priority">
+              <template #body="{ data }">
+                <span :class="['tabular-nums', { 'is-warn': data.priority.kind === 'ARRIVAL' }]">
+                  {{ priorityText(data.priority) }}
+                </span>
+                <span v-if="data.priority.earlyCheckInRequested" class="cell-sub">얼리</span>
+              </template>
+            </Column>
+            <Column header="상태" class="col-status">
+              <template #body="{ data }">
+                <StatusBadge type="housekeepingTask" :code="data.status" />
+                <span v-if="statusText(data)" class="cell-sub">{{ statusText(data) }}</span>
+              </template>
+            </Column>
+            <Column header="담당" class="col-assignee">
+              <template #body="{ data }">
+                <Select
+                  v-if="editable && isEditableTask(data)"
+                  :model-value="data.assigneeId"
+                  :options="staffOptions"
+                  option-label="label"
+                  option-value="value"
+                  placeholder="담당 선택"
+                  show-clear
+                  size="small"
+                  fluid
+                  :aria-label="`${data.roomNo} 담당`"
+                  :class="{ 'is-changed': isChanged(data, 'assigneeId') }"
+                  @click.stop
+                  @update:model-value="changeAssignee(data, $event)"
+                />
+                <span v-else>{{ data.assigneeName ?? EMPTY }}</span>
+              </template>
+            </Column>
+          </DataTable>
         </template>
-      </Column>
-    </DataTable>
+        <button
+          v-if="group.hiddenDone > 0 && !group.isExpanded"
+          type="button"
+          class="task-more"
+          :aria-expanded="false"
+          @click="toggleExpanded(group.id)"
+        >
+          <i class="pi pi-chevron-right" />
+          완료한 작업 {{ group.hiddenDone }}건 보기
+        </button>
+      </template>
+    </div>
 
     <aside class="task-staff">
-      <h2 class="staff-title">직원별 작업</h2>
+      <h2 class="staff-title">
+        직원별 진행
+        <span class="staff-rate tabular-nums">{{ doneRate }}</span>
+      </h2>
       <button
-        v-for="member in staff"
-        :key="member.userId"
+        v-for="group in groups"
+        :key="group.id"
         type="button"
-        :class="['staff-row', { 'is-active': assigneeKey === String(member.userId) }]"
-        @click="setQuery({ assignee: String(member.userId) })"
+        :class="[
+          'staff-row',
+          { 'is-active': isActiveGroup(group), 'is-warn': group.key === null && group.left > 0 },
+        ]"
+        :aria-pressed="isActiveGroup(group)"
+        @click="toggleAssignee(group)"
       >
-        <span class="staff-name">{{ member.name }}</span>
-        <span class="tabular-nums">{{ member.taskCount }}건</span>
-        <span class="staff-floors">{{ floorsText(member.floors) }}</span>
+        <span class="staff-line">
+          <span class="staff-name">{{ group.name }}</span>
+          <span class="staff-count tabular-nums">
+            <b :class="{ 'is-zero': group.left === 0 }">남은 {{ group.left }}</b>
+            <template v-if="group.key !== null"> / {{ group.total }}</template>
+          </span>
+        </span>
+        <span v-if="group.key !== null && group.total > 0" class="staff-bar">
+          <i :style="{ width: `${group.percent}%` }" />
+        </span>
       </button>
       <p v-if="result && staff.length === 0" class="staff-empty">하우스키핑 계정이 없습니다</p>
+      <p class="staff-hint">이름을 누르면 그 묶음만 봅니다</p>
     </aside>
   </div>
 </template>
 
 <style scoped>
+.task-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 28px;
+  min-height: 36px;
+  margin-bottom: 14px;
+}
+
+.task-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--p-pms-strong);
+}
+
+.task-summary {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+}
+
+.summary-label {
+  font-size: 13px;
+  color: var(--p-pms-muted);
+}
+
+.summary-value {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--p-pms-strong);
+}
+
+.summary-value.is-warn {
+  color: var(--p-pms-warn);
+}
+
+.summary-note {
+  font-size: 12px;
+  color: var(--p-pms-muted);
+}
+
+.task-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+}
+
+.task-unsaved {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--p-pms-warn);
+}
+
 .task-banner {
   margin-bottom: 12px;
 }
@@ -495,31 +730,44 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', warnUnload))
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
-  margin-bottom: 12px;
+  gap: 8px;
+  margin-bottom: 14px;
 }
 
 .task-tabs {
   display: flex;
   gap: 4px;
+  margin-right: 4px;
 }
 
 .task-tab {
   display: inline-flex;
+  align-items: center;
   gap: 6px;
-  padding: 6px 10px;
-  border: 1px solid var(--p-pms-line-section);
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--p-form-field-border-color);
   border-radius: 6px;
   background: var(--p-surface-0);
   font-size: 13px;
-  color: var(--p-pms-muted);
+  color: var(--p-pms-text);
   cursor: pointer;
+}
+
+.task-tab span {
+  font-weight: 600;
+  color: var(--p-pms-strong);
 }
 
 .task-tab.is-active {
   border-color: var(--p-primary-color);
-  color: var(--p-pms-strong);
+  background: var(--p-primary-color);
+  color: var(--p-primary-contrast-color);
   font-weight: 600;
+}
+
+.task-tab.is-active span {
+  color: inherit;
 }
 
 .task-filter {
@@ -530,29 +778,185 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', warnUnload))
   width: 140px;
 }
 
-.task-bulk {
-  display: inline-flex;
-  gap: 6px;
-  margin-left: auto;
-}
-
 .task-body {
   display: flex;
   align-items: flex-start;
   gap: 16px;
 }
 
-.task-table {
+.task-list {
   flex: 1;
   min-width: 0;
 }
 
+.task-bulk {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin-left: auto;
+  font-size: 13px;
+}
+
+.bulk-count {
+  flex-shrink: 0;
+  font-weight: 600;
+  color: var(--p-pms-strong);
+}
+
+.bulk-rooms {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--p-pms-muted);
+}
+
+.bulk-select {
+  width: 140px;
+}
+
+.task-group {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 22px 0 0;
+  padding: 0 12px 8px;
+  border-bottom: 1px solid var(--p-pms-line-head);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--p-pms-strong);
+}
+
+.task-group span + span {
+  font-size: 13px;
+}
+
+.task-group.is-warn {
+  color: var(--p-pms-warn);
+}
+
+.group-done {
+  font-weight: 400;
+  color: var(--p-pms-muted);
+}
+
+.group-note {
+  margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--p-pms-muted);
+}
+
+.task-more {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 34px;
+  padding: 0 12px 0 52px;
+  border: 0;
+  border-bottom: 1px solid var(--p-pms-line-row);
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  color: var(--p-pms-muted);
+  text-align: left;
+  cursor: pointer;
+}
+
+.task-more:hover {
+  color: var(--p-pms-strong);
+}
+
+.task-more .pi {
+  font-size: 10px;
+}
+
+.task-table :deep(table) {
+  table-layout: fixed;
+}
+
+.task-table :deep(tbody tr) {
+  height: 44px;
+  cursor: pointer;
+}
+
+.task-table.is-done :deep(tbody tr),
+.task-table.is-done .cell-room {
+  color: var(--p-pms-muted);
+}
+
+.task-table :deep(.col-check) {
+  width: 40px;
+}
+
+.task-table :deep(.col-seq) {
+  width: 96px;
+}
+
+.task-table :deep(.col-room) {
+  width: 100px;
+}
+
+.task-table :deep(.col-type) {
+  width: 92px;
+}
+
+.task-table :deep(.col-priority) {
+  width: 112px;
+}
+
+.task-table :deep(.col-status) {
+  width: 124px;
+}
+
+.task-table :deep(.col-assignee) {
+  width: 160px;
+}
+
+.task-head :deep(tbody) {
+  display: none;
+}
+
 .task-empty {
+  margin: 0;
+  padding: 14px 12px;
   font-size: 13px;
   color: var(--p-pms-muted);
 }
 
+.seq-cell {
+  display: flex;
+  align-items: center;
+}
+
+.seq-no {
+  min-width: 20px;
+  font-weight: 600;
+  color: var(--p-pms-strong);
+}
+
+.is-done .seq-no {
+  font-weight: 400;
+  color: var(--p-pms-muted);
+}
+
+.seq-moves {
+  display: inline-flex;
+}
+
+.seq-button {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+}
+
 .cell-room {
+  font-size: 15px;
   font-weight: 600;
   color: var(--p-pms-strong);
 }
@@ -572,65 +976,108 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', warnUnload))
   font-weight: 700;
 }
 
-:deep(.col-check) {
-  width: 40px;
-}
-
-:deep(.col-assignee) {
-  width: 160px;
-}
-
-:deep(.col-seq) {
-  width: 120px;
-}
-
-.seq-moves {
-  display: inline-flex;
-  margin-left: 4px;
-}
-
 .task-staff {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+  position: sticky;
+  top: 16px;
   width: 240px;
   flex-shrink: 0;
-  padding: 12px;
   border: 1px solid var(--p-pms-line-section);
-  border-radius: 6px;
+  border-radius: 8px;
+  background: var(--p-surface-0);
 }
 
 .staff-title {
-  margin: 0 0 4px;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--p-pms-line-row);
   font-size: 13px;
   font-weight: 600;
-  color: var(--p-pms-head);
+  color: var(--p-pms-strong);
+}
+
+.staff-rate {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--p-pms-muted);
 }
 
 .staff-row {
-  display: flex;
-  gap: 8px;
-  padding: 4px 0;
-  border: none;
+  display: block;
+  width: 100%;
+  padding: 9px 16px;
+  border: 0;
+  border-bottom: 1px solid var(--p-pms-line-row);
   background: none;
-  font-size: 13px;
-  color: var(--p-pms-text);
+  font: inherit;
   text-align: left;
   cursor: pointer;
 }
 
-.staff-row.is-active .staff-name {
-  color: var(--p-primary-color);
-  font-weight: 600;
+.staff-row:hover,
+.staff-row.is-active {
+  background: var(--p-pms-subtle);
 }
 
-.staff-floors {
+.staff-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.staff-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--p-pms-strong);
+}
+
+.staff-row.is-active .staff-name {
+  color: var(--p-primary-color);
+}
+
+.staff-count {
+  font-size: 12px;
   color: var(--p-pms-muted);
 }
 
-.staff-empty {
-  margin: 0;
+.staff-count b {
   font-size: 13px;
+  font-weight: 600;
+  color: var(--p-pms-strong);
+}
+
+.staff-count b.is-zero {
+  font-weight: 400;
+  color: var(--p-pms-muted);
+}
+
+.staff-row.is-warn .staff-name,
+.staff-row.is-warn .staff-count b {
+  color: var(--p-pms-warn);
+}
+
+.staff-bar {
+  display: block;
+  height: 4px;
+  margin-top: 6px;
+  border-radius: 2px;
+  background: var(--p-pms-line-row);
+}
+
+.staff-bar i {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--p-primary-color);
+}
+
+.staff-empty,
+.staff-hint {
+  margin: 0;
+  padding: 10px 16px;
+  font-size: 12px;
   color: var(--p-pms-muted);
 }
 </style>

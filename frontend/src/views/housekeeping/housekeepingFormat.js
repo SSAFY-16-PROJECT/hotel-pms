@@ -1,6 +1,10 @@
 import { EMPTY, formatTime } from '@/common/format'
 import { findStatus } from '@/common/status'
 
+export function isDoneTask(task) {
+  return task.status === 'DONE' || task.status === 'SKIPPED'
+}
+
 export const STATUS_TABS = [
   { key: '', label: '전체', count: 'all', match: () => true },
   {
@@ -19,7 +23,7 @@ export const STATUS_TABS = [
     key: 'done',
     label: '완료',
     count: 'done',
-    match: (task) => task.status === 'DONE' || task.status === 'SKIPPED',
+    match: isDoneTask,
   },
 ]
 
