@@ -21,7 +21,14 @@ import CheckInDialog from '@/views/frontdesk/CheckInDialog.vue'
 import RoomAssignDialog from '@/views/frontdesk/RoomAssignDialog.vue'
 import ReservationCancelDialog from '@/views/reservations/ReservationCancelDialog.vue'
 import NightAuditRunDialog from './NightAuditRunDialog.vue'
-import { blockedText, occupancyText, planRows, reconcileText } from './nightAuditFormat'
+import {
+  arrivalText,
+  blockedText,
+  notYetDue,
+  occupancyText,
+  planRows,
+  reconcileText,
+} from './nightAuditFormat'
 
 const router = useRouter()
 const hotel = useHotelStore()
@@ -41,6 +48,7 @@ const everyConfirmed = computed(() =>
   status.value.arrivals.every((arrival) => confirmedIds.value.includes(arrival.reservationId)),
 )
 const blockedReason = computed(() => blockedText(status.value, everyConfirmed.value))
+const notYetDueIds = computed(() => notYetDue(status.value).map((arrival) => arrival.reservationId))
 const isFailed = computed(() => status.value.run?.status === 'FAILED')
 const nowText = computed(
   () => `${formatShortDate(seoulDate(status.value.now))} ${formatTime(status.value.now)}`,
@@ -209,7 +217,11 @@ onMounted(load)
         <span class="row-guest">{{ arrival.guestName }}</span>
         <span class="row-no tabular-nums">{{ arrival.reservationNo }}</span>
         <span class="row-info tabular-nums">
-          {{ arrival.roomTypeCode }} · 도착 예정 {{ formatTime(arrival.eta) }} · 위약금
+          {{ arrival.roomTypeCode }} ·
+          <span :class="{ 'is-warn': notYetDueIds.includes(arrival.reservationId) }">
+            {{ arrivalText(arrival, status.businessDate) }}
+          </span>
+          · 위약금
           {{ formatMoney(arrival.noShowPenalty) }} · 환불
           {{ formatMoney(arrival.noShowRefund) }}
         </span>
@@ -272,13 +284,27 @@ onMounted(load)
       <h2 class="section-title">그 밖의 점검</h2>
       <p class="passed-line tabular-nums">
         미배정 도착 {{ status.passed.unassignedArrivals }} ·
-        <span :class="{ 'is-danger': status.passed.missingRoomCharges > 0 }">
-          객실료 요금 누락 {{ status.passed.missingRoomCharges }}
+        <span :class="{ 'is-danger': status.missingRates.length > 0 }">
+          객실료 요금 누락 {{ status.missingRates.length }}
         </span>
-        <span v-if="status.passed.missingRoomCharges > 0" class="section-note">
-          요금이 없는 박이 있으면 마감이 멈춥니다
+        <span v-if="status.missingRates.length > 0" class="section-note">
+          남아 있으면 마감할 수 없음
         </span>
       </p>
+      <div v-for="missing in status.missingRates" :key="missing.reservationId" class="audit-row">
+        <span class="row-room tabular-nums">{{ missing.roomNo ?? '미배정' }}</span>
+        <span class="row-guest">{{ missing.guestName }}</span>
+        <span class="row-no tabular-nums">{{ missing.reservationNo }}</span>
+        <span class="row-actions">
+          <Button
+            label="예약 열기"
+            size="small"
+            severity="secondary"
+            outlined
+            @click="router.push(`/reservations/${missing.reservationNo}`)"
+          />
+        </span>
+      </div>
     </section>
 
     <section class="audit-section">
@@ -411,7 +437,7 @@ onMounted(load)
 }
 
 .passed-line {
-  margin: 0;
+  margin: 0 0 8px;
   font-size: 14px;
   color: var(--p-pms-text);
 }

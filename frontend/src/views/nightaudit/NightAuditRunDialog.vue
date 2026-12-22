@@ -1,11 +1,13 @@
 <script setup>
-import { ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import Button from 'primevue/button'
+import Checkbox from 'primevue/checkbox'
 import Dialog from 'primevue/dialog'
+import Message from 'primevue/message'
 import { formatMonthDay } from '@/common/format'
 import { notifySuccess, notifyWarn } from '@/common/notify'
 import { runNightAudit } from '@/api/nightAudit'
-import { occupancyText, planRows } from './nightAuditFormat'
+import { arrivalText, notYetDue, occupancyText, planRows } from './nightAuditFormat'
 
 const visible = defineModel('visible', { type: Boolean, default: false })
 const props = defineProps({
@@ -14,6 +16,13 @@ const props = defineProps({
 const emit = defineEmits(['done', 'stopped'])
 
 const running = ref(false)
+const earlyConfirmed = ref(false)
+const waiting = computed(() => notYetDue(props.status))
+const needsConfirm = computed(() => props.status.closingEarly || waiting.value.length > 0)
+
+watch(visible, () => {
+  earlyConfirmed.value = false
+})
 
 async function run() {
   running.value = true
@@ -46,6 +55,24 @@ async function run() {
     :style="{ width: '440px' }"
   >
     <p class="run-warning">마감하면 되돌릴 수 없습니다.</p>
+    <Message v-if="needsConfirm" severity="warn" :closable="false" class="run-early">
+      <p v-if="status.closingEarly">
+        아직 {{ formatMonthDay(status.businessDate) }}입니다. 지금 마감하면 오늘 늦게 오는 손님과
+        당일 예약을 받을 수 없습니다.
+      </p>
+      <template v-if="waiting.length > 0">
+        <p>도착 예정 시각이 지나지 않은 예약이 노쇼로 처리됩니다.</p>
+        <ul>
+          <li v-for="arrival in waiting" :key="arrival.reservationId" class="tabular-nums">
+            {{ arrival.guestName }} · {{ arrivalText(arrival, status.businessDate) }}
+          </li>
+        </ul>
+      </template>
+      <label class="run-check">
+        <Checkbox v-model="earlyConfirmed" binary :disabled="running" />
+        확인했고 지금 마감합니다
+      </label>
+    </Message>
     <dl class="run-summary">
       <div v-for="row in planRows(status.plan)" :key="row.label" class="run-row">
         <dt>{{ row.label }}</dt>
@@ -62,7 +89,13 @@ async function run() {
     </dl>
     <template #footer>
       <Button label="취소" text autofocus :disabled="running" @click="visible = false" />
-      <Button label="일 마감 실행" severity="danger" :loading="running" @click="run" />
+      <Button
+        label="일 마감 실행"
+        severity="danger"
+        :loading="running"
+        :disabled="needsConfirm && !earlyConfirmed"
+        @click="run"
+      />
     </template>
   </Dialog>
 </template>
@@ -72,6 +105,27 @@ async function run() {
   margin: 0 0 12px;
   font-size: 14px;
   color: var(--p-pms-text);
+}
+
+.run-early {
+  margin-bottom: 12px;
+  font-size: 14px;
+}
+
+.run-early p {
+  margin: 0 0 8px;
+}
+
+.run-early ul {
+  margin: 0 0 8px;
+  padding-left: 20px;
+}
+
+.run-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
 }
 
 .run-summary {
