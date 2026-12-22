@@ -9,17 +9,19 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.ssafy.hotelpms.TestcontainersConfiguration;
 import com.ssafy.hotelpms.common.auth.domain.Role;
+import com.ssafy.hotelpms.common.exception.CustomException;
 import com.ssafy.hotelpms.contract.reservation.ReservationQueryContract;
+import com.ssafy.hotelpms.operations.exception.OperationsErrorCode;
 import com.ssafy.hotelpms.operations.nightaudit.domain.ClosingFailedException;
 import com.ssafy.hotelpms.operations.nightaudit.domain.ClosingReservations;
 import com.ssafy.hotelpms.operations.nightaudit.domain.ClosingResult.NoShow;
 import com.ssafy.hotelpms.operations.nightaudit.domain.ClosingResult.PostingError;
 import com.ssafy.hotelpms.operations.nightaudit.domain.ClosingResult.ReconcileWarning;
 import com.ssafy.hotelpms.operations.nightaudit.domain.ClosingResult.ReconcileWarning.Kind;
+import com.ssafy.hotelpms.operations.nightaudit.service.HousekeepingStep;
 import com.ssafy.hotelpms.operations.nightaudit.service.NoShowStep;
 import com.ssafy.hotelpms.operations.nightaudit.service.ReconcileStep;
 import com.ssafy.hotelpms.operations.nightaudit.service.RoomChargeStep;
-import com.ssafy.hotelpms.operations.nightaudit.service.StayoverStep;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -48,7 +50,7 @@ class NightAuditStepsTest {
     RoomChargeStep roomChargeStep;
 
     @Autowired
-    StayoverStep stayoverStep;
+    HousekeepingStep housekeepingStep;
 
     @Autowired
     ReconcileStep reconcileStep;
@@ -153,7 +155,7 @@ class NightAuditStepsTest {
         data.room("7103", STD);
 
         inClosing(closing -> {
-            stayoverStep.apply(closing);
+            housekeepingStep.apply(closing);
             return null;
         });
 
@@ -178,12 +180,54 @@ class NightAuditStepsTest {
         data.assign(reservationId, after, "2026-12-04", "2026-12-06");
 
         inClosing(closing -> {
-            stayoverStep.apply(closing);
+            housekeepingStep.apply(closing);
             return null;
         });
 
         assertThat(jdbcTemplate.queryForList("SELECT room_id FROM housekeeping_task", Long.class))
                 .containsExactly(after);
+    }
+
+    @Test
+    @DisplayName("퇴실 정비: 시작 전이고 호실이 DIRTY면 새 영업일 미배정 작업으로 다시 만들고 옛 작업은 그대로 둠")
+    void checkout_carriesOver() {
+        long assigned = dirtyRoom("7101");
+        data.housekeepingTask(assigned, "CHECKOUT", "ASSIGNED");
+        long unassigned = dirtyRoom("7102");
+        data.housekeepingTask(unassigned, "CHECKOUT", "UNASSIGNED");
+        data.housekeepingTask(data.room("7103", STD), "CHECKOUT", "UNASSIGNED");
+        data.housekeepingTask(dirtyRoom("7104"), "CHECKOUT", "SKIPPED");
+        long occupied = dirtyRoom("7105");
+        data.housekeepingTask(occupied, "CHECKOUT", "ASSIGNED");
+        data.inHouse("연박", occupied, "2026-12-04", "2026-12-06");
+
+        inClosing(closing -> {
+            housekeepingStep.apply(closing);
+            return null;
+        });
+
+        assertThat(jdbcTemplate.queryForList("""
+                SELECT room_id, task_type || ' ' || status AS task FROM housekeeping_task
+                WHERE business_date = '2026-12-05' ORDER BY room_id
+                """)).containsExactly(
+                Map.of("room_id", assigned, "task", "CHECKOUT UNASSIGNED"),
+                Map.of("room_id", unassigned, "task", "CHECKOUT UNASSIGNED"),
+                Map.of("room_id", occupied, "task", "STAYOVER UNASSIGNED"));
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT status FROM housekeeping_task WHERE room_id = ? AND business_date = '2026-12-04'
+                """, String.class, assigned)).isEqualTo("ASSIGNED");
+    }
+
+    @Test
+    @DisplayName("퇴실 정비: 진행 중인 청소가 있으면 O066으로 멈춤")
+    void housekeeping_rejectsInProgress() {
+        data.housekeepingTask(data.room("7101", STD), "CHECKOUT", "IN_PROGRESS");
+
+        assertThatThrownBy(() -> inClosing(closing -> {
+            housekeepingStep.apply(closing);
+            return null;
+        })).isInstanceOfSatisfying(CustomException.class, e ->
+                assertThat(e.getErrorCode()).isEqualTo(OperationsErrorCode.NA_PRECHECK_CHANGED));
     }
 
     @Test
@@ -204,6 +248,12 @@ class NightAuditStepsTest {
         assertThat(reconcileStep.check(TODAY)).containsExactlyInAnyOrder(
                 new ReconcileWarning(Kind.SOLD_COUNT, "STD", TODAY.plusDays(1), 1, 2),
                 new ReconcileWarning(Kind.OUT_OF_ORDER_COUNT, "DLX", TODAY.plusDays(2), 1, 0));
+    }
+
+    private long dirtyRoom(String roomNo) {
+        long roomId = data.room(roomNo, STD);
+        jdbcTemplate.update("UPDATE room SET hk_status = 'DIRTY' WHERE id = ?", roomId);
+        return roomId;
     }
 
     private <T> T inClosing(Function<ClosingReservations, T> step) {
