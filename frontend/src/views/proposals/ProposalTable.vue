@@ -71,7 +71,7 @@ function rowClass(row) {
     </Column>
 
     <template v-if="kind === 'ROOM_ASSIGN'">
-      <Column header="예약">
+      <Column header="예약" class="col-guest">
         <template #body="{ data }">
           <div class="cell-main">{{ data.detail.guestName ?? EMPTY }}</div>
           <div class="cell-sub tabular-nums">
@@ -79,14 +79,14 @@ function rowClass(row) {
           </div>
         </template>
       </Column>
-      <Column header="요청">
+      <Column header="요청" class="col-request">
         <template #body="{ data }">
           <span :class="['cell-request', { 'is-empty': !data.detail.specialRequest }]">
             {{ data.detail.specialRequest ?? '요청 없음' }}
           </span>
         </template>
       </Column>
-      <Column header="제안 호실">
+      <Column header="제안 호실" class="col-room">
         <template #body="{ data }">
           <div class="cell-main tabular-nums">
             {{ roomText(data.detail.approvedRoomNo ?? data.detail.roomNo) }}
@@ -95,7 +95,7 @@ function rowClass(row) {
           <div class="cell-sub tabular-nums">{{ alternativesText(data.detail) }}</div>
         </template>
       </Column>
-      <Column header="확인">
+      <Column header="확인" class="col-check-result">
         <template #body="{ data }">
           <StatusBadge type="proposalCheck" :code="data.detail.check" />
         </template>
@@ -103,17 +103,17 @@ function rowClass(row) {
     </template>
 
     <template v-else-if="kind === 'HK_ASSIGN'">
-      <Column header="호실">
+      <Column header="호실" class="col-room">
         <template #body="{ data }">
           <span class="cell-main tabular-nums">{{ roomText(data.detail.roomNo) }}</span>
         </template>
       </Column>
-      <Column header="작업 종류">
+      <Column header="작업 종류" class="col-room">
         <template #body="{ data }">
           <StatusBadge type="housekeepingTaskType" :code="data.detail.taskType" />
         </template>
       </Column>
-      <Column header="제안 담당자">
+      <Column header="제안 담당자" class="col-guest">
         <template #body="{ data }">
           {{ data.detail.approvedAssigneeName ?? data.detail.assigneeName ?? EMPTY }}
           <span v-if="data.modified" class="cell-modified">수정함</span>
@@ -125,12 +125,12 @@ function rowClass(row) {
     </template>
 
     <template v-else-if="kind === 'OUT_OF_ORDER'">
-      <Column header="호실">
+      <Column header="호실" class="col-room">
         <template #body="{ data }">
           <span class="cell-main tabular-nums">{{ roomText(data.detail.roomNo) }}</span>
         </template>
       </Column>
-      <Column header="기간">
+      <Column header="기간" class="col-guest">
         <template #body="{ data }">
           <span class="tabular-nums">{{ periodText(data.detail.startDate, data.detail.endDate) }}</span>
         </template>
@@ -138,19 +138,19 @@ function rowClass(row) {
       <Column header="영향 예약" class="col-number">
         <template #body="{ data }">{{ data.detail.affectedCount }}건</template>
       </Column>
-      <Column header="요청한 사람">
+      <Column header="요청한 사람" class="col-guest">
         <template #body="{ data }">{{ data.requestedByName ?? EMPTY }} (비서)</template>
       </Column>
     </template>
 
     <template v-else-if="kind === 'ROOM_MOVE'">
-      <Column header="예약">
+      <Column header="예약" class="col-guest">
         <template #body="{ data }">
           <div class="cell-main">{{ data.detail.guestName ?? EMPTY }}</div>
           <div class="cell-sub tabular-nums">{{ data.detail.reservationNo }}</div>
         </template>
       </Column>
-      <Column header="지금 호실 → 제안 호실">
+      <Column header="지금 호실 → 제안 호실" class="col-guest">
         <template #body="{ data }">
           <span class="tabular-nums">
             {{ roomText(data.detail.fromRoomNo) }} →
@@ -164,7 +164,7 @@ function rowClass(row) {
       </Column>
     </template>
 
-    <Column header="이유">
+    <Column header="이유" class="col-reason">
       <template #body="{ data }">
         <div v-if="!data.selectable" class="cell-failed">
           <StatusBadge type="aiProposal" :code="data.status" />
@@ -177,36 +177,67 @@ function rowClass(row) {
 </template>
 
 <style scoped>
+.proposal-table :deep(table) {
+  table-layout: fixed;
+}
+
 .proposal-table :deep(tbody tr) {
+  height: 50px;
   cursor: pointer;
 }
 
 .proposal-table :deep(tbody tr.is-active) {
-  background: var(--p-pms-line-row);
+  background: var(--p-pms-subtle);
 }
 
-.proposal-table :deep(th) {
+.proposal-table :deep(tbody tr.is-active td:first-child) {
+  box-shadow: inset 3px 0 0 var(--p-primary-color);
+}
+
+.proposal-table :deep(th),
+.proposal-table :deep(td) {
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .proposal-table :deep(.col-check) {
-  width: 40px;
+  width: 44px;
+}
+
+.proposal-table :deep(.col-guest) {
+  width: 160px;
+}
+
+.proposal-table :deep(.col-room) {
+  width: 116px;
+}
+
+.proposal-table :deep(.col-check-result) {
+  width: 84px;
 }
 
 .proposal-table :deep(.col-number) {
+  width: 96px;
   text-align: right;
 }
 
 .cell-main {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 14px;
+  font-weight: 500;
   color: var(--p-pms-strong);
 }
 
-.cell-main,
-.cell-sub {
-  white-space: nowrap;
+.col-room .cell-main {
+  font-size: 15px;
+  font-weight: 600;
 }
 
 .cell-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 12px;
   color: var(--p-pms-muted);
 }
@@ -220,9 +251,15 @@ function rowClass(row) {
   color: var(--p-pms-muted);
 }
 
+.cell-reason {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .cell-modified {
   margin-left: 6px;
   font-size: 12px;
+  font-weight: 400;
   color: var(--p-pms-muted);
 }
 
