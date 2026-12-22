@@ -12,6 +12,7 @@ public class Prompts {
 
     private final String roomPreference = read("room-preference");
     private final String roomReason = read("room-reason");
+    private final String hkMemo = read("hk-memo");
     private final String assistant = read("assistant");
 
     public String roomPreference() {
@@ -20,6 +21,10 @@ public class Prompts {
 
     public String roomReason() {
         return roomReason;
+    }
+
+    public String hkMemo() {
+        return hkMemo;
     }
 
     public String assistant(Map<String, Object> values) {

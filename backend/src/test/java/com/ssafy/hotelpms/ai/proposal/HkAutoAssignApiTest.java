@@ -2,6 +2,9 @@ package com.ssafy.hotelpms.ai.proposal;
 
 import static com.ssafy.hotelpms.ai.proposal.ProposalTestData.STD;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -16,6 +19,12 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.ai.chat.messages.AssistantMessage;
+import org.springframework.ai.chat.model.ChatModel;
+import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.chat.model.Generation;
+import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -23,12 +32,15 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
+@TestPropertySource(properties = "spring.ai.openai.api-key=test-key")
 class HkAutoAssignApiTest {
 
     @Autowired
@@ -36,6 +48,9 @@ class HkAutoAssignApiTest {
 
     @Autowired
     JdbcTemplate jdbcTemplate;
+
+    @MockitoBean
+    ChatModel chatModel;
 
     ProposalTestData data;
     MockHttpSession admin;
@@ -49,6 +64,7 @@ class HkAutoAssignApiTest {
     void setUp() {
         data = new ProposalTestData(jdbcTemplate);
         data.resetBase();
+        when(chatModel.call(any(Prompt.class))).thenThrow(new IllegalStateException("GMS unavailable"));
         admin = data.login("proposal-admin", Role.ADMIN);
         adminId = data.user("proposal-admin", Role.ADMIN);
         hk1 = data.user("proposal-hk1", Role.HOUSEKEEPING);
@@ -223,6 +239,37 @@ class HkAutoAssignApiTest {
                 SELECT count(*) FROM ai_proposal p JOIN housekeeping_task t ON t.ai_proposal_id = p.id
                 WHERE (p.payload ->> 'seq')::int = t.seq AND (p.payload ->> 'assigneeId')::bigint = t.assignee_id
                 """, Integer.class)).isEqualTo(4);
+    }
+
+    @Test
+    @DisplayName("메모 요약은 payload와 이유에 남고, 연락처는 가려서 보낸다")
+    void summarizesMemo() throws Exception {
+        long task = task("6101", "DIRTY", "CHECKOUT", "UNASSIGNED", null, null);
+        jdbcTemplate.update("UPDATE room SET memo = '어린이 침대 필요, 010-1234-5678' WHERE room_no = '6101'");
+        ArgumentCaptor<Prompt> prompt = ArgumentCaptor.forClass(Prompt.class);
+        doReturn(new ChatResponse(List.of(new Generation(new AssistantMessage("""
+                {"items": [{"taskId": %d, "summary": "어린이 침대 준비", "reason": "퇴실 정비, 어린이 침대 준비"}]}
+                """.formatted(task)))))).when(chatModel).call(prompt.capture());
+
+        run().andExpect(status().isOk()).andExpect(jsonPath("$.data.memoSummarized").value(true));
+
+        assertThat(JsonPath.<String>read(payload(task), "$.memoSummary")).isEqualTo("어린이 침대 준비");
+        assertThat(reason(task)).isEqualTo("퇴실 정비, 어린이 침대 준비");
+        assertThat(prompt.getValue().getContents()).contains("어린이 침대 필요, [연락처]").doesNotContain("1234");
+    }
+
+    @Test
+    @DisplayName("LLM이 실패해도 규칙 결과로 제안하고 memoSummarized는 false(UC-23 4e)")
+    void llmFailure() throws Exception {
+        long task = task("6101", "DIRTY", "CHECKOUT", "UNASSIGNED", null, null);
+        jdbcTemplate.update("UPDATE room SET memo = '창문 확인' WHERE room_no = '6101'");
+
+        run().andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.createdCount").value(1))
+                .andExpect(jsonPath("$.data.memoSummarized").value(false));
+
+        assertThat(JsonPath.<String>read(payload(task), "$.memoSummary")).isNull();
+        assertThat(reason(task)).isEqualTo("퇴실 정비, 작업 수 맞춤");
     }
 
     @Test

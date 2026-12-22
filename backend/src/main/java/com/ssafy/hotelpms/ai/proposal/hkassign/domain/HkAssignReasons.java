@@ -21,9 +21,17 @@ public final class HkAssignReasons {
         if (!job.isArrival()) {
             return job.taskType() == HousekeepingTaskType.CHECKOUT ? "퇴실 정비" : "연박 정비";
         }
-        ZonedDateTime arrivalAt = job.priority().arrivalAt().atZoneSameInstant(StayTimes.SEOUL);
-        String time = (arrivalAt.getHour() < EARLY_MORNING_END_HOUR ? "새벽 " : "") + TIME.format(arrivalAt);
-        return time + " 도착 예정" + (job.priority().earlyCheckInRequested() ? "(얼리 체크인)" : "");
+        boolean isEarlyMorning = arrivalAt(job).getHour() < EARLY_MORNING_END_HOUR;
+        return (isEarlyMorning ? "새벽 " : "") + arrivalTime(job) + " 도착 예정"
+                + (job.priority().earlyCheckInRequested() ? "(얼리 체크인)" : "");
+    }
+
+    public static String arrivalTime(CleaningJob job) {
+        return TIME.format(arrivalAt(job));
+    }
+
+    private static ZonedDateTime arrivalAt(CleaningJob job) {
+        return job.priority().arrivalAt().atZoneSameInstant(StayTimes.SEOUL);
     }
 
     private static String grouping(HkAssignment assignment) {

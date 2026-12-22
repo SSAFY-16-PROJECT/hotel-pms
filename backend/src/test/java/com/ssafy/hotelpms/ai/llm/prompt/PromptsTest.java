@@ -17,6 +17,7 @@ class PromptsTest {
         assertThat(prompts.roomPreference()).startsWith("너는 호텔 객실 배정을 돕는다.").contains("HIGH_FLOOR")
                 .doesNotContain("\r");
         assertThat(prompts.roomReason()).startsWith("너는 호텔 프런트 관리자에게").doesNotContain("\r");
+        assertThat(prompts.hkMemo()).startsWith("너는 호텔 청소 관리자에게").doesNotContain("\r");
     }
 
     @Test
