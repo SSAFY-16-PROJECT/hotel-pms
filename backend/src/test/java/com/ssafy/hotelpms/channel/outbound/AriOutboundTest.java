@@ -151,6 +151,20 @@ class AriOutboundTest {
     }
 
     @Test
+    @DisplayName("이미 마감한 날짜는 판매 중지로 보낸다")
+    void closedBusinessDateIsSentAsStopSell() {
+        jdbcTemplate.update("UPDATE hotel_setting SET current_business_date = ?", D5);
+        inventoryRepository.addSold(typeId, List.of(D4, D5), 1);
+
+        ariSendService.sendDue();
+
+        assertThat(OTA.received()).extracting(received -> {
+            JsonNode item = jsonMapper.readTree(received.body()).path("items").get(0);
+            return item.path("stayDate").asString() + " " + item.path("stopSell").asBoolean();
+        }).containsExactlyInAnyOrder("2026-12-04 true", "2026-12-05 false");
+    }
+
+    @Test
     @DisplayName("연결된 상품을 한 메시지에 담아 서명해서 보낸다. 남은 수는 허용치를 더한 값이다")
     void sendsCurrentValues() {
         jdbcTemplate.update("UPDATE channel_mapping SET status = 'CLOSED' WHERE ota_product_code = 'HSD-T94-NR'");
