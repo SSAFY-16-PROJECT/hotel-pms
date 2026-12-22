@@ -118,7 +118,12 @@ async function save() {
   } catch (error) {
     handle(error)
     if (error.response?.status === 409) {
+      const version = guest.value.version
       await load()
+      if (guest.value.version !== version) {
+        form.value = toForm(guest.value)
+        resetContact()
+      }
     }
   } finally {
     saving.value = false
