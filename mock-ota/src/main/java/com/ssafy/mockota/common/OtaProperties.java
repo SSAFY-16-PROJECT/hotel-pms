@@ -1,7 +1,6 @@
 package com.ssafy.mockota.common;
 
 import java.math.BigDecimal;
-import java.util.Map;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties("ota")
@@ -10,8 +9,7 @@ public record OtaProperties(
         Pms pms,
         Hotel hotel,
         BigDecimal commissionRate,
-        Guest guest,
-        Map<String, Long> fallbackRates) {
+        Guest guest) {
 
     public record Pms(String signingKey) {
     }

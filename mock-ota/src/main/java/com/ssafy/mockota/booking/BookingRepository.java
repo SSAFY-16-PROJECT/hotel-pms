@@ -53,16 +53,17 @@ public class BookingRepository {
         return ranges;
     }
 
-    public Map<LocalDate, Long> lockAriRates(String productCode, LocalDate from, LocalDate to) {
-        Map<LocalDate, Long> rates = new LinkedHashMap<>();
+    public Map<LocalDate, AriRow> lockAri(String productCode, LocalDate from, LocalDate to) {
+        Map<LocalDate, AriRow> rows = new LinkedHashMap<>();
         jdbc.query("""
-                SELECT stay_date, rate FROM ari
+                SELECT stay_date, available, rate, stop_sell, min_stay FROM ari
                 WHERE product_code = ? AND stay_date >= ? AND stay_date < ?
                 ORDER BY stay_date FOR UPDATE
                 """, rs -> {
-            rates.put(rs.getObject("stay_date", LocalDate.class), rs.getLong("rate"));
+            rows.put(rs.getObject("stay_date", LocalDate.class), new AriRow(rs.getInt("available"),
+                    rs.getLong("rate"), rs.getBoolean("stop_sell"), rs.getInt("min_stay")));
         }, productCode, from, to);
-        return rates;
+        return rows;
     }
 
     public void takeAri(String productCode, LocalDate from, LocalDate to) {
@@ -171,6 +172,13 @@ public class BookingRepository {
                 rs.getString("cancel_reason"));
     }
 
+    public record AriRow(int available, long rate, boolean stopSell, int minStay) {
+
+        public boolean open() {
+            return !stopSell && available >= 1;
+        }
+    }
+
     public record ProductRow(
             String code,
             String name,
@@ -178,15 +186,6 @@ public class BookingRepository {
             String cancelPolicy,
             Integer freeCancelDays,
             boolean active) {
-
-        public String roomTypeCode() {
-            String[] parts = code.split("-");
-            return parts.length == 3 ? parts[1] : "";
-        }
-
-        public boolean nonRefundable() {
-            return "NON_REFUNDABLE".equals(cancelPolicy);
-        }
     }
 
     public record NewBooking(

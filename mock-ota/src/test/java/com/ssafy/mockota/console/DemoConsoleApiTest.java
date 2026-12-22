@@ -77,6 +77,10 @@ class DemoConsoleApiTest {
                 ('HSD-DLX-NR', '호텔 싸피 디럭스 · 환불 불가', 4, 'NON_REFUNDABLE', NULL, true),
                 ('HSD-STE-NR', '호텔 싸피 스위트 · 환불 불가', 4, 'NON_REFUNDABLE', NULL, false)
                 """);
+        for (int i = 0; i < 3; i++) {
+            putAri("HSD-STD-FLEX", CHECK_IN.plusDays(i), 5, 120000, false, 1);
+            putAri("HSD-DLX-NR", CHECK_IN.plusDays(i), 5, 180000, false, 1);
+        }
     }
 
     @Test
@@ -125,21 +129,53 @@ class DemoConsoleApiTest {
     }
 
     @Test
-    @DisplayName("ARI가 있으면 그 요금을 쓰고 남은 수를 1 줄인다. 없으면 기본 요금, 환불 불가는 0.9배")
-    void ratesFromAriOrFallback() throws Exception {
-        jdbc.update("""
-                INSERT INTO ari (product_code, stay_date, available, rate, stop_sell, min_stay, last_seq)
-                VALUES ('HSD-STD-FLEX', ?, 3, 99000, false, 1, 1)
-                """, CHECK_IN);
+    @DisplayName("날짜마다 받은 요금을 쓰고 그 상품의 남은 수만 1 줄인다")
+    void ratesFromAri() throws Exception {
+        putAri("HSD-STD-FLEX", CHECK_IN, 3, 99000, false, 1);
         JsonNode flex = data(book(bookingBody("HSD-STD-FLEX", 2)).andReturn().getResponse().getContentAsString());
         assertThat(flex.get("nightlyAmounts").get(0).get("amount").asLong()).isEqualTo(99000);
         assertThat(flex.get("nightlyAmounts").get(1).get("amount").asLong()).isEqualTo(120000);
-        assertThat(jdbc.queryForObject("SELECT available FROM ari WHERE stay_date = ?", Integer.class, CHECK_IN))
-                .isEqualTo(2);
+        assertThat(flex.get("commissionAmount").asLong()).isEqualTo(32850);
+        assertThat(available("HSD-STD-FLEX", CHECK_IN)).isEqualTo(2);
+        assertThat(available("HSD-STD-FLEX", CHECK_IN.plusDays(1))).isEqualTo(4);
+        assertThat(available("HSD-STD-FLEX", CHECK_IN.plusDays(2))).isEqualTo(5);
+        assertThat(available("HSD-DLX-NR", CHECK_IN)).isEqualTo(5);
+    }
 
-        JsonNode nr = data(book(bookingBody("HSD-DLX-NR", 1)).andReturn().getResponse().getContentAsString());
-        assertThat(nr.get("totalAmount").asLong()).isEqualTo(180000);
-        assertThat(nr.get("commissionAmount").asLong()).isEqualTo(27000);
+    @Test
+    @DisplayName("남은 방 0, 판매 중지, 받은 재고 없는 날이 끼면 마감으로 막고 아무것도 줄이지 않는다")
+    void closedDatesAreRejected() throws Exception {
+        LocalDate second = CHECK_IN.plusDays(1);
+        putAri("HSD-STD-FLEX", second, 0, 120000, false, 1);
+        book(bookingBody("HSD-STD-FLEX", 2)).andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("L001"))
+                .andExpect(jsonPath("$.data.dates.length()").value(1))
+                .andExpect(jsonPath("$.data.dates[0]").value(second.toString()));
+
+        putAri("HSD-STD-FLEX", second, 5, 120000, true, 1);
+        book(bookingBody("HSD-STD-FLEX", 2)).andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("L001"));
+
+        jdbc.update("DELETE FROM ari WHERE product_code = 'HSD-STD-FLEX' AND stay_date = ?", second);
+        book(bookingBody("HSD-STD-FLEX", 2)).andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("L001"));
+
+        assertThat(available("HSD-STD-FLEX", CHECK_IN)).isEqualTo(5);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM booking", Integer.class)).isZero();
+    }
+
+    @Test
+    @DisplayName("최소 숙박은 도착일 값으로만 본다")
+    void minStayOfArrivalDate() throws Exception {
+        putAri("HSD-STD-FLEX", CHECK_IN, 5, 120000, false, 2);
+        book(bookingBody("HSD-STD-FLEX", 1)).andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("L003"))
+                .andExpect(jsonPath("$.message").value("2박 이상 예약할 수 있어요"))
+                .andExpect(jsonPath("$.data.minStay").value(2));
+
+        putAri("HSD-STD-FLEX", CHECK_IN, 5, 120000, false, 1);
+        putAri("HSD-STD-FLEX", CHECK_IN.plusDays(1), 5, 120000, false, 3);
+        book(bookingBody("HSD-STD-FLEX", 2)).andExpect(status().isOk());
     }
 
     @Test
@@ -238,10 +274,6 @@ class DemoConsoleApiTest {
     @Test
     @DisplayName("호텔 사정 취소는 버전을 올리고 취소 사유를 실어 보낸다. 옛 버전, 두 번째 취소는 막는다")
     void cancelSendsCancelNotif() throws Exception {
-        jdbc.update("""
-                INSERT INTO ari (product_code, stay_date, available, rate, stop_sell, min_stay, last_seq)
-                VALUES ('HSD-STD-FLEX', ?, 3, 120000, false, 1, 1)
-                """, CHECK_IN);
         String no = data(book(bookingBody("HSD-STD-FLEX", 1)).andReturn().getResponse().getContentAsString())
                 .get("otaReservationNo").asString();
         sender.pollOnce();
@@ -254,7 +286,7 @@ class DemoConsoleApiTest {
                 .andExpect(jsonPath("$.data.revision").value(2))
                 .andExpect(jsonPath("$.data.cancelReason").value("HOTEL_FAULT"))
                 .andExpect(jsonPath("$.data.cancelledAt").isNotEmpty());
-        assertThat(jdbc.queryForObject("SELECT available FROM ari", Integer.class)).isEqualTo(3);
+        assertThat(available("HSD-STD-FLEX", CHECK_IN)).isEqualTo(5);
 
         sender.pollOnce();
         JsonNode payload = jsonMapper.readTree(PMS.received().get(1).body());
@@ -310,6 +342,32 @@ class DemoConsoleApiTest {
     }
 
     @Test
+    @DisplayName("동시 예약이 남은 방보다 많으면 남은 만큼만 되고 나머지는 마감이다")
+    void concurrentBookingsStopAtSoldOut() throws Exception {
+        putAri("HSD-DLX-NR", CHECK_IN, 2, 180000, false, 1);
+        String body = "{\"productCode\":\"HSD-DLX-NR\",\"stayDate\":\"" + CHECK_IN + "\",\"count\":10}";
+
+        mockMvc.perform(post("/api/console/concurrent-bookings")
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.requested").value(10))
+                .andExpect(jsonPath("$.data.created").value(2))
+                .andExpect(jsonPath("$.data.soldOut").value(8))
+                .andExpect(jsonPath("$.data.results.length()").value(10))
+                .andExpect(jsonPath("$.data.results[9].otaReservationNo").isEmpty())
+                .andExpect(jsonPath("$.data.results[9].resultLabel").value("예약 마감"));
+        assertThat(PMS.received()).hasSize(2);
+        assertThat(available("HSD-DLX-NR", CHECK_IN)).isZero();
+
+        mockMvc.perform(post("/api/console/concurrent-bookings")
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.created").value(0))
+                .andExpect(jsonPath("$.data.soldOut").value(10));
+        assertThat(PMS.received()).hasSize(2);
+    }
+
+    @Test
     @DisplayName("콘솔 설정과 상품 목록")
     void settingsAndProducts() throws Exception {
         mockMvc.perform(get("/api/console/settings"))
@@ -321,6 +379,22 @@ class DemoConsoleApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.length()").value(3))
                 .andExpect(jsonPath("$.data[?(@.productCode == 'HSD-STE-NR')].status").value("INACTIVE"));
+    }
+
+    private void putAri(String productCode, LocalDate stayDate, int available, long rate, boolean stopSell,
+                        int minStay) {
+        jdbc.update("""
+                INSERT INTO ari (product_code, stay_date, available, rate, stop_sell, min_stay, last_seq)
+                VALUES (?, ?, ?, ?, ?, ?, 1)
+                ON CONFLICT (product_code, stay_date) DO UPDATE
+                SET available = EXCLUDED.available, rate = EXCLUDED.rate, stop_sell = EXCLUDED.stop_sell,
+                    min_stay = EXCLUDED.min_stay
+                """, productCode, stayDate, available, rate, stopSell, minStay);
+    }
+
+    private int available(String productCode, LocalDate stayDate) {
+        return jdbc.queryForObject("SELECT available FROM ari WHERE product_code = ? AND stay_date = ?",
+                Integer.class, productCode, stayDate);
     }
 
     private ResultActions book(Map<String, Object> body) throws Exception {

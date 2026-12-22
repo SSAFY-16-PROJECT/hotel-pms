@@ -1,5 +1,6 @@
 package com.ssafy.mockota.console;
 
+import com.ssafy.mockota.ari.AriRepository.ProductAri;
 import com.ssafy.mockota.common.ApiResponse;
 import com.ssafy.mockota.console.ConsoleResponses.MessageDetail;
 import com.ssafy.mockota.console.ConsoleResponses.Page;
@@ -40,6 +41,11 @@ public class ConsoleController {
     @GetMapping("/products")
     public ApiResponse<List<Product>> products() {
         return ApiResponse.ok(consoleService.products());
+    }
+
+    @GetMapping("/ari")
+    public ApiResponse<List<ProductAri>> ari(@RequestParam(required = false) LocalDate stayDate) {
+        return ApiResponse.ok(consoleService.ari(stayDate));
     }
 
     @GetMapping("/messages")

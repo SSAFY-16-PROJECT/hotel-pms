@@ -1,5 +1,7 @@
 package com.ssafy.mockota.console;
 
+import com.ssafy.mockota.ari.AriRepository;
+import com.ssafy.mockota.ari.AriRepository.ProductAri;
 import com.ssafy.mockota.booking.BookingCreateRequest;
 import com.ssafy.mockota.booking.BookingRepository;
 import com.ssafy.mockota.booking.BookingService;
@@ -19,8 +21,10 @@ import com.ssafy.mockota.notif.OutboundSender;
 import com.ssafy.mockota.notif.SendLogResponse;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
@@ -37,15 +41,18 @@ public class ConsoleService {
 
     private final BookingService bookingService;
     private final BookingRepository bookings;
+    private final AriRepository ariRepository;
     private final OutboundRepository outbound;
     private final OutboundSender sender;
     private final OtaProperties properties;
     private final JsonMapper jsonMapper;
 
-    public ConsoleService(BookingService bookingService, BookingRepository bookings, OutboundRepository outbound,
+    public ConsoleService(BookingService bookingService, BookingRepository bookings,
+                          AriRepository ariRepository, OutboundRepository outbound,
                           OutboundSender sender, OtaProperties properties, JsonMapper jsonMapper) {
         this.bookingService = bookingService;
         this.bookings = bookings;
+        this.ariRepository = ariRepository;
         this.outbound = outbound;
         this.sender = sender;
         this.properties = properties;
@@ -65,6 +72,10 @@ public class ConsoleService {
                     p.active(), p.active() ? "ON_SALE" : "INACTIVE",
                     range == null ? null : range[0], range == null ? null : range[1]);
         }).toList();
+    }
+
+    public List<ProductAri> ari(LocalDate stayDate) {
+        return ariRepository.findByDate(stayDate == null ? SeoulClock.today() : stayDate);
     }
 
     public Page<SendLogResponse> messages(LocalDate date, String otaReservationNo, int page, int size) {
@@ -95,7 +106,7 @@ public class ConsoleService {
         sender.requireSigningKey();
         List<Created> created = new ArrayList<>();
         for (int n = 1; n <= request.count(); n++) {
-            created.add(bookingService.create(new BookingCreateRequest(
+            createIfOpen(new BookingCreateRequest(
                     request.productCode(),
                     request.stayDate(),
                     request.stayDate().plusDays(1),
@@ -107,11 +118,32 @@ public class ConsoleService {
                     true,
                     null,
                     null,
-                    null), false));
+                    null)).ifPresent(created::add);
+        }
+        int soldOut = request.count() - created.size();
+        List<ConcurrentBookingResponse.Result> results = new ArrayList<>(sendTogether(created));
+        results.addAll(Collections.nCopies(soldOut,
+                new ConcurrentBookingResponse.Result(null, null, null, "예약 마감")));
+        return new ConcurrentBookingResponse(request.count(), created.size(), soldOut, results);
+    }
+
+    private Optional<Created> createIfOpen(BookingCreateRequest request) {
+        try {
+            return Optional.of(bookingService.create(request, false));
+        } catch (OtaException e) {
+            if (BookingService.SOLD_OUT.equals(e.getCode())) {
+                return Optional.empty();
+            }
+            throw e;
+        }
+    }
+
+    private List<ConcurrentBookingResponse.Result> sendTogether(List<Created> created) {
+        if (created.isEmpty()) {
+            return List.of();
         }
 
         CountDownLatch start = new CountDownLatch(1);
-        List<ConcurrentBookingResponse.Result> results;
         try (ExecutorService pool = Executors.newFixedThreadPool(created.size())) {
             List<CompletableFuture<ConcurrentBookingResponse.Result>> futures = created.stream()
                     .map(c -> CompletableFuture.supplyAsync(() -> {
@@ -122,9 +154,8 @@ public class ConsoleService {
                     }, pool))
                     .toList();
             start.countDown();
-            results = futures.stream().map(CompletableFuture::join).toList();
+            return futures.stream().map(CompletableFuture::join).toList();
         }
-        return new ConcurrentBookingResponse(request.count(), created.size(), 0, results);
     }
 
     private JsonNode parse(LogRow row) {
