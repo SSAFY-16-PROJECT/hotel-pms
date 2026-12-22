@@ -55,14 +55,18 @@ const canSave = computed(
     reason.value.trim() !== '',
 )
 
-watch(visible, (open) => {
-  if (!open) {
-    return
-  }
-  clear()
-  reason.value = ''
-  selectPayment(payments.value[0]?.itemId ?? null)
-})
+watch(
+  visible,
+  (open) => {
+    if (!open) {
+      return
+    }
+    clear()
+    reason.value = ''
+    selectPayment(payments.value[0]?.itemId ?? null)
+  },
+  { immediate: true },
+)
 
 function paymentLabel(item) {
   const refunded = item.refundedAmount > 0 ? ` · 환불 가능 ${formatMoney(item.refundable)}` : ''
