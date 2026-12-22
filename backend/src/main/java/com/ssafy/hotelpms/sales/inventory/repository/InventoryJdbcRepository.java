@@ -1,5 +1,6 @@
 package com.ssafy.hotelpms.sales.inventory.repository;
 
+import com.ssafy.hotelpms.channel.outbound.repository.OutboxJdbcRepository;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
@@ -17,6 +18,7 @@ public class InventoryJdbcRepository {
 
     private final JdbcTemplate jdbcTemplate;
     private final NamedParameterJdbcTemplate namedJdbcTemplate;
+    private final OutboxJdbcRepository outboxJdbcRepository;
 
     public Map<Long, Integer> findRoomCounts(LocalDate stayDate) {
         return jdbcTemplate.query(
@@ -86,6 +88,7 @@ public class InventoryJdbcRepository {
                 """, new MapSqlParameterSource("roomTypeId", roomTypeId)
                 .addValue("dates", dates)
                 .addValue("count", count));
+        outboxJdbcRepository.markAri(roomTypeId, dates);
     }
 
     public List<InventoryRow> lockRowsFrom(long roomTypeId, LocalDate from) {
@@ -110,6 +113,7 @@ public class InventoryJdbcRepository {
                 UPDATE inventory SET room_count = room_count + ?, updated_at = now()
                 WHERE room_type_id = ? AND stay_date >= ?
                 """, delta, roomTypeId, from);
+        outboxJdbcRepository.markAriFrom(roomTypeId, from);
     }
 
     public void addOutOfOrder(long roomTypeId, LocalDate from, LocalDate to, int delta) {
@@ -118,6 +122,7 @@ public class InventoryJdbcRepository {
                 SET out_of_order_count = GREATEST(out_of_order_count + ?, 0), updated_at = now()
                 WHERE room_type_id = ? AND stay_date BETWEEN ? AND ?
                 """, delta, roomTypeId, from, to);
+        outboxJdbcRepository.markAriBetween(roomTypeId, from, to);
     }
 
     public void updateStopSell(long roomTypeId, Collection<LocalDate> dates, boolean stopSell) {
@@ -138,6 +143,7 @@ public class InventoryJdbcRepository {
                 """, new MapSqlParameterSource("roomTypeId", roomTypeId)
                 .addValue("dates", dates)
                 .addValue("value", value));
+        outboxJdbcRepository.markAri(roomTypeId, dates);
     }
 
     public Map<Long, List<InventoryRow>> findRowsByType(LocalDate from, LocalDate to) {

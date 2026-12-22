@@ -5,3 +5,7 @@ spring:
     openai:
       api-key: not-set
       base-url: http://localhost:1/v1
+
+pms:
+  channel:
+    sender-enabled: false

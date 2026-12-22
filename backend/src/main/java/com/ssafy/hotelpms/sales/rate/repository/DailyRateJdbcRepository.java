@@ -1,5 +1,6 @@
 package com.ssafy.hotelpms.sales.rate.repository;
 
+import com.ssafy.hotelpms.channel.outbound.repository.OutboxJdbcRepository;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.HashMap;
@@ -17,6 +18,7 @@ public class DailyRateJdbcRepository {
 
     private final JdbcTemplate jdbcTemplate;
     private final NamedParameterJdbcTemplate namedJdbcTemplate;
+    private final OutboxJdbcRepository outboxJdbcRepository;
 
     public int createRates(long roomTypeId, long ratePlanId, LocalDate from, LocalDate to, long amount) {
         return jdbcTemplate.update("""
@@ -81,6 +83,7 @@ public class DailyRateJdbcRepository {
                     ps.setLong(4, row.ratePlanId());
                     ps.setObject(5, row.date());
                 });
+        outboxJdbcRepository.markAri(roomTypeId, rows.stream().map(RateRow::date).distinct().toList());
     }
 
     private List<RateRow> findRates(long roomTypeId, Collection<Long> ratePlanIds, Collection<LocalDate> dates,

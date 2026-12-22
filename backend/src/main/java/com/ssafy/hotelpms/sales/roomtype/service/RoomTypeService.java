@@ -1,5 +1,6 @@
 package com.ssafy.hotelpms.sales.roomtype.service;
 
+import com.ssafy.hotelpms.channel.outbound.repository.OutboxJdbcRepository;
 import com.ssafy.hotelpms.common.audit.domain.AuditAction;
 import com.ssafy.hotelpms.common.audit.dto.AuditActor;
 import com.ssafy.hotelpms.common.audit.dto.AuditEntry;
@@ -41,6 +42,7 @@ public class RoomTypeService {
     private final RatePlanRepository ratePlanRepository;
     private final InventoryJdbcRepository inventoryJdbcRepository;
     private final DailyRateJdbcRepository dailyRateJdbcRepository;
+    private final OutboxJdbcRepository outboxJdbcRepository;
     private final HotelSettingService hotelSettingService;
     private final AuditLogService auditLogService;
 
@@ -124,6 +126,9 @@ public class RoomTypeService {
         Map<String, Object> after = auditFields(type);
         before.keySet().removeIf(key -> Objects.equals(before.get(key), after.get(key)));
         after.keySet().retainAll(before.keySet());
+        if (before.containsKey("onSale") || before.containsKey("overbookRate")) {
+            outboxJdbcRepository.markAriFrom(roomTypeId, businessDate);
+        }
         if (!before.isEmpty()) {
             auditLogService.record(new AuditEntry(
                     AuditActor.user(actorId), AuditAction.UPDATE, AUDIT_TARGET, roomTypeId, before, after, null));
