@@ -13,7 +13,7 @@ import { useConfirmAction } from '@/common/composables/useConfirmAction'
 import { formatMoney } from '@/common/format'
 import { notifySuccess } from '@/common/notify'
 import { recordRefund } from '@/api/folios'
-import { PAYMENT_METHODS, itemSummary, methodLabel } from './folioLabels'
+import { PAYMENT_METHODS, amountError, itemSummary, methodLabel } from './folioLabels'
 import { isStale } from './folioErrors'
 
 const visible = defineModel('visible', { type: Boolean, default: false })
@@ -45,12 +45,14 @@ const payment = computed(() => payments.value.find((item) => item.itemId === ref
 const maxAmount = computed(() =>
   payment.value ? Math.min(props.folio.maxRefund, payment.value.refundable) : 0,
 )
+const amountMessage = computed(() => amountError(amount.value))
 const overLimit = computed(() => amount.value > maxAmount.value)
 const canSave = computed(
   () =>
     !!payment.value &&
     method.value !== null &&
-    amount.value > 0 &&
+    amount.value !== null &&
+    !amountMessage.value &&
     !overLimit.value &&
     reason.value.trim() !== '',
 )
@@ -161,6 +163,7 @@ async function save() {
       :help="payment ? `최대 ${formatMoney(maxAmount)}` : ''"
       :error="
         fieldErrors.amount ||
+        amountMessage ||
         (overLimit ? `환불할 수 있는 금액은 최대 ${formatMoney(maxAmount)}입니다` : '')
       "
     >
@@ -169,8 +172,8 @@ async function save() {
         input-id="folio-refund-amount"
         locale="ko-KR"
         suffix=" 원"
-        :min="0"
-        :invalid="!!fieldErrors.amount || overLimit"
+        :max-fraction-digits="2"
+        :invalid="!!(fieldErrors.amount || amountMessage) || overLimit"
         fluid
       />
     </FormField>

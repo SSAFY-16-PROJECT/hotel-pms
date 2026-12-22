@@ -113,7 +113,8 @@ class FolioQueryApiTest {
                 .andExpect(jsonPath("$.data.items[4].adjustable").value(false))
                 .andExpect(jsonPath("$.data.items[5].itemId").value(reversal))
                 .andExpect(jsonPath("$.data.items[5].refItemId").value(wrong))
-                .andExpect(jsonPath("$.data.items[5].adjustable").value(false));
+                .andExpect(jsonPath("$.data.items[5].adjustable").value(false))
+                .andExpect(jsonPath("$.data.nightAuditRunning").value(false));
     }
 
     @Test

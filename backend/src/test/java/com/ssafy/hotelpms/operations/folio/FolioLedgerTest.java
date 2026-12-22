@@ -62,11 +62,12 @@ class FolioLedgerTest {
     }
 
     @Test
-    @DisplayName("조정 대상: 부대 매출·위약금·직접 결제·보상, 조정된 항목과 객실료·선결제·환불·되돌리기 제외")
+    @DisplayName("조정 대상: 부대 매출·위약금·직접 결제·보상, 조정된 항목, 환불한 결제, 객실료·선결제·환불·되돌리기 제외")
     void isAdjustable_followsRules() {
         assertThat(ledger.isAdjustable(minibar)).isTrue();
         assertThat(ledger.isAdjustable(compensation)).isTrue();
-        assertThat(ledger.isAdjustable(payment)).isTrue();
+        assertThat(ledger.isAdjustable(payment)).isFalse();
+        assertThat(FolioLedger.of(List.of(payment)).isAdjustable(payment)).isTrue();
         assertThat(ledger.isAdjustable(wrongMinibar)).isFalse();
         assertThat(ledger.isAdjustable(fee)).isFalse();
         assertThat(ledger.isAdjustable(roomCharge)).isFalse();

@@ -60,6 +60,7 @@ public class HousekeepingStep {
         housekeepingTaskRepository.findOpenByBusinessDate(businessDate)
                 .forEach(task -> roomIds.add(task.getRoomId()));
         roomIds.addAll(roomRepository.findActiveIdsByHkStatus(HkStatus.DIRTY));
+        roomIds.addAll(roomRepository.findActiveIdsByHkStatus(HkStatus.CLEANING));
         return roomIds.isEmpty() ? List.of() : roomRepository.findAllByIdForUpdate(roomIds);
     }
 
@@ -75,7 +76,7 @@ public class HousekeepingStep {
                 .map(RoomOutOfOrder::getRoomId)
                 .collect(Collectors.toSet());
         rooms.stream()
-                .filter(room -> room.getHkStatus() == HkStatus.DIRTY)
+                .filter(room -> room.getHkStatus() == HkStatus.DIRTY || room.getHkStatus() == HkStatus.CLEANING)
                 .map(Room::getId)
                 .filter(roomId -> !sleptRoomIds.contains(roomId) && !outOfOrderRoomIds.contains(roomId))
                 .forEach(roomId -> housekeepingTaskRepository.insertCheckoutIfAbsent(roomId, nextDate));

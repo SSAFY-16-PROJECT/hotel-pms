@@ -58,6 +58,19 @@ watch(visible, (open) => {
   }
   clear()
   soldOutDates.value = []
+  fillForm()
+})
+
+watch(
+  () => props.room,
+  (room, before) => {
+    if (visible.value && room && room.version !== before?.version) {
+      fillForm()
+    }
+  },
+)
+
+function fillForm() {
   const room = props.room
   form.value = room
     ? {
@@ -69,7 +82,7 @@ watch(visible, (open) => {
         active: room.active,
       }
     : emptyForm()
-})
+}
 
 function validate() {
   const errors = {}

@@ -12,7 +12,7 @@ import { formatBusinessDate } from '@/common/format'
 import { notifySuccess } from '@/common/notify'
 import { addFolioItem } from '@/api/folios'
 import { useHotelStore } from '@/stores/hotel'
-import { ADD_ITEM_KINDS, COMPENSATION } from './folioLabels'
+import { ADD_ITEM_KINDS, COMPENSATION, amountError } from './folioLabels'
 import { isStale } from './folioErrors'
 
 const visible = defineModel('visible', { type: Boolean, default: false })
@@ -39,10 +39,12 @@ const subtitle = computed(() => {
     .filter(Boolean)
     .join(' · ')
 })
+const amountMessage = computed(() => amountError(amount.value))
 const canSave = computed(
   () =>
     kind.value !== null &&
-    amount.value > 0 &&
+    amount.value !== null &&
+    !amountMessage.value &&
     (!isCompensation.value || description.value.trim() !== ''),
 )
 
@@ -120,15 +122,15 @@ async function save() {
       for-id="folio-item-amount"
       required
       :help="isCompensation ? '양수로 입력하면 잔액에서 뺍니다' : '세금 포함 금액'"
-      :error="fieldErrors.amount"
+      :error="fieldErrors.amount || amountMessage"
     >
       <InputNumber
         v-model="amount"
         input-id="folio-item-amount"
         locale="ko-KR"
         suffix=" 원"
-        :min="0"
-        :invalid="!!fieldErrors.amount"
+        :max-fraction-digits="2"
+        :invalid="!!(fieldErrors.amount || amountMessage)"
         fluid
       />
     </FormField>

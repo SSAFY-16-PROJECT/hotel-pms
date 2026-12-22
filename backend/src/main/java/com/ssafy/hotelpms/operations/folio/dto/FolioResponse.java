@@ -18,5 +18,6 @@ public record FolioResponse(
         Long preauthAmount,
         long preauthUsed,
         FolioSummaryResponse summary,
-        List<FolioItemResponse> items) {
+        List<FolioItemResponse> items,
+        boolean nightAuditRunning) {
 }
