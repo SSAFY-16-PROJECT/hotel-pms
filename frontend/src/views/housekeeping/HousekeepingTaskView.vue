@@ -1,7 +1,7 @@
 <!-- ROM-02 청소 배정 -->
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import Button from 'primevue/button'
 import Checkbox from 'primevue/checkbox'
 import Column from 'primevue/column'
@@ -12,6 +12,7 @@ import Select from 'primevue/select'
 import PageHeader from '@/common/components/PageHeader.vue'
 import StatusBadge from '@/common/components/StatusBadge.vue'
 import { useApiError } from '@/common/composables/useApiError'
+import { useConfirmAction } from '@/common/composables/useConfirmAction'
 import { EMPTY, formatBusinessDate } from '@/common/format'
 import { findStatus } from '@/common/status'
 import { notifySuccess } from '@/common/notify'
@@ -30,6 +31,7 @@ import {
 const route = useRoute()
 const router = useRouter()
 const { banner, handle, clear } = useApiError()
+const { confirmAction } = useConfirmAction()
 
 const result = ref(null)
 const loading = ref(true)
@@ -38,6 +40,7 @@ const saving = ref(false)
 const drafts = ref({})
 const selected = ref([])
 const bulkAssignee = ref(null)
+const datePickerKey = ref(0)
 
 const statusKey = computed(() => route.query.status ?? '')
 const assigneeKey = computed(() => route.query.assignee ?? '')
@@ -77,6 +80,11 @@ const headerText = computed(() => {
   const date = formatBusinessDate(result.value.date)
   return `${date} · 작업 ${result.value.counts.all}, 직원 ${staff.value.length}명`
 })
+const readOnlyText = computed(() =>
+  result.value?.date > result.value?.businessDate
+    ? '아직 오지 않은 영업일 작업은 볼 수만 있습니다'
+    : '지난 영업일 작업은 볼 수만 있습니다',
+)
 const datePicked = computed(() => (result.value ? toDate(result.value.date) : null))
 const maxDate = computed(() => (result.value ? toDate(result.value.businessDate) : null))
 
@@ -161,12 +169,15 @@ function canMove(task, step) {
   return index + step >= 0 && index + step < queue.length
 }
 
-// 같은 담당의 작업끼리 순서를 바꾸고 1부터 다시 매김
 function move(task, step) {
   const queue = queueOf(task)
   const index = queue.findIndex((item) => item.id === task.id)
   ;[queue[index], queue[index + step]] = [queue[index + step], queue[index]]
-  queue.forEach((item, order) => setDraft(item, item.assigneeId, order + 1))
+  const startedSeqs = tasks.value
+    .filter((item) => item.assigneeId === task.assigneeId && !isEditableTask(item))
+    .map((item) => item.seq ?? 0)
+  const start = Math.max(0, ...startedSeqs) + 1
+  queue.forEach((item, order) => setDraft(item, item.assigneeId, start + order))
 }
 
 function toggleAll(checked) {
@@ -180,12 +191,17 @@ function toggle(id, checked) {
 }
 
 function setQuery(changes) {
-  router.replace({ query: { ...route.query, ...changes } })
+  return router.replace({ query: { ...route.query, ...changes } })
 }
 
-function pickDate(value) {
+async function pickDate(value) {
   const iso = value ? toIso(value) : ''
-  setQuery({ date: iso && iso !== result.value?.businessDate ? iso : undefined })
+  const failure = await setQuery({
+    date: iso && iso !== result.value?.businessDate ? iso : undefined,
+  })
+  if (failure) {
+    datePickerKey.value += 1
+  }
 }
 
 function statusText(task) {
@@ -203,6 +219,12 @@ async function load() {
     result.value = await fetchHousekeepingTasks(dateQuery.value ? { date: dateQuery.value } : {})
     drafts.value = {}
     selected.value = []
+  } catch (error) {
+    if (error.response?.status !== 400) {
+      throw error
+    }
+    result.value = null
+    banner.value = { severity: 'warn', text: '날짜가 올바르지 않습니다. 날짜를 다시 고르십시오' }
   } finally {
     loading.value = false
   }
@@ -231,8 +253,38 @@ async function save() {
   }
 }
 
-watch(dateQuery, load)
-onMounted(load)
+function confirmDiscard() {
+  if (changedTasks.value.length === 0 || saving.value) {
+    return true
+  }
+  return confirmAction({
+    header: '이동 확인',
+    message: '저장하지 않은 변경 내용이 사라집니다. 나가시겠습니까?',
+    acceptLabel: '나가기',
+  })
+}
+
+function warnUnload(event) {
+  if (changedTasks.value.length > 0) {
+    event.preventDefault()
+  }
+}
+
+onBeforeRouteLeave(confirmDiscard)
+onBeforeRouteUpdate((to, from) => to.query.date === from.query.date || confirmDiscard())
+
+watch(dateQuery, () => {
+  clear()
+  load()
+})
+watch([statusKey, assigneeKey], () => {
+  selected.value = []
+})
+onMounted(() => {
+  window.addEventListener('beforeunload', warnUnload)
+  load()
+})
+onBeforeUnmount(() => window.removeEventListener('beforeunload', warnUnload))
 </script>
 
 <template>
@@ -252,7 +304,7 @@ onMounted(load)
     {{ banner.text }}
   </Message>
   <Message v-if="result && !editable" severity="secondary" class="task-banner">
-    지난 영업일 작업은 볼 수만 있습니다
+    {{ readOnlyText }}
   </Message>
 
   <div class="task-toolbar">
@@ -280,6 +332,7 @@ onMounted(load)
       @update:model-value="setQuery({ assignee: $event || undefined })"
     />
     <DatePicker
+      :key="datePickerKey"
       :model-value="datePicked"
       :max-date="maxDate"
       date-format="yy.mm.dd"
@@ -430,7 +483,7 @@ onMounted(load)
         <span class="tabular-nums">{{ member.taskCount }}건</span>
         <span class="staff-floors">{{ floorsText(member.floors) }}</span>
       </button>
-      <p v-if="staff.length === 0" class="staff-empty">하우스키핑 계정이 없습니다</p>
+      <p v-if="result && staff.length === 0" class="staff-empty">하우스키핑 계정이 없습니다</p>
     </aside>
   </div>
 </template>
