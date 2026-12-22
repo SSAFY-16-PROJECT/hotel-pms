@@ -1,12 +1,14 @@
 <!-- SET-01 설정 — 호텔 -->
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { onBeforeRouteLeave } from 'vue-router'
 import Button from 'primevue/button'
 import InputMask from 'primevue/inputmask'
 import InputText from 'primevue/inputtext'
 import Message from 'primevue/message'
 import FormField from '@/common/components/FormField.vue'
 import { useApiError } from '@/common/composables/useApiError'
+import { useConfirmAction } from '@/common/composables/useConfirmAction'
 import { notifySuccess } from '@/common/notify'
 import { fetchHotelSetting, updateHotelSetting } from '@/api/settings'
 import { useHotelStore } from '@/stores/hotel'
@@ -20,6 +22,7 @@ const TIME_FIELDS = [
 ]
 
 const hotel = useHotelStore()
+const { confirmAction } = useConfirmAction()
 const { fieldErrors, banner, handle, clear } = useApiError()
 
 const saved = ref(null)
@@ -102,7 +105,28 @@ async function save() {
   }
 }
 
-onMounted(load)
+function warnUnload(event) {
+  if (changed.value) {
+    event.preventDefault()
+  }
+}
+
+onBeforeRouteLeave(() => {
+  if (!changed.value || saving.value) {
+    return true
+  }
+  return confirmAction({
+    header: '이동 확인',
+    message: '저장하지 않은 변경 내용이 사라집니다. 나가시겠습니까?',
+    acceptLabel: '나가기',
+  })
+})
+
+onMounted(() => {
+  window.addEventListener('beforeunload', warnUnload)
+  load()
+})
+onBeforeUnmount(() => window.removeEventListener('beforeunload', warnUnload))
 </script>
 
 <template>

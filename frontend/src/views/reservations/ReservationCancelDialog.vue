@@ -78,7 +78,9 @@ async function submit() {
     }
     handle(error)
     if (error.response?.data?.code === 'S019') {
+      const kept = banner.value
       await loadQuote()
+      banner.value = kept
     }
   } finally {
     saving.value = false

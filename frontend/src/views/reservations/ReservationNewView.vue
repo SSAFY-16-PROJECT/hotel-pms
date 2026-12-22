@@ -1,6 +1,6 @@
 <!-- RSV-02 새 예약 -->
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import Button from 'primevue/button'
 import DatePicker from 'primevue/datepicker'
@@ -186,13 +186,13 @@ async function submit() {
     created.value = { ...result, guestName: guestName.value }
     reset()
   } catch (error) {
-    onSubmitError(error)
+    await onSubmitError(error)
   } finally {
     saving.value = false
   }
 }
 
-function onSubmitError(error) {
+async function onSubmitError(error) {
   const code = error.response?.data?.code
   if (code === 'S003') {
     soldOutOpen.value = true
@@ -200,7 +200,9 @@ function onSubmitError(error) {
   }
   handle(error)
   if (code === 'S019') {
-    search()
+    const kept = banner.value
+    await search()
+    banner.value = kept
   }
 }
 
@@ -227,6 +229,15 @@ function reset() {
   paymentConfirmed.value = false
   idempotencyKey.value = newKey()
 }
+
+function warnUnload(event) {
+  if (dirty.value) {
+    event.preventDefault()
+  }
+}
+
+onMounted(() => window.addEventListener('beforeunload', warnUnload))
+onBeforeUnmount(() => window.removeEventListener('beforeunload', warnUnload))
 
 onBeforeRouteLeave(() => {
   if (!dirty.value || saving.value) {

@@ -20,10 +20,7 @@ const MENU = [
   },
   {
     group: '판매',
-    items: [
-      { label: '요금·재고', to: '/inventory', match: ['/inventory', '/products'] },
-      { label: '채널', to: '/channel', badge: 'channel' },
-    ],
+    items: [{ label: '요금·재고', to: '/inventory', match: ['/inventory', '/products'] }],
   },
   {
     group: '제안·비서',
@@ -72,19 +69,27 @@ function refreshBadges() {
   proposals.refresh().catch(() => {})
 }
 
-watch(() => route.path, refreshBadges)
-
-onMounted(() => {
+function refresh() {
   hotel.load().catch(() => {})
   refreshBadges()
-  badgeTimer = setInterval(refreshBadges, BADGE_REFRESH_MS)
+}
+
+watch(() => route.path, refresh)
+
+onMounted(() => {
+  refresh()
+  badgeTimer = setInterval(refresh, BADGE_REFRESH_MS)
 })
 
 onBeforeUnmount(() => clearInterval(badgeTimer))
 
 async function logout() {
-  await auth.logout()
-  router.replace('/login')
+  auth.leaving = true
+  try {
+    await router.replace('/login')
+  } finally {
+    auth.leaving = false
+  }
 }
 </script>
 

@@ -6,7 +6,7 @@ import RadioButton from 'primevue/radiobutton'
 import FormDialog from '@/common/components/FormDialog.vue'
 import FormField from '@/common/components/FormField.vue'
 import { useApiError } from '@/common/composables/useApiError'
-import { notifySuccess } from '@/common/notify'
+import { notifySuccess, notifyWarn } from '@/common/notify'
 import { updateStopSell } from '@/api/inventory'
 import { formatSelection, weekdaysInRange } from './inventoryDates'
 import WeekdayChecks from './WeekdayChecks.vue'
@@ -59,11 +59,12 @@ async function save() {
       weekdays: form.value.weekdays,
       stopSell: form.value.stopSell,
     })
-    notifySuccess(
-      form.value.stopSell
-        ? `판매 중지 ${result.updatedDates}일을 설정했습니다`
-        : `판매 중지 ${result.updatedDates}일을 해제했습니다`,
-    )
+    const action = form.value.stopSell ? '설정' : '해제'
+    if (result.updatedDates > 0) {
+      notifySuccess(`판매 중지 ${result.updatedDates}일을 ${action}했습니다`)
+    } else {
+      notifyWarn(`이미 판매 중지가 ${action}되어 있어 바뀐 날짜가 없습니다`)
+    }
     emit('saved')
     visible.value = false
   } catch (error) {

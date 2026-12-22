@@ -125,7 +125,9 @@ function schedulePreview() {
   previewSeq += 1
   preview.value = null
   clear()
-  if (Object.keys(validate()).length > 0) {
+  const errors = validate()
+  if (Object.keys(errors).length > 0) {
+    fieldErrors.value = errors.weekdays ? { weekdays: errors.weekdays } : {}
     previewing.value = false
     return
   }

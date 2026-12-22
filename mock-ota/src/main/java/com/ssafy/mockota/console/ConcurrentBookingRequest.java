@@ -7,7 +7,9 @@ import jakarta.validation.constraints.NotNull;
 import java.time.LocalDate;
 
 public record ConcurrentBookingRequest(
-        @NotBlank String productCode,
-        @NotNull LocalDate stayDate,
-        @NotNull @Min(2) @Max(10) Integer count) {
+        @NotBlank(message = "상품을 골라 주세요.") String productCode,
+        @NotNull(message = "숙박일을 골라 주세요.") LocalDate stayDate,
+        @NotNull(message = COUNT) @Min(value = 2, message = COUNT) @Max(value = 10, message = COUNT) Integer count) {
+
+    private static final String COUNT = "건수는 2건에서 10건까지 입력할 수 있어요.";
 }
