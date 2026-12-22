@@ -180,6 +180,10 @@ async function save() {
       <p v-if="loading && !candidates" class="assign-muted">후보 호실을 불러오고 있습니다</p>
 
       <template v-if="candidates">
+        <dl v-if="reservation.currentRoomNo" class="assign-request">
+          <dt>현재 호실</dt>
+          <dd class="tabular-nums">{{ reservation.currentRoomNo }}</dd>
+        </dl>
         <dl v-if="reservation.specialRequest" class="assign-request">
           <dt>요청</dt>
           <dd>{{ reservation.specialRequest }}</dd>
@@ -188,12 +192,15 @@ async function save() {
         <Tabs v-model:value="tab">
           <TabList>
             <Tab value="same">같은 타입 {{ candidates.sameTypeCount }}</Tab>
-            <Tab
-              v-tooltip.top="candidates.upperTypeCount === 0 ? '상위 타입에 남은 객실이 없습니다' : null"
-              value="upper"
-              :disabled="candidates.upperTypeCount === 0"
-            >
-              상위 타입 {{ candidates.upperTypeCount }}
+            <Tab value="upper" :disabled="candidates.upperTypeCount === 0">
+              <span
+                v-tooltip.top="
+                  candidates.upperTypeCount === 0 ? '상위 타입에 남은 객실이 없습니다' : null
+                "
+                class="assign-tab-label"
+              >
+                상위 타입 {{ candidates.upperTypeCount }}
+              </span>
             </Tab>
           </TabList>
           <TabPanels>
@@ -299,7 +306,7 @@ async function save() {
 
 .assign-request {
   display: grid;
-  grid-template-columns: 48px 1fr;
+  grid-template-columns: 64px 1fr;
   gap: 8px;
   margin: 0;
 }
@@ -310,6 +317,10 @@ async function save() {
 
 .assign-request dd {
   margin: 0;
+}
+
+.assign-tab-label {
+  pointer-events: auto;
 }
 
 .assign-group {

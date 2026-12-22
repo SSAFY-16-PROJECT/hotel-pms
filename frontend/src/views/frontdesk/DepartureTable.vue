@@ -1,6 +1,7 @@
 <!-- FRT-01 출발 탭: 체크아웃 전 행, 이어서 체크아웃 완료 그룹. 바로가기는 잔액으로 정함 -->
 <script setup>
 import { computed, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import Button from 'primevue/button'
 import Column from 'primevue/column'
 import DataTable from 'primevue/datatable'
@@ -23,6 +24,8 @@ const props = defineProps({
 
 // 결제·환불·체크아웃 저장 뒤 목록과 요약을 다시 불러옴
 const emit = defineEmits(['changed'])
+
+const router = useRouter()
 
 const checkOutVisible = ref(false)
 const paymentVisible = ref(false)
@@ -53,6 +56,10 @@ function actionOf(row) {
     return 'payment'
   }
   return row.balance < 0 ? 'refund' : 'checkOut'
+}
+
+function openReservation(row) {
+  router.push(`/reservations/${row.reservationNo}`)
 }
 
 function openCheckOut(row) {
@@ -107,7 +114,9 @@ const ACTION_LABEL = { checkOut: '체크아웃', payment: '결제', refund: '환
       :show-headers="index === 0"
       data-key="reservationId"
       size="small"
+      row-hover
       :class="['departure-table', { 'is-done': group.key === 'done' }]"
+      @row-click="openReservation($event.data)"
     >
       <Column header="호실" class="col-room">
         <template #body="{ data }">
@@ -152,10 +161,10 @@ const ACTION_LABEL = { checkOut: '체크아웃', payment: '결제', refund: '환
             text
             size="small"
             severity="secondary"
-            @click="openCheckOut(data)"
+            @click.stop="openCheckOut(data)"
           />
           <!-- 일 마감 중이면 체크아웃·결제·환불을 막음(D-36) -->
-          <span v-else v-tooltip.top="nightAuditRunning ? '일 마감 중입니다' : null">
+          <span v-else v-tooltip.top="nightAuditRunning ? '일 마감 중입니다' : null" @click.stop>
             <Button
               :label="ACTION_LABEL[actionOf(data)]"
               text
@@ -201,6 +210,7 @@ const ACTION_LABEL = { checkOut: '체크아웃', payment: '결제', refund: '환
 
 .departure-table :deep(tbody tr) {
   height: 42px;
+  cursor: pointer;
 }
 
 .departure-table.is-done :deep(tbody tr) {

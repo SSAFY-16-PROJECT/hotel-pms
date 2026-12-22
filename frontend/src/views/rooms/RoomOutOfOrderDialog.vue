@@ -13,6 +13,7 @@ import { EMPTY, formatDate, formatShortDate } from '@/common/format'
 import { notifySuccess } from '@/common/notify'
 import { fetchOutOfOrderImpact, registerOutOfOrder, releaseOutOfOrder } from '@/api/rooms'
 import { useHotelStore } from '@/stores/hotel'
+import RoomAssignDialog from '@/views/frontdesk/RoomAssignDialog.vue'
 
 const visible = defineModel('visible', { type: Boolean, default: false })
 
@@ -31,6 +32,8 @@ const reason = ref('')
 const impact = ref(null)
 const impactLoading = ref(false)
 const saving = ref(false)
+const assignVisible = ref(false)
+const assignTargetId = ref(null)
 let impactSeq = 0
 
 const businessDate = computed(() => hotel.setting?.currentBusinessDate ?? null)
@@ -136,6 +139,16 @@ async function loadImpact() {
       impactLoading.value = false
     }
   }
+}
+
+function onReassigned() {
+  emit('saved')
+  loadImpact()
+}
+
+function openAssign(item) {
+  assignTargetId.value = item.reservationId
+  assignVisible.value = true
 }
 
 async function register() {
@@ -280,8 +293,18 @@ async function release() {
                           : `${formatShortDate(item.checkInDate ?? item.assignmentStartDate)} 도착`
                       }}
                     </span>
-                    <span v-tooltip.top="'호실 재배정 화면을 준비하고 있습니다'">
-                      <Button label="재배정" text size="small" disabled />
+                    <span
+                      v-tooltip.top="
+                        item.status === 'IN_HOUSE' ? '객실 변경 화면을 준비하고 있습니다' : null
+                      "
+                    >
+                      <Button
+                        label="재배정"
+                        text
+                        size="small"
+                        :disabled="item.status === 'IN_HOUSE'"
+                        @click="openAssign(item)"
+                      />
                     </span>
                   </li>
                 </ul>
@@ -311,6 +334,12 @@ async function release() {
         @click="register"
       />
     </template>
+
+    <RoomAssignDialog
+      v-model:visible="assignVisible"
+      :reservation-id="assignTargetId"
+      @assigned="onReassigned"
+    />
   </Dialog>
 </template>
 
