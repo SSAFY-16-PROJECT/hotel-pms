@@ -20,7 +20,6 @@ public class AssistantSessionListener implements HttpSessionListener {
         if (!(event.getSession().getAttribute(LoginUser.SESSION_KEY) instanceof LoginUser user)) {
             return;
         }
-        // 지우기가 실패해도 로그아웃은 막지 않음
         try {
             memoryRepository.deleteUser(user.id());
         } catch (RuntimeException e) {

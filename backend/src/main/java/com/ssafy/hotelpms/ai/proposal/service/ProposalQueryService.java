@@ -27,7 +27,6 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 
-// 읽기 전에 만료 검사(그래서 GET이지만 EXPIRED 쓰기가 있음)
 @Service
 @RequiredArgsConstructor
 public class ProposalQueryService {

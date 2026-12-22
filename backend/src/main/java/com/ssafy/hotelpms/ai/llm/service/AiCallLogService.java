@@ -19,7 +19,6 @@ public class AiCallLogService {
     private final AiCallLogRepository aiCallLogRepository;
     private final Clock llmClock;
 
-    // 부른 쪽이 롤백돼도 기록은 남김
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void record(CallRecord record) {
         aiCallLogRepository.save(AiCallLog.of(record, OffsetDateTime.now(llmClock)));

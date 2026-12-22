@@ -34,7 +34,6 @@ public final class ProposalSpecs {
         };
     }
 
-    // 건수 쿼리에는 정렬을 넣지 않음
     public static Specification<AiProposal> latestProcessedFirst() {
         return (root, query, cb) -> {
             if (query != null && query.getResultType() != Long.class && query.getResultType() != long.class) {

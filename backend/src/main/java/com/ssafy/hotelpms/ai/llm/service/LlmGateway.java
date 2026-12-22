@@ -26,7 +26,6 @@ import org.springframework.ai.openai.responses.OpenAiResponsesChatOptions;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
-// DB 트랜잭션 밖에서 부름
 @Slf4j
 @Service
 public class LlmGateway {

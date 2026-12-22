@@ -65,7 +65,6 @@ class RoomOptionReader {
                 .flatMap(group -> group.rooms().stream().map(room -> option(room, group.roomTypeCode(),
                         group.roomTypeId(), rankGap(types, baseType, group))))
                 .toList();
-        // 이미 그 타입이면 재고를 차지하고 있어 남은 수와 상관없음
         Map<Long, Integer> remaining = new HashMap<>();
         candidates.upperTypes().forEach(group -> remaining.put(group.roomTypeId(),
                 group.roomTypeId() == arrival.roomTypeId() ? Integer.MAX_VALUE : group.remaining()));

@@ -25,7 +25,6 @@ public record Preference(List<String> tags, boolean parsed) {
         return new Preference(List.of(), false);
     }
 
-    // 모르는 태그는 버리고, 서로 반대인 태그가 함께 오면 둘 다 버림
     public static Preference parsed(Collection<String> rawTags) {
         Set<String> tags = new LinkedHashSet<>();
         rawTags.stream().filter(RoomFeature::isKnown).forEach(tags::add);
