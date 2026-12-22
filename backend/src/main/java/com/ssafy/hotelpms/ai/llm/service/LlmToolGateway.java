@@ -171,6 +171,10 @@ public class LlmToolGateway {
         boolean hasToolCalls = output != null && output.hasToolCalls();
         boolean empty = !hasToolCalls && (text == null || text.isBlank());
         Usage usage = response == null || response.getMetadata() == null ? null : response.getMetadata().getUsage();
+        log.info("비서 모델 호출: batchId={}, model={}, promptTokens={}, cachedTokens={}, completionTokens={}",
+                call.batchId(), model, usage == null ? null : usage.getPromptTokens(),
+                usage == null ? null : usage.getCacheReadInputTokens(),
+                usage == null ? null : usage.getCompletionTokens());
 
         record(new CallRecord(call.feature(), model, truncate(call.user(), MAX_INPUT_SUMMARY),
                 truncate(text, MAX_OUTPUT), hasToolCalls ? toolCallsJson(output) : null, latency,
