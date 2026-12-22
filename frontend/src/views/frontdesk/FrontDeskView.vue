@@ -259,10 +259,6 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.front-page {
-  max-width: 1384px;
-}
-
 .front-header {
   display: flex;
   align-items: center;

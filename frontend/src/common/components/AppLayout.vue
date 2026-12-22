@@ -182,7 +182,9 @@ async function logout() {
       </section>
     </nav>
     <main class="app-main">
-      <RouterView />
+      <div class="app-content">
+        <RouterView />
+      </div>
     </main>
   </div>
 </template>
@@ -297,5 +299,10 @@ async function logout() {
 .app-main {
   padding: 24px 28px;
   min-width: 0;
+}
+
+.app-content {
+  max-width: 1480px;
+  margin: 0 auto;
 }
 </style>
