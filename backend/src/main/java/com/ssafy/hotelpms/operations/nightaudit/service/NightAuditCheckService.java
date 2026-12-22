@@ -1,6 +1,8 @@
 package com.ssafy.hotelpms.operations.nightaudit.service;
 
 import com.ssafy.hotelpms.ai.proposal.service.ProposalExpiryService;
+import com.ssafy.hotelpms.common.auth.domain.AppUser;
+import com.ssafy.hotelpms.common.auth.repository.AppUserRepository;
 import com.ssafy.hotelpms.common.setting.dto.HotelSettingResponse;
 import com.ssafy.hotelpms.common.setting.service.HotelSettingService;
 import com.ssafy.hotelpms.contract.query.RoomTypeQueryContract;
@@ -19,12 +21,16 @@ import com.ssafy.hotelpms.operations.frontdesk.service.FrontDeskSummaryService;
 import com.ssafy.hotelpms.operations.guest.domain.Guest;
 import com.ssafy.hotelpms.operations.guest.domain.GuestNames;
 import com.ssafy.hotelpms.operations.guest.repository.GuestRepository;
+import com.ssafy.hotelpms.operations.housekeeping.domain.HousekeepingTask;
+import com.ssafy.hotelpms.operations.housekeeping.domain.HousekeepingTaskStatus;
+import com.ssafy.hotelpms.operations.housekeeping.repository.HousekeepingTaskRepository;
 import com.ssafy.hotelpms.operations.nightaudit.domain.ClosingReservations;
 import com.ssafy.hotelpms.operations.nightaudit.domain.NightAuditRun;
 import com.ssafy.hotelpms.operations.nightaudit.domain.NightAuditStatus;
 import com.ssafy.hotelpms.operations.nightaudit.dto.NightAuditStatusResponse;
 import com.ssafy.hotelpms.operations.nightaudit.dto.NightAuditStatusResponse.Arrival;
 import com.ssafy.hotelpms.operations.nightaudit.dto.NightAuditStatusResponse.BlockReason;
+import com.ssafy.hotelpms.operations.nightaudit.dto.NightAuditStatusResponse.Cleaning;
 import com.ssafy.hotelpms.operations.nightaudit.dto.NightAuditStatusResponse.Departure;
 import com.ssafy.hotelpms.operations.nightaudit.dto.NightAuditStatusResponse.Passed;
 import com.ssafy.hotelpms.operations.nightaudit.dto.NightAuditStatusResponse.Plan;
@@ -60,6 +66,8 @@ public class NightAuditCheckService {
     private final RoomRepository roomRepository;
     private final RoomOutOfOrderRepository roomOutOfOrderRepository;
     private final GuestRepository guestRepository;
+    private final HousekeepingTaskRepository housekeepingTaskRepository;
+    private final AppUserRepository appUserRepository;
     private final FolioQueryService folioQueryService;
     private final ProposalExpiryService proposalExpiryService;
     private final HotelSettingService hotelSettingService;
@@ -74,11 +82,12 @@ public class NightAuditCheckService {
 
         ClosingReservations closing = findReservations(businessDate);
         List<Arrival> arrivals = arrivalsOf(closing);
-        BlockReason blockReason = blockReason(run, isRunning, closing);
+        List<Cleaning> cleanings = cleaningsInProgress(businessDate);
+        BlockReason blockReason = blockReason(run, isRunning, closing, cleanings);
         return new NightAuditStatusResponse(businessDate, businessDate.plusDays(1), now, setting.nightAuditTime(),
                 !isRunning && FrontDeskSummaryService.isBusinessDateBehind(businessDate, setting.nightAuditTime(),
                         now),
-                isRunning, runOf(run, isRunning), departuresOf(closing), arrivals,
+                isRunning, runOf(run, isRunning), departuresOf(closing), arrivals, cleanings,
                 new Passed((int) arrivals.stream().filter(arrival -> arrival.roomNo() == null).count(),
                         countMissingRates(closing)),
                 List.of(), planOf(closing, arrivals), blockReason == null, blockReason);
@@ -121,6 +130,21 @@ public class NightAuditCheckService {
                 .toList();
     }
 
+    List<Cleaning> cleaningsInProgress(LocalDate businessDate) {
+        List<HousekeepingTask> tasks = housekeepingTaskRepository.findByBusinessDateAndStatusOrderById(businessDate,
+                HousekeepingTaskStatus.IN_PROGRESS);
+        Map<Long, String> roomNos = roomRepository
+                .findAllById(tasks.stream().map(HousekeepingTask::getRoomId).toList()).stream()
+                .collect(Collectors.toMap(Room::getId, Room::getRoomNo));
+        Map<Long, String> assigneeNames = appUserRepository
+                .findAllById(tasks.stream().map(HousekeepingTask::getAssigneeId).toList()).stream()
+                .collect(Collectors.toMap(AppUser::getId, AppUser::getName));
+        return tasks.stream()
+                .map(task -> new Cleaning(task.getId(), roomNos.get(task.getRoomId()),
+                        assigneeNames.get(task.getAssigneeId())))
+                .toList();
+    }
+
     private static Run runOf(NightAuditRun run, boolean isRunning) {
         if (run == null) {
             return null;
@@ -130,14 +154,18 @@ public class NightAuditCheckService {
                 run.getLastError());
     }
 
-    private static BlockReason blockReason(NightAuditRun run, boolean isRunning, ClosingReservations closing) {
+    private static BlockReason blockReason(NightAuditRun run, boolean isRunning, ClosingReservations closing,
+            List<Cleaning> cleanings) {
         if (isRunning) {
             return BlockReason.RUNNING;
         }
         if (run != null && run.getStatus() == NightAuditStatus.DONE) {
             return BlockReason.ALREADY_DONE;
         }
-        return closing.departures().isEmpty() ? null : BlockReason.DEPARTURES_REMAIN;
+        if (!closing.departures().isEmpty()) {
+            return BlockReason.DEPARTURES_REMAIN;
+        }
+        return cleanings.isEmpty() ? null : BlockReason.CLEANING_IN_PROGRESS;
     }
 
     private int countMissingRates(ClosingReservations closing) {

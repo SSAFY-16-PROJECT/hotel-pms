@@ -18,6 +18,7 @@ public record NightAuditStatusResponse(
         Run run,
         List<Departure> departures,
         List<Arrival> arrivals,
+        List<Cleaning> cleanings,
         Passed passed,
         List<ResolvedOverbooking> resolvedOverbookings,
         Plan plan,
@@ -26,6 +27,7 @@ public record NightAuditStatusResponse(
 
     public enum BlockReason {
         DEPARTURES_REMAIN,
+        CLEANING_IN_PROGRESS,
         RUNNING,
         ALREADY_DONE
     }
@@ -46,6 +48,9 @@ public record NightAuditStatusResponse(
             @JsonFormat(pattern = "HH:mm") LocalTime eta,
             long noShowPenalty,
             long noShowRefund) {
+    }
+
+    public record Cleaning(long taskId, String roomNo, String assigneeName) {
     }
 
     public record Passed(int unassignedArrivals, int missingRoomCharges) {

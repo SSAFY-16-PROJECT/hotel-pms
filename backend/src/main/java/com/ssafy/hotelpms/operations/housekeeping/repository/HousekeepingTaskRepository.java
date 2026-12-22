@@ -36,6 +36,9 @@ public interface HousekeepingTaskRepository extends JpaRepository<HousekeepingTa
 
     List<HousekeepingTask> findByBusinessDate(LocalDate businessDate);
 
+    List<HousekeepingTask> findByBusinessDateAndStatusOrderById(LocalDate businessDate,
+            HousekeepingTaskStatus status);
+
     List<HousekeepingTask> findByBusinessDateAndAssigneeId(LocalDate businessDate, long assigneeId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

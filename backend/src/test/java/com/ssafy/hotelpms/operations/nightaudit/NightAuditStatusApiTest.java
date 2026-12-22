@@ -84,6 +84,21 @@ class NightAuditStatusApiTest {
     }
 
     @Test
+    @DisplayName("점검: 진행 중인 청소가 있으면 실행 불가, 시작 전 청소는 막지 않음")
+    void status_cleaningInProgress() throws Exception {
+        data.housekeepingTask(data.room("7101", STD), "CHECKOUT", "ASSIGNED");
+        find().andExpect(jsonPath("$.data.cleanings", hasSize(0)))
+                .andExpect(jsonPath("$.data.canRun").value(true));
+
+        data.housekeepingTask(data.room("7102", STD), "CHECKOUT", "IN_PROGRESS");
+        find().andExpect(jsonPath("$.data.cleanings", hasSize(1)))
+                .andExpect(jsonPath("$.data.cleanings[0].roomNo").value("7102"))
+                .andExpect(jsonPath("$.data.cleanings[0].assigneeName").value("na-hk"))
+                .andExpect(jsonPath("$.data.canRun").value(false))
+                .andExpect(jsonPath("$.data.blockReason").value("CLEANING_IN_PROGRESS"));
+    }
+
+    @Test
     @DisplayName("점검: 체크인 안 한 오늘 도착만 나오고 실행은 막지 않음")
     void status_arrivals() throws Exception {
         long assigned = data.arrival("이서준", "2026-12-06");

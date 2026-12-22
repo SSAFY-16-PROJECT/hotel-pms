@@ -108,6 +108,14 @@ class NightAuditTestData {
                 """, roomId, start, last);
     }
 
+    long housekeepingTask(long roomId, String taskType, String status) {
+        return jdbcTemplate.queryForObject("""
+                INSERT INTO housekeeping_task (room_id, task_type, business_date, status, assignee_id, created_at)
+                VALUES (?, ?, DATE '2026-12-04', ?, ?, now()) RETURNING id
+                """, Long.class, roomId, taskType, status,
+                status.equals("UNASSIGNED") ? null : user("na-hk", Role.HOUSEKEEPING));
+    }
+
     void proposal(String targetBusinessDate, String status) {
         jdbcTemplate.update("""
                 INSERT INTO ai_proposal (kind, source_feature, batch_id, target_type, target_id, target_business_date,
