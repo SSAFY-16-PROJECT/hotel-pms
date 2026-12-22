@@ -72,6 +72,16 @@ async function load() {
   now.value = new Date()
 }
 
+async function refresh() {
+  try {
+    await load()
+  } catch (error) {
+    if (isNetworkError(error)) {
+      notifyWarn('연결이 끊겼습니다')
+    }
+  }
+}
+
 async function run(task, action, doneText) {
   if (locked.value) {
     return
@@ -138,13 +148,13 @@ async function logout() {
 
 function reloadWhenVisible() {
   if (document.visibilityState === 'visible') {
-    load()
+    refresh()
   }
 }
 
 onMounted(() => {
-  load()
-  refreshTimer = setInterval(load, REFRESH_MS)
+  refresh()
+  refreshTimer = setInterval(refresh, REFRESH_MS)
   document.addEventListener('visibilitychange', reloadWhenVisible)
 })
 
@@ -242,7 +252,7 @@ onBeforeUnmount(() => {
       @skip="skip"
       @report="openIssue"
     />
-    <HkIssueSheet v-model:visible="issueVisible" :task="sheetTask" @saved="load" />
+    <HkIssueSheet v-model:visible="issueVisible" :task="sheetTask" @saved="refresh" />
   </main>
 </template>
 
