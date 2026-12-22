@@ -19,16 +19,13 @@ import com.ssafy.hotelpms.operations.assignment.dto.AssignRoomCommand;
 import com.ssafy.hotelpms.operations.assignment.dto.AssignRoomResponse;
 import com.ssafy.hotelpms.operations.assignment.dto.AssignRoomResponse.AssignmentItem;
 import com.ssafy.hotelpms.operations.assignment.repository.RoomAssignmentRepository;
-import com.ssafy.hotelpms.operations.exception.OperationsErrorCode;
 import com.ssafy.hotelpms.operations.room.domain.Room;
-import com.ssafy.hotelpms.operations.room.repository.RoomOutOfOrderRepository;
 import com.ssafy.hotelpms.operations.room.repository.RoomRepository;
 import com.ssafy.hotelpms.sales.exception.SalesErrorCode;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -38,13 +35,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class RoomAssignmentService {
 
     private static final String CONFIRMED = "CONFIRMED";
-    private static final String ROOM_OVERLAP_CONSTRAINT = "room_assignment_no_overlap";
-    private static final String RESERVATION_OVERLAP_CONSTRAINT = "room_assignment_one_per_reservation";
 
     private final AssignmentLookups lookups;
+    private final AssignmentSaver assignmentSaver;
     private final RoomRepository roomRepository;
     private final RoomAssignmentRepository roomAssignmentRepository;
-    private final RoomOutOfOrderRepository roomOutOfOrderRepository;
     private final ReservationChangeContract reservationChangeContract;
     private final AiProposalRepository aiProposalRepository;
     private final HotelSettingService hotelSettingService;
@@ -62,7 +57,8 @@ public class RoomAssignmentService {
         Map<Long, RoomTypeItem> roomTypes = lookups.roomTypes();
         LocalDate startDate = reservation.checkInDate();
         LocalDate endDate = reservation.checkOutDate();
-        checkRoom(room, reservation, roomTypes, startDate, endDate);
+        assignmentSaver.checkRoom(room, roomTypes.get(room.getRoomTypeId()),
+                roomTypes.get(reservation.bookedRoomTypeId()), reservation, startDate, endDate);
 
         LocalDate businessDate = hotelSettingService.get().currentBusinessDate();
         TypeChange typeChange = TypeChange.of(room.getRoomTypeId(), reservation.roomTypeId(),
@@ -71,8 +67,8 @@ public class RoomAssignmentService {
 
         List<RoomAssignment> released = roomAssignmentRepository.findValidByReservationId(command.reservationId());
         released.forEach(RoomAssignment::release);
-        RoomAssignment created = saveAssignment(RoomAssignment.create(command.reservationId(), room.getId(),
-                startDate, endDate, command.actorId(), command.aiProposalId()), released);
+        RoomAssignment created = assignmentSaver.save(RoomAssignment.create(command.reservationId(), room.getId(),
+                startDate, endDate, command.actorId(), command.aiProposalId()));
         aiProposalRepository.expireRoomAssign(command.reservationId());
 
         recordAudit(command, released, created, room);
@@ -82,32 +78,6 @@ public class RoomAssignmentService {
                 new AssignmentItem(created.getId(), room.getId(), room.getRoomNo(), created.getStartDate(),
                         created.getEndDate()),
                 released.isEmpty() ? null : released.getFirst().getId());
-    }
-
-    private void checkRoom(Room room, ReservationView reservation, Map<Long, RoomTypeItem> roomTypes,
-            LocalDate startDate, LocalDate endDate) {
-        if (!room.isActive()) {
-            throw new CustomException(OperationsErrorCode.ASSIGN_ROOM_INACTIVE);
-        }
-        RoomTypeItem roomType = roomTypes.get(room.getRoomTypeId());
-        RoomTypeItem bookedType = roomTypes.get(reservation.bookedRoomTypeId());
-        if (roomType.rank() < bookedType.rank()) {
-            throw new CustomException(OperationsErrorCode.LOWER_ROOM_TYPE);
-        }
-        if (reservation.adults() + reservation.children() > roomType.maxOccupancy()) {
-            throw new CustomException(OperationsErrorCode.OVER_MAX_OCCUPANCY);
-        }
-        // 배정은 끝 날짜 제외, 고장은 포함
-        if (roomOutOfOrderRepository.findFirstOverlapping(room.getId(), startDate, endDate.minusDays(1))
-                .isPresent()) {
-            throw new CustomException(OperationsErrorCode.ROOM_OUT_OF_ORDER);
-        }
-        boolean isTaken = roomAssignmentRepository.findValidOverlapping(startDate, endDate).stream()
-                .anyMatch(assignment -> assignment.getRoomId() == room.getId()
-                        && assignment.getReservationId() != reservation.reservationId());
-        if (isTaken) {
-            throw new CustomException(OperationsErrorCode.ROOM_ALREADY_ASSIGNED);
-        }
     }
 
     // 같은 타입도 예약 버전을 올림(FR-AI0-05). 재고 이동과 매진 거부(S003)는 판매 쪽
@@ -121,31 +91,6 @@ public class RoomAssignmentService {
             case REVERT -> reservationChangeContract.revertUpgrade(new RevertUpgradeCommand(command.reservationId(),
                     businessDate, command.actorId(), command.expectedVersion()));
         };
-    }
-
-    // 예약별 배타 제약: 해제를 먼저 반영
-    private RoomAssignment saveAssignment(RoomAssignment assignment, List<RoomAssignment> released) {
-        try {
-            if (!released.isEmpty()) {
-                roomAssignmentRepository.flush();
-            }
-            RoomAssignment saved = roomAssignmentRepository.save(assignment);
-            roomAssignmentRepository.flush();
-            return saved;
-        } catch (DataIntegrityViolationException e) {
-            throw translate(e);
-        }
-    }
-
-    private static RuntimeException translate(DataIntegrityViolationException e) {
-        String message = String.valueOf(e.getMostSpecificCause().getMessage());
-        if (message.contains(ROOM_OVERLAP_CONSTRAINT)) {
-            return new CustomException(OperationsErrorCode.ROOM_ALREADY_ASSIGNED);
-        }
-        if (message.contains(RESERVATION_OVERLAP_CONSTRAINT)) {
-            return new CustomException(CommonErrorCode.STALE_VERSION);
-        }
-        return e;
     }
 
     private void recordAudit(AssignRoomCommand command, List<RoomAssignment> released, RoomAssignment created,
