@@ -14,6 +14,7 @@ public record NightAuditStatusResponse(
         OffsetDateTime now,
         @JsonFormat(pattern = "HH:mm") LocalTime nightAuditTime,
         boolean businessDateBehind,
+        boolean closingEarly,
         boolean running,
         Run run,
         List<Departure> departures,
@@ -26,6 +27,7 @@ public record NightAuditStatusResponse(
         BlockReason blockReason) {
 
     public enum BlockReason {
+        BUSINESS_DATE_AHEAD,
         DEPARTURES_REMAIN,
         CLEANING_IN_PROGRESS,
         RUNNING,

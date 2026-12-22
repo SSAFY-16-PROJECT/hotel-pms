@@ -49,6 +49,10 @@ class NightAuditTestData {
         jdbcTemplate.update("UPDATE reservation SET status = 'CANCELLED', cancelled_at = now()");
     }
 
+    void businessDate(LocalDate businessDate) {
+        jdbcTemplate.update("UPDATE hotel_setting SET current_business_date = ?", businessDate);
+    }
+
     long room(String roomNo, long roomTypeId) {
         return jdbcTemplate.queryForObject("""
                 INSERT INTO room (room_no, floor, room_type_id, hk_status, features, active)

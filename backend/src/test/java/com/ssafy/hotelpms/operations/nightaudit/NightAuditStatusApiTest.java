@@ -11,6 +11,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.ssafy.hotelpms.TestcontainersConfiguration;
 import com.ssafy.hotelpms.common.auth.domain.Role;
+import com.ssafy.hotelpms.operations.frontdesk.domain.StayTimes;
+import java.time.LocalDate;
 import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -58,6 +60,7 @@ class NightAuditStatusApiTest {
                 .andExpect(jsonPath("$.data.nextBusinessDate").value("2026-12-05"))
                 .andExpect(jsonPath("$.data.nightAuditTime").value("02:00"))
                 .andExpect(jsonPath("$.data.businessDateBehind").value(true))
+                .andExpect(jsonPath("$.data.closingEarly").value(false))
                 .andExpect(jsonPath("$.data.running").value(false))
                 .andExpect(jsonPath("$.data.run").value(nullValue()))
                 .andExpect(jsonPath("$.data.departures", hasSize(0)))
@@ -81,6 +84,20 @@ class NightAuditStatusApiTest {
                 .andExpect(jsonPath("$.data.departures[0].balance").value(44000))
                 .andExpect(jsonPath("$.data.canRun").value(false))
                 .andExpect(jsonPath("$.data.blockReason").value("DEPARTURES_REMAIN"));
+    }
+
+    @Test
+    @DisplayName("점검: 영업일이 오늘이면 이른 마감으로 알리고, 오늘보다 앞서면 실행 불가")
+    void status_early() throws Exception {
+        LocalDate today = StayTimes.now().toLocalDate();
+        data.businessDate(today);
+        find().andExpect(jsonPath("$.data.closingEarly").value(true))
+                .andExpect(jsonPath("$.data.canRun").value(true));
+
+        data.businessDate(today.plusDays(1));
+        find().andExpect(jsonPath("$.data.closingEarly").value(false))
+                .andExpect(jsonPath("$.data.canRun").value(false))
+                .andExpect(jsonPath("$.data.blockReason").value("BUSINESS_DATE_AHEAD"));
     }
 
     @Test

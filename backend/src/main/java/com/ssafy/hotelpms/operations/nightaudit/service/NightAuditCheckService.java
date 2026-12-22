@@ -83,14 +83,19 @@ public class NightAuditCheckService {
         ClosingReservations closing = findReservations(businessDate);
         List<Arrival> arrivals = arrivalsOf(closing);
         List<Cleaning> cleanings = cleaningsInProgress(businessDate);
-        BlockReason blockReason = blockReason(run, isRunning, closing, cleanings);
+        BlockReason blockReason = blockReason(run, isRunning, isAheadOfToday(businessDate), closing,
+                cleanings);
         return new NightAuditStatusResponse(businessDate, businessDate.plusDays(1), now, setting.nightAuditTime(),
                 !isRunning && FrontDeskSummaryService.isBusinessDateBehind(businessDate, setting.nightAuditTime(),
                         now),
-                isRunning, runOf(run, isRunning), departuresOf(closing), arrivals, cleanings,
+                businessDate.equals(now.toLocalDate()), isRunning, runOf(run, isRunning), departuresOf(closing), arrivals, cleanings,
                 new Passed((int) arrivals.stream().filter(arrival -> arrival.roomNo() == null).count(),
                         countMissingRates(closing)),
                 List.of(), planOf(closing, arrivals), blockReason == null, blockReason);
+    }
+
+    boolean isAheadOfToday(LocalDate businessDate) {
+        return businessDate.isAfter(StayTimes.now().toLocalDate());
     }
 
     ClosingReservations findReservations(LocalDate businessDate) {
@@ -154,13 +159,16 @@ public class NightAuditCheckService {
                 run.getLastError());
     }
 
-    private static BlockReason blockReason(NightAuditRun run, boolean isRunning, ClosingReservations closing,
-            List<Cleaning> cleanings) {
+    private static BlockReason blockReason(NightAuditRun run, boolean isRunning, boolean isAheadOfToday,
+            ClosingReservations closing, List<Cleaning> cleanings) {
         if (isRunning) {
             return BlockReason.RUNNING;
         }
         if (run != null && run.getStatus() == NightAuditStatus.DONE) {
             return BlockReason.ALREADY_DONE;
+        }
+        if (isAheadOfToday) {
+            return BlockReason.BUSINESS_DATE_AHEAD;
         }
         if (!closing.departures().isEmpty()) {
             return BlockReason.DEPARTURES_REMAIN;
