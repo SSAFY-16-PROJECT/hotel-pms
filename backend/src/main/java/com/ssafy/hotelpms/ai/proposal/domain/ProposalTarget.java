@@ -9,6 +9,10 @@ public record ProposalTarget(ProposalKind kind, String type, Long id, Integer ve
                 arrivalDate);
     }
 
+    public static ProposalTarget hkAssign(long taskId, int taskVersion, LocalDate businessDate) {
+        return new ProposalTarget(ProposalKind.HK_ASSIGN, "HOUSEKEEPING_TASK", taskId, taskVersion, businessDate);
+    }
+
     public static ProposalTarget outOfOrder(long roomId, LocalDate businessDate) {
         return new ProposalTarget(ProposalKind.OUT_OF_ORDER, "ROOM", roomId, null, businessDate);
     }
