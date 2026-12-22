@@ -45,6 +45,7 @@ public record NightAuditStatusResponse(
     public record Arrival(
             long reservationId,
             String reservationNo,
+            String source,
             String guestName,
             String roomTypeCode,
             String roomNo,

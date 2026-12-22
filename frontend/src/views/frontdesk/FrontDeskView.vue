@@ -255,7 +255,7 @@ onBeforeUnmount(() => {
     />
   </EmptyState>
   <ArrivalTable
-    v-else-if="tab === 'arrivals' && summary"
+    v-if="tab === 'arrivals' && summary"
     :rows="rows"
     :business-date="summary.businessDate"
     :night-audit-running="summary.nightAuditRunning"
@@ -269,7 +269,11 @@ onBeforeUnmount(() => {
     :loading="loading"
     @changed="load({ quiet: true })"
   />
-  <InHouseTable v-else-if="tab === 'inhouse'" :rows="rows" :loading="loading" />
+  <InHouseTable
+    v-else-if="tab === 'inhouse' && (loading || rows.length > 0)"
+    :rows="rows"
+    :loading="loading"
+  />
 </template>
 
 <style scoped>

@@ -127,7 +127,7 @@ public class NightAuditCheckService {
                 .map(reservation -> {
                     NoShowPreview preview = reservationQueryContract.previewNoShow(reservation.reservationId(),
                             closing.businessDate());
-                    return new Arrival(reservation.reservationId(), reservation.reservationNo(),
+                    return new Arrival(reservation.reservationId(), reservation.reservationNo(), reservation.source(),
                             guestNames.get(reservation.guestId()), typeCodes.get(reservation.roomTypeId()),
                             roomNos.get(reservation.reservationId()), reservation.eta(),
                             StayTimes.arrivalAt(reservation.checkInDate(), reservation.eta()),

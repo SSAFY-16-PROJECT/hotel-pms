@@ -20,7 +20,7 @@ const props = defineProps({
   reservationId: { type: Number, default: null },
 })
 
-const emit = defineEmits(['checked-out'])
+const emit = defineEmits(['checked-out', 'changed'])
 
 const { banner, handle, clear } = useApiError()
 
@@ -126,6 +126,7 @@ async function save() {
 }
 
 function onFolioChanged() {
+  emit('changed')
   clear()
   load()
 }
@@ -406,20 +407,36 @@ function print() {
 <style>
 /* 인쇄: 영수증 영역만 */
 @media print {
-  body * {
-    visibility: hidden;
+  body:has(.receipt-print) {
+    overflow: visible !important;
   }
 
-  .receipt-print,
-  .receipt-print * {
-    visibility: visible;
+  body:has(.receipt-print) > *:not(:has(.receipt-print)),
+  .p-dialog:has(.receipt-print) > *:not(:has(.receipt-print)) {
+    display: none !important;
   }
 
-  .receipt-print {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
+  .p-dialog-mask:has(.receipt-print),
+  .p-dialog:has(.receipt-print),
+  .p-dialog-content:has(.receipt-print) {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+    transform: none !important;
+  }
+
+  .receipt-print .receipt-table tfoot {
+    display: table-row-group;
+  }
+
+  .receipt-print .receipt-table tr {
+    break-inside: avoid;
   }
 }
 </style>

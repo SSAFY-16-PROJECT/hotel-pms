@@ -59,7 +59,10 @@ const late = computed(() => (props.room ? lateDepartureText(props.room, props.as
         <dt>오늘 도착</dt>
         <dd>
           <template v-if="room.arrival">
-            {{ room.arrival.guestName ?? EMPTY }} · {{ formatTime(room.arrival.arrivalAt) }}
+            <RouterLink :to="`/reservations/${room.arrival.reservationNo}`" class="panel-link">{{
+              room.arrival.guestName ?? EMPTY
+            }}</RouterLink>
+            · {{ formatTime(room.arrival.arrivalAt) }}
             <span v-if="!room.arrival.eta" class="is-muted">(도착 시각 미정)</span>
           </template>
           <template v-else>{{ EMPTY }}</template>
@@ -67,7 +70,10 @@ const late = computed(() => (props.room ? lateDepartureText(props.room, props.as
         <template v-if="room.inHouse">
           <dt>투숙 중</dt>
           <dd>
-            {{ room.inHouse.guestName ?? EMPTY }} · {{ formatShortDate(room.inHouse.checkOutDate) }}
+            <RouterLink :to="`/reservations/${room.inHouse.reservationNo}`" class="panel-link">{{
+              room.inHouse.guestName ?? EMPTY
+            }}</RouterLink>
+            · {{ formatShortDate(room.inHouse.checkOutDate) }}
             퇴실
           </dd>
         </template>
@@ -157,6 +163,10 @@ const late = computed(() => (props.room ? lateDepartureText(props.room, props.as
 .panel-rows dd {
   margin: 0;
   color: var(--p-pms-text);
+}
+
+.panel-link {
+  color: var(--p-primary-color);
 }
 
 .panel-memo {

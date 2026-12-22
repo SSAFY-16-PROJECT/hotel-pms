@@ -202,6 +202,22 @@ class CheckInApiTest {
     }
 
     @Test
+    @DisplayName("연락처 고침: 가린 번호와 짧은 번호는 400, 게스트 번호는 그대로")
+    void checkIn_maskedOrShortPhone_rejected() throws Exception {
+        String before = data.phone(guestId);
+
+        for (String phone : List.of("010-****-1329", "1")) {
+            expectFieldError(checkIn(reservationId, """
+                    { "version": 3, "idChecked": true, "phone": "%s" }
+                    """.formatted(phone)), "phone")
+                    .andExpect(jsonPath("$.data[0].message").value("전화번호를 확인하십시오"));
+        }
+
+        assertThat(data.phone(guestId)).isEqualTo(before);
+        assertThat(stayCount(reservationId)).isZero();
+    }
+
+    @Test
     @DisplayName("이름 확인 필요: 선택 없으면 400 identity, 같은 사람은 신분증 이름으로 게스트 이름 고침")
     void checkIn_nameCheckSame_fixesName() throws Exception {
         long misnamed = data.guest("김민수", null);

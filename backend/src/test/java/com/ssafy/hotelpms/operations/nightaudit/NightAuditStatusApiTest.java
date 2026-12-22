@@ -127,6 +127,7 @@ class NightAuditStatusApiTest {
         find().andExpect(jsonPath("$.data.arrivals", hasSize(2)))
                 .andExpect(jsonPath("$.data.arrivals[?(@.reservationId == %d)].roomNo", assigned).value("7101"))
                 .andExpect(jsonPath("$.data.arrivals[?(@.reservationId == %d)].roomTypeCode", assigned).value("STD"))
+                .andExpect(jsonPath("$.data.arrivals[?(@.reservationId == %d)].source", assigned).value("FRONT"))
                 .andExpect(jsonPath("$.data.arrivals[?(@.reservationId == %d)].eta", assigned).value("20:00"))
                 .andExpect(jsonPath("$.data.arrivals[?(@.reservationId == %d)].arrivalAt", assigned)
                         .value("2026-12-04T20:00:00+09:00"))

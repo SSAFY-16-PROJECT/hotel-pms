@@ -242,13 +242,20 @@ onMounted(load)
             :disabled="status.running"
             @click="openCheckIn(arrival)"
           />
-          <Button
-            label="예약 취소"
-            size="small"
-            severity="secondary"
-            outlined
-            @click="openCancel(arrival)"
-          />
+          <span
+            v-tooltip.top="
+              arrival.source === 'MOCK_OTA' ? 'OTA 예약은 StayLink에서 변경해야 합니다' : null
+            "
+          >
+            <Button
+              label="예약 취소"
+              size="small"
+              severity="secondary"
+              outlined
+              :disabled="arrival.source === 'MOCK_OTA'"
+              @click="openCancel(arrival)"
+            />
+          </span>
           <label class="row-check">
             <Checkbox v-model="confirmedIds" :value="arrival.reservationId" />
             노쇼 처리
@@ -354,7 +361,12 @@ onMounted(load)
       :reservation-id="targetId"
       @assigned="onAssigned"
     />
-    <CheckInDialog v-model:visible="checkInVisible" :reservation-id="targetId" @checked-in="load" />
+    <CheckInDialog
+      v-model:visible="checkInVisible"
+      :reservation-id="targetId"
+      @checked-in="load"
+      @changed="load"
+    />
     <ReservationCancelDialog
       v-if="cancelTarget"
       v-model:visible="cancelVisible"

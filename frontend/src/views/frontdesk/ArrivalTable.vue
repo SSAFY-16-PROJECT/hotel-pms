@@ -55,6 +55,10 @@ function openCheckIn(row) {
   checkInVisible.value = true
 }
 
+function openReservation(row) {
+  router.push(`/reservations/${row.reservationNo}`)
+}
+
 function visitText(row) {
   return row.visitCount > 0 ? ` · 재방문 ${row.visitCount}회` : ''
 }
@@ -71,7 +75,9 @@ function visitText(row) {
       :show-headers="index === 0"
       data-key="reservationId"
       size="small"
+      row-hover
       :class="['arrival-table', { 'is-done': group.key === 'done' }]"
+      @row-click="openReservation($event.data)"
     >
       <Column header="도착" class="col-time">
         <template #body="{ data }">
@@ -148,7 +154,7 @@ function visitText(row) {
       </Column>
       <Column header="" class="col-action">
         <template #body="{ data }">
-          <div class="row-actions">
+          <div class="row-actions" @click.stop>
             <!-- 체크인 완료: 폴리오 -->
             <Button
               v-if="data.status === 'IN_HOUSE'"
@@ -205,6 +211,7 @@ function visitText(row) {
     v-model:visible="checkInVisible"
     :reservation-id="target?.reservationId"
     @checked-in="emit('changed')"
+    @changed="emit('changed')"
   />
 </template>
 
@@ -215,6 +222,7 @@ function visitText(row) {
 
 .arrival-table :deep(tbody tr) {
   height: 42px;
+  cursor: pointer;
 }
 
 .arrival-table.is-done :deep(tbody tr) {
@@ -231,31 +239,31 @@ function visitText(row) {
 }
 
 .arrival-table :deep(.col-time) {
-  width: 96px;
+  width: 84px;
 }
 
 .arrival-table :deep(.col-guest) {
-  width: 180px;
+  width: 170px;
 }
 
 .arrival-table :deep(.col-no) {
-  width: 136px;
+  width: 130px;
 }
 
 .arrival-table :deep(.col-type) {
-  width: 72px;
+  width: 56px;
 }
 
 .arrival-table :deep(.col-room) {
-  width: 190px;
+  width: 170px;
 }
 
 .arrival-table :deep(.col-source) {
-  width: 72px;
+  width: 60px;
 }
 
 .arrival-table :deep(.col-action) {
-  width: 200px;
+  width: 190px;
   text-align: right;
 }
 

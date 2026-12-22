@@ -6,6 +6,7 @@ import com.ssafy.hotelpms.operations.guest.domain.PhoneNumbers;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class PhoneNumbersTest {
 
@@ -29,5 +30,11 @@ class PhoneNumbersTest {
         assertThat(PhoneNumbers.normalize(null)).isNull();
         assertThat(PhoneNumbers.normalize("")).isNull();
         assertThat(PhoneNumbers.normalize("없음 - ")).isNull();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"010-****-1329", "+63-***-****-4410", "1", "010-1329", "+82101329"})
+    void returnsNullForMaskedOrShortPhone(String raw) {
+        assertThat(PhoneNumbers.normalize(raw)).isNull();
     }
 }

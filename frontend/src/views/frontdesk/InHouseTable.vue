@@ -33,6 +33,10 @@ function openMenu(event, row) {
   rowMenu.value.toggle(event)
 }
 
+function openReservation(row) {
+  router.push(`/reservations/${row.reservationNo}`)
+}
+
 function openFolio() {
   router.push(`/reservations/${menuRow.value.reservationNo}?tab=folio`)
 }
@@ -44,7 +48,9 @@ function openFolio() {
     :loading="loading"
     data-key="reservationId"
     size="small"
+    row-hover
     class="inhouse-table"
+    @row-click="openReservation($event.data)"
   >
     <Column header="호실" class="col-room">
       <template #body="{ data }">
@@ -91,7 +97,7 @@ function openFolio() {
           size="small"
           severity="secondary"
           aria-label="더 보기"
-          @click="openMenu($event, data)"
+          @click.stop="openMenu($event, data)"
         />
       </template>
     </Column>
@@ -114,6 +120,7 @@ function openFolio() {
 
 .inhouse-table :deep(tbody tr) {
   height: 42px;
+  cursor: pointer;
 }
 
 .inhouse-table :deep(.col-room) {
