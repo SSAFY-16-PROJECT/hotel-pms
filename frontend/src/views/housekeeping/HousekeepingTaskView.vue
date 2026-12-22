@@ -17,7 +17,6 @@ import { EMPTY, formatBusinessDate } from '@/common/format'
 import { findStatus } from '@/common/status'
 import { notifySuccess } from '@/common/notify'
 import { fetchHousekeepingTasks, saveHousekeepingAssignments } from '@/api/housekeeping'
-import RoomTabs from '@/views/rooms/RoomTabs.vue'
 import {
   STATUS_TABS,
   floorsText,
@@ -298,7 +297,6 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', warnUnload))
       />
     </template>
   </PageHeader>
-  <RoomTabs />
 
   <Message v-if="banner" :severity="banner.severity" class="task-banner">
     {{ banner.text }}

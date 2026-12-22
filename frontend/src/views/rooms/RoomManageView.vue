@@ -13,7 +13,6 @@ import { fetchRooms } from '@/api/rooms'
 import { fetchRoomTypes } from '@/api/roomTypes'
 import RoomFormDialog from './RoomFormDialog.vue'
 import RoomOutOfOrderDialog from './RoomOutOfOrderDialog.vue'
-import RoomTabs from './RoomTabs.vue'
 import { ROOM_FEATURES, featureLabels } from './roomFeatures'
 
 const route = useRoute()
@@ -134,7 +133,6 @@ onMounted(load)
       <Button label="호실 등록" icon="pi pi-plus" @click="openCreate" />
     </template>
   </PageHeader>
-  <RoomTabs />
 
   <div class="room-filters">
     <label class="room-filter">

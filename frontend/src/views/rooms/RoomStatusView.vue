@@ -13,7 +13,6 @@ import { fetchRoomStatus } from '@/api/rooms'
 import HkStatusDialog from './HkStatusDialog.vue'
 import RoomOutOfOrderDialog from './RoomOutOfOrderDialog.vue'
 import RoomStatusPanel from './RoomStatusPanel.vue'
-import RoomTabs from './RoomTabs.vue'
 import {
   FILTERS,
   LEGEND,
@@ -178,7 +177,6 @@ onBeforeUnmount(() => {
       <Button label="청소 배정" @click="router.push('/housekeeping/tasks')" />
     </template>
   </PageHeader>
-  <RoomTabs />
 
   <div class="status-toolbar">
     <nav class="status-filters">

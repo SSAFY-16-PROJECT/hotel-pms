@@ -11,7 +11,6 @@ import { fetchRatePlans } from '@/api/ratePlans'
 import { fetchRoomTypes } from '@/api/roomTypes'
 import RatePlanFormDialog from './RatePlanFormDialog.vue'
 import RoomTypeFormDialog from './RoomTypeFormDialog.vue'
-import SalesTabs from './SalesTabs.vue'
 import { cancelPolicyText } from './productFormat'
 
 const roomTypes = ref([])
@@ -66,7 +65,6 @@ onMounted(load)
       <Button label="새 요금제" icon="pi pi-plus" severity="secondary" @click="openPlan(null)" />
     </template>
   </PageHeader>
-  <SalesTabs />
 
   <section class="product-section">
     <h2 class="product-section-title">

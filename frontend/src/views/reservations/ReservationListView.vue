@@ -19,7 +19,6 @@ import StatusBadge from '@/common/components/StatusBadge.vue'
 import { EMPTY, formatDate, formatMonthDay, formatShortDate } from '@/common/format'
 import { fetchReservations } from '@/api/reservations'
 import { useHotelStore } from '@/stores/hotel'
-import ReservationGuestTabs from '@/views/guests/ReservationGuestTabs.vue'
 import { formatCount } from '@/views/guests/guestFormat'
 import { addDays, toDate, toIso } from './reservationForm'
 
@@ -175,7 +174,6 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
       <Button label="새 예약" icon="pi pi-plus" @click="router.push('/reservations/new')" />
     </template>
   </PageHeader>
-  <ReservationGuestTabs />
 
   <div class="rsv-toolbar">
     <IconField class="rsv-search">

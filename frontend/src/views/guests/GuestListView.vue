@@ -13,7 +13,6 @@ import PageHeader from '@/common/components/PageHeader.vue'
 import { EMPTY } from '@/common/format'
 import { formatCount } from './guestFormat'
 import { fetchGuests } from '@/api/guests'
-import ReservationGuestTabs from './ReservationGuestTabs.vue'
 
 const PAGE_SIZE = 20
 const SEARCH_DELAY_MS = 300
@@ -83,7 +82,6 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
 
 <template>
   <PageHeader title="게스트" />
-  <ReservationGuestTabs />
 
   <div class="guest-toolbar">
     <IconField class="guest-search">

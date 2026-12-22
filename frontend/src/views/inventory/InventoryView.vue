@@ -10,7 +10,6 @@ import { formatMonthDay, formatTime } from '@/common/format'
 import { fetchInventoryCalendar } from '@/api/inventory'
 import { fetchRoomTypes } from '@/api/roomTypes'
 import { useHotelStore } from '@/stores/hotel'
-import SalesTabs from '../products/SalesTabs.vue'
 import { addDays, formatSelection, isWeekend } from './inventoryDates'
 import MinStayDialog from './MinStayDialog.vue'
 import RateBulkDialog from './RateBulkDialog.vue'
@@ -237,7 +236,6 @@ onBeforeUnmount(() => {
       <Button label="요금 변경" :disabled="!selection" @click="rateDialogVisible = true" />
     </template>
   </PageHeader>
-  <SalesTabs />
 
   <div class="inventory-toolbar">
     <SelectButton
