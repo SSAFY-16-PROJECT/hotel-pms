@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import * as authApi from '@/api/auth'
+import { useAssistantStore } from './assistant'
 
 const FIRST_PAGE = { ADMIN: '/front', HOUSEKEEPING: '/hk' }
 
@@ -36,8 +37,10 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  // 서버가 로그아웃 때 비서 대화를 지우므로 화면에 들고 있던 기록도 버림
   function clear() {
     user.value = null
+    useAssistantStore().reset(null)
   }
 
   return { user, firstPage, load, login, logout, clear }

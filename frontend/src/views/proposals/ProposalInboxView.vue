@@ -44,7 +44,7 @@ const rejectIds = ref([])
 let refreshTimer = null
 let requestNo = 0
 
-// URL: ?kind=ROOM_ASSIGN(종류 탭, 기본), ?tab=DONE(처리 완료), ?batchId=(한 묶음만)
+// URL: ?kind=ROOM_ASSIGN(종류 탭, 기본), ?tab=DONE(처리 완료), ?batchId=(한 묶음만), ?id=(그 제안 상세를 엶)
 const tab = computed(() => {
   if (route.query.tab === DONE_TAB) {
     return DONE_TAB
@@ -176,6 +176,18 @@ async function afterApprove(result) {
 watch(
   () => [tab.value, batchId.value, donePage.value],
   () => load(),
+)
+
+// 비서의 "승인함에서 열기"(AI-02)
+watch(
+  () => route.query.id,
+  (id) => {
+    const value = Number(id)
+    if (Number.isInteger(value) && value > 0) {
+      activeId.value = value
+    }
+  },
+  { immediate: true },
 )
 
 onMounted(() => {

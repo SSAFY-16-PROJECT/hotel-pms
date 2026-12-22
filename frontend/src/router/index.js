@@ -53,6 +53,7 @@ const router = createRouter({
         { path: 'guests', component: () => import('@/views/guests/GuestListView.vue') },
         { path: 'guests/:id', component: () => import('@/views/guests/GuestDetailView.vue') },
         { path: 'proposals', component: () => import('@/views/proposals/ProposalInboxView.vue') },
+        { path: 'assistant', component: () => import('@/views/assistant/AssistantView.vue') },
         {
           path: 'settings',
           component: () => import('@/views/settings/SettingsView.vue'),
