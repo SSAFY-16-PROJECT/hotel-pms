@@ -18,6 +18,8 @@ import StopSellDialog from './StopSellDialog.vue'
 
 const PERIOD_DAYS = 14
 const OPEN_DAYS = 365
+const SYNC_REFRESH_MS = 2000
+const SYNCING = ['PENDING', 'SENDING', 'RETRY_WAIT']
 const AMOUNT = new Intl.NumberFormat('ko-KR')
 
 const route = useRoute()
@@ -34,6 +36,10 @@ const stopSellDialogVisible = ref(false)
 const minStayDialogVisible = ref(false)
 let anchor = null
 let dragging = false
+let clearOnRelease = false
+let syncTimer = null
+let requestNo = 0
+let mounted = true
 
 const typeCode = computed(() => route.query.type ?? roomTypes.value[0]?.code ?? null)
 const businessDate = computed(
@@ -65,19 +71,33 @@ const lastSentText = computed(() =>
     : 'OTA 전송 빈 칸 = 보낼 것 없음',
 )
 
-async function load() {
+async function load({ quiet = false } = {}) {
+  clearTimeout(syncTimer)
   if (!typeCode.value || !from.value) {
     return
   }
-  loading.value = true
+  const no = ++requestNo
+  loading.value = !quiet
   try {
-    calendar.value = await fetchInventoryCalendar({
+    const result = await fetchInventoryCalendar({
       type: typeCode.value,
       from: from.value,
       to: to.value,
     })
+    if (no === requestNo) {
+      calendar.value = result
+    }
   } finally {
-    loading.value = false
+    if (no === requestNo) {
+      loading.value = false
+      scheduleSync()
+    }
+  }
+}
+
+function scheduleSync() {
+  if (mounted && days.value.some((day) => SYNCING.includes(day.ari?.status))) {
+    syncTimer = setTimeout(() => load({ quiet: true }).catch(() => {}), SYNC_REFRESH_MS)
   }
 }
 
@@ -136,10 +156,7 @@ function pressDate(event, date) {
     selectRange(anchor, date)
     return
   }
-  if (selection.value && selection.value.from === date && selection.value.to === date) {
-    clearSelection()
-    return
-  }
+  clearOnRelease = selection.value?.from === date && selection.value.to === date
   anchor = date
   dragging = true
   selectRange(date, date)
@@ -147,11 +164,16 @@ function pressDate(event, date) {
 
 function enterDate(date) {
   if (dragging && !isPast(date)) {
+    clearOnRelease = false
     selectRange(anchor, date)
   }
 }
 
 function stopDragging() {
+  if (clearOnRelease) {
+    clearSelection()
+  }
+  clearOnRelease = false
   dragging = false
 }
 
@@ -180,14 +202,21 @@ function columnClass(day) {
   }
 }
 
-watch(() => [route.query.type, route.query.from], load)
+watch(
+  () => [route.query.type, route.query.from],
+  () => load(),
+)
 
 onMounted(() => {
   window.addEventListener('mouseup', stopDragging)
   init()
 })
 
-onBeforeUnmount(() => window.removeEventListener('mouseup', stopDragging))
+onBeforeUnmount(() => {
+  mounted = false
+  clearTimeout(syncTimer)
+  window.removeEventListener('mouseup', stopDragging)
+})
 </script>
 
 <template>
@@ -363,21 +392,21 @@ onBeforeUnmount(() => window.removeEventListener('mouseup', stopDragging))
     :rate-plans="ratePlans"
     :range="selection"
     :rate-plan-id="selectedPlanId"
-    @saved="load"
+    @saved="load()"
   />
   <StopSellDialog
     v-model:visible="stopSellDialogVisible"
     :room-type="summary"
     :range="selection"
     :stopped="allStopped"
-    @saved="load"
+    @saved="load()"
   />
   <MinStayDialog
     v-model:visible="minStayDialogVisible"
     :room-type="summary"
     :range="selection"
     :min-stay="firstMinStay"
-    @saved="load"
+    @saved="load()"
   />
 </template>
 
