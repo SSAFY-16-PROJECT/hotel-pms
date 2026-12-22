@@ -49,13 +49,13 @@ payload
 - 건마다 트랜잭션 하나: ① 만료 검사 ② `UPDATE ai_proposal SET status='APPROVED', reviewed_by, reviewed_at WHERE id=:id AND status='PROPOSED'` (0행이면 I001) ③ 다시 검사 ④ 종류별 적용기(`ProposalApplier`, 계약 ⑩)로 적용 ⑤ APPLIED와 `apply_result` 저장 후 커밋
 - 실패: 롤백한 뒤 별도 트랜잭션으로 APPLY_FAILED, `reviewed_by`, `reviewed_at`, `apply_result`(사유)를 쓴다(D-37). 예외는 AP-06의 "승인할 값" 문제(I003, I004, I006): 롤백하고 PROPOSED로 둔다
 - 적용기에는 `ApprovedProposal(proposalId, kind, payloadJson, businessDate, approvedBy)`를 넘긴다. `payloadJson`은 payload에 approved_payload를 덮은 값이다. 적용기는 적용 결과 한 줄을 돌려주고, 그것이 `apply_result`다(#37에서 계약 ⑩을 `String apply`로 바꿈)
-- 적용기가 없는 종류를 승인하면 I007 "적용하지 못했습니다. 아직 적용할 수 없는 종류입니다."로 APPLY_FAILED가 된다. 적용기는 ROOM_ASSIGN(#37), OUT_OF_ORDER·ROOM_MOVE(#39)가 있고 HK_ASSIGN은 #40에서 넣는다
+- 적용기가 없는 종류를 승인하면 I007 "적용하지 못했습니다. 아직 적용할 수 없는 종류입니다."로 APPLY_FAILED가 된다. 적용기는 ROOM_ASSIGN(#37), OUT_OF_ORDER·ROOM_MOVE(#39), HK_ASSIGN(#40)이 있다
 - 적용 중 계약이 C004(버전 다름)를 내거나, 그 밖의 이유로 실패한 뒤 대상 version이 바뀌어 있으면 APPLY_FAILED가 아니라 EXPIRED로 바꾸고 I002를 돌려준다(#37)
 
 | kind | 다시 검사 | 적용(계약 ⑨) |
 | --- | --- | --- |
 | ROOM_ASSIGN | 예약 CONFIRMED·미배정, 호실이 기간 내 비었음, 고장 아님, 사용 중, 타입 같음 또는 상위(rank, 최대 인원) | 운영 배정 기능(FRT-P01 `PUT /api/reservations/{id}/assignment`과 같은 서비스). 상위 타입이면 그 안에서 계약 ② `upgrade`. `room_assignment.ai_proposal_id` 기록 |
-| HK_ASSIGN | 작업이 UNASSIGNED, 담당자가 사용 중인 HOUSEKEEPING 계정 | 운영 청소 배정 기능(ROM-02 `PUT /api/housekeeping/tasks/assignments`와 같은 서비스). `housekeeping_task.ai_proposal_id`, `seq` 기록 |
+| HK_ASSIGN | 작업이 UNASSIGNED, 호실이 사용 중·DIRTY·오늘 고장 아님, 담당자가 사용 중인 HOUSEKEEPING 계정 | 운영 청소 배정 기능(`HousekeepingAssignmentService`). 담당자의 시작 안 한 작업 사이에 급한 순서로 끼워 넣고 `seq`를 다시 매긴다. `housekeeping_task.ai_proposal_id`, `seq` 기록 |
 | OUT_OF_ORDER | 시작일 ≥ 영업일, 호실 사용 중, 기간에 다른 고장 없음, 기간에 유효 배정 없음 | 운영 고장 등록 기능(ROM-P01 `POST /api/rooms/{id}/out-of-order`과 같은 서비스) → 계약 ③ `reduceForOutOfOrder` → 재고·요금 메시지 적재 |
 | ROOM_MOVE | IN_HOUSE: 새 호실이 남은 기간 비었음, 고장 아님, CLEAN·INSPECTED, 같은 타입 또는 상위. CONFIRMED: ROOM_ASSIGN과 같음 | IN_HOUSE: 운영 객실 변경 기능(RSV-P04 `POST /api/reservations/{id}/room-change`과 같은 서비스, FR-B4-07). CONFIRMED: 운영 배정 기능으로 재배정. 상위 타입이면 계약 ② |
 
@@ -135,7 +135,7 @@ LLM 호출
 - 감사 로그: CREATE(AI_PROPOSAL), 제안마다, 실행자 AI
 
 ### AP-02 청소 배정 제안 만들기
-`POST /api/ai/hk-assignments` · 계획
+`POST /api/ai/hk-assignments` · 구현됨
 
 - 화면: ROM-01 "청소 배정 제안", ROM-02 "청소 배정 제안" · 권한: 관리자 · 담당: 이종규
 - 근거: FR-AI2-01~04, FR-B6-02, FR-B6-05, UC-23, D-25, D-29
@@ -163,14 +163,14 @@ LLM 호출
 
 | 상태 | 코드 | 이름 | 메시지 | 언제 |
 | --- | --- | --- | --- | --- |
-| 422 | I009 | NO_UNASSIGNED_HK_TASKS | 오늘 미배정 청소 작업이 없습니다. | 영업일의 UNASSIGNED 작업이 0건 |
+| 422 | I009 | NO_UNASSIGNED_HK_TASKS | 오늘 미배정 청소 작업이 없습니다. | 아래 대상 작업이 0건 |
 | 422 | I010 | NO_ACTIVE_HOUSEKEEPER | 사용 중인 하우스키핑 계정이 없습니다. | active인 HOUSEKEEPING 계정이 0명 |
 
 규칙
 
-- 대상: 영업일의 UNASSIGNED 작업만(D-25). 우선순위는 곧 도착 > 얼리 체크인 요청 > 일반 체크아웃 > 연박 정비(FR-AI2-01, D-29)
-- 코드가 직원별 작업량을 맞추고(퇴실 정비와 연박 정비 가중치 다름) 같은 층끼리 묶는다. `seq`는 그 직원의 이미 배정된 작업 다음 번호부터 매긴다
-- LLM은 객실 메모 요약과 이유 문장만 쓴다. 실패·상한 초과면 코드가 만든 이유("곧 도착, 같은 층 묶음")만 쓴다
+- 대상: 영업일의 UNASSIGNED 작업(D-25) 중 호실이 사용 중이고 DIRTY이며 오늘 고장이 아닌 것. 우선순위는 곧 도착 > 얼리 체크인 요청 > 일반 체크아웃 > 연박 정비(FR-AI2-01, D-29)
+- 코드가 직원별 작업량을 맞추고(퇴실 정비와 연박 정비 가중치 다름) 같은 층끼리 묶는다. `seq`는 그 직원의 시작 안 한 작업과 함께 급한 순서로 매긴다. 급한 방은 덜 급한 기존 작업보다 앞에 들어가고, 급한 정도가 같으면 기존 작업이 먼저다(#40)
+- LLM은 메모가 있는 객실의 메모 요약과 이유 문장만 쓴다. 메모가 없거나 실패·상한 초과면 코드가 만든 이유("15:00 도착 예정, 9층 3실 묶음")를 쓴다. 메모가 있는 객실이 없으면 LLM을 부르지 않고 `memoSummarized`는 true다
 - 이 영업일의 PROPOSED HK_ASSIGN을 모두 EXPIRED로 바꾼 뒤 새로 넣는다(한 트랜잭션)
 - 화면은 성공하면 토스트 "청소 배정 제안이 승인함에 있습니다" + [승인함 열기](AI-01 화면 청소 배정 탭)
 - 감사 로그: CREATE(AI_PROPOSAL), 제안마다, 실행자 AI
@@ -415,7 +415,7 @@ LLM 호출
 
 - 한 트랜잭션: 만료 검사 → 조건부 UPDATE(PROPOSED일 때만 APPROVED) → 다시 검사 → 적용기(계약 ⑩)로 적용(계약 ⑨, 5.1 표) → APPLIED. APPROVED는 커밋되지 않는다(D-37)
 - 실패하면 롤백한다. I003·I004·I006(승인할 값 문제)은 PROPOSED로 두어 다른 값을 고르게 한다. I007과 S 코드는 별도 트랜잭션으로 APPLY_FAILED와 사유(`apply_result`), 처리자·시각을 쓴다
-- 고친 값은 `approved_payload`에 둔다(D-43). 청소 담당자를 바꾸면 `seq`는 새 담당자의 지금 마지막 순서 + 1
+- 고친 값은 `approved_payload`에 둔다(D-43). 청소 배정의 `seq`는 승인할 때 담당자의 시작 안 한 작업 사이에 급한 순서로 다시 정한다. 담당자를 바꿔 승인해도 같다(#40)
 - 보낸 값이 원래 제안(1위 호실, 제안 담당자)과 같으면 `approved_payload`를 두지 않는다
 - `nextProposalId`: 같은 종류·같은 대상 영업일의 PROPOSED를 AP-04 화면 순서로 놓고 승인한 제안 다음 행. 마지막이었으면 앞쪽 첫 행(#37)
 - I003·I004 메시지의 호실 번호는 승인할 호실이다. 호실이 없으면 "그 호실"로 쓴다
@@ -678,7 +678,7 @@ LLM은 SQL을 만들지 않고 아래 도구만 부른다(FR-AI3-02). 도구는 
 | findHousekeepingProgress 청소 진행률 | 조회 | 없음(영업일) | 전체·남음·미배정·배정·진행 중·완료(건너뜀 포함) 수, 담당자별(직원 이름, 작업 수, 남은 수) | 운영 하우스키핑 조회(ROM-02와 같은 서비스) | ROM-02 `/housekeeping/tasks` |
 | findDailyStats 점유율·ADR·RevPAR | 조회 | from, to | businessDate, roomsSold, availableRooms, occupancy, adr, revpar, roomRevenue, penaltyRevenue | 운영 일 마감 기록의 통계 컬럼(night_audit_run, NA-02와 같은 데이터). 아직 없음(#33 이후) | NA-01 |
 | proposeRoomAssignments 객실 자동 배정 실행 | 제안 생성 | 없음(영업일) | createdCount, upgradeCount, unassignableCount | AP-01과 같은 서비스(⑦, ⑧) | AI-01 화면 객실 배정 탭 |
-| proposeHousekeepingAssignments 청소 자동 배정 실행 | 제안 생성 | 없음(영업일) | createdCount, batchId | AP-02와 같은 서비스. 아직 없음(#40 이후) | AI-01 화면 청소 배정 탭 |
+| proposeHousekeepingAssignments 청소 자동 배정 실행 | 제안 생성 | 없음(영업일) | createdCount, assigneeCount | AP-02와 같은 서비스 | AI-01 화면 청소 배정 탭 |
 | proposeRoomMove 객실 변경 | 제안 생성 | reservationNo 또는 roomNo, toRoomNo(선택) | proposalId | 예약번호로 찾기 ⑧ `searchReservations(reservationNo)`, 운영 배정·호실 조회, 후보 `RoomCandidateService` | AI-01 화면 객실 변경 탭 |
 | proposeOutOfOrder 호실 고장 처리 | 제안 생성 | roomNo, startDate, endDate, reason(200자 이내) | outOfOrderProposalId, 묶인 roomMoveProposalIds, 옮길 호실이 없는 예약번호 | 운영 고장 영향 조회(ROM-P01 `GET /api/rooms/{id}/out-of-order/impact`과 같은 서비스) | AI-01 화면 고장 처리 탭 |
 
