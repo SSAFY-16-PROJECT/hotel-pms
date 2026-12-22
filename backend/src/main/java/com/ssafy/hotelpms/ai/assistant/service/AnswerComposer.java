@@ -19,6 +19,8 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -84,7 +86,6 @@ public class AnswerComposer {
     private String proposalSummary(List<AiProposal> proposals) {
         List<AiProposal> outOfOrders = byKind(proposals, ProposalKind.OUT_OF_ORDER);
         List<AiProposal> moves = byKind(proposals, ProposalKind.ROOM_MOVE);
-        List<AiProposal> assigns = byKind(proposals, ProposalKind.ROOM_ASSIGN);
         if (!outOfOrders.isEmpty()) {
             ProposalPayload payload = payload(outOfOrders.getFirst());
             StringBuilder summary = new StringBuilder("%s호 고장 처리를 제안으로 등록했습니다."
@@ -103,7 +104,15 @@ public class AnswerComposer {
         if (!moves.isEmpty()) {
             return "%s호 객실 변경을 제안으로 등록했습니다.".formatted(payload(moves.getFirst()).text("fromRoomNo"));
         }
-        return "객실 배정 제안 %d건을 승인함에 등록했습니다.".formatted(assigns.size());
+        return Stream.of(countText("객실 배정", byKind(proposals, ProposalKind.ROOM_ASSIGN)),
+                        countText("청소 배정", byKind(proposals, ProposalKind.HK_ASSIGN)))
+                .flatMap(Optional::stream)
+                .collect(Collectors.joining(", ", "", "을 승인함에 등록했습니다."));
+    }
+
+    private static Optional<String> countText(String label, List<AiProposal> proposals) {
+        return proposals.isEmpty() ? Optional.empty()
+                : Optional.of("%s 제안 %d건".formatted(label, proposals.size()));
     }
 
     private static List<AiProposal> byKind(List<AiProposal> proposals, ProposalKind kind) {

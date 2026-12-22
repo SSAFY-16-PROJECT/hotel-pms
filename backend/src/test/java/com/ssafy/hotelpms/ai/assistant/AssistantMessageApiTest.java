@@ -187,6 +187,36 @@ class AssistantMessageApiTest {
     }
 
     @Test
+    @DisplayName("청소 배정 제안의 정형 문장과 승인함 링크")
+    void cleaningProposals() throws Exception {
+        long cleaning = proposal("HK_ASSIGN", "{\"roomNo\": \"903\", \"taskType\": \"CHECKOUT\", \"seq\": 1}");
+        stops(turn -> turn.addProposal(cleaning));
+
+        send(admin, "청소 배정해 줘")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.answer.summary").value("청소 배정 제안 1건을 승인함에 등록했습니다."))
+                .andExpect(jsonPath("$.data.answer.links[0].query.kind").value("HK_ASSIGN"));
+    }
+
+    @Test
+    @DisplayName("객실 배정과 청소 배정을 함께 제안하면 종류별 건수를 쓴다")
+    void roomAndCleaningProposals() throws Exception {
+        long cleaning = proposal("HK_ASSIGN", "{\"roomNo\": \"903\", \"taskType\": \"CHECKOUT\", \"seq\": 1}");
+        long room = proposal("ROOM_ASSIGN", """
+                {"reservationId": 990000001, "reservationNo": "R-MSG-1", "rooms": []}
+                """);
+        stops(turn -> {
+            turn.addProposal(room);
+            turn.addProposal(cleaning);
+        });
+
+        send(admin, "객실이랑 청소 모두 배정해 줘")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.answer.summary")
+                        .value("객실 배정 제안 1건, 청소 배정 제안 1건을 승인함에 등록했습니다."));
+    }
+
+    @Test
     @DisplayName("같은 앞 대화·같은 질문이면 캐시에서 답하고 LLM을 부르지 않으며, 호출 기록에 cached로 남긴다")
     void cachedAnswer() throws Exception {
         long otherId = user("msg-admin2", Role.ADMIN);
