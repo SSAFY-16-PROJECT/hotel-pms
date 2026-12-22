@@ -4,6 +4,8 @@ import com.ssafy.hotelpms.ai.assistant.domain.AssistantTurn;
 import com.ssafy.hotelpms.ai.assistant.service.AssistantProposalService;
 import com.ssafy.hotelpms.ai.assistant.service.AssistantProposalService.OutOfOrderProposals;
 import com.ssafy.hotelpms.ai.proposal.domain.AiProposal;
+import com.ssafy.hotelpms.ai.proposal.hkassign.dto.HkAssignRunResponse;
+import com.ssafy.hotelpms.ai.proposal.hkassign.service.HkAutoAssignService;
 import com.ssafy.hotelpms.ai.proposal.repository.AiProposalRepository;
 import com.ssafy.hotelpms.ai.proposal.roomassign.dto.RoomAssignRunResponse;
 import com.ssafy.hotelpms.ai.proposal.roomassign.service.RoomAutoAssignService;
@@ -16,6 +18,7 @@ import com.ssafy.hotelpms.operations.room.domain.Room;
 import com.ssafy.hotelpms.operations.room.repository.RoomRepository;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.tool.annotation.Tool;
@@ -30,6 +33,7 @@ public class ProposalTools {
 
     private final AssistantProposalService assistantProposalService;
     private final RoomAutoAssignService roomAutoAssignService;
+    private final HkAutoAssignService hkAutoAssignService;
     private final AiProposalRepository aiProposalRepository;
     private final SalesQueryContract salesQueryContract;
     private final RoomRepository roomRepository;
@@ -85,11 +89,23 @@ public class ProposalTools {
     public RoomAssignResult proposeRoomAssignments(ToolContext context) {
         AssistantTurn turn = ToolSupport.turn(context);
         RoomAssignRunResponse response = roomAutoAssignService.propose(turn.getUserId());
-        aiProposalRepository.findByBatchIdOrderByIdAsc(response.batchId()).stream()
-                .map(AiProposal::getId)
-                .forEach(turn::addProposal);
+        addProposals(turn, response.batchId());
         return new RoomAssignResult(response.createdCount(), response.upgradeCount(),
                 response.unassignable().size());
+    }
+
+    @Tool(description = "오늘 담당자가 없는 청소 작업의 담당자와 순서를 승인함에 제안한다")
+    public HousekeepingAssignResult proposeHousekeepingAssignments(ToolContext context) {
+        AssistantTurn turn = ToolSupport.turn(context);
+        HkAssignRunResponse response = hkAutoAssignService.propose(turn.getUserId());
+        addProposals(turn, response.batchId());
+        return new HousekeepingAssignResult(response.createdCount(), response.assigneeCount());
+    }
+
+    private void addProposals(AssistantTurn turn, UUID batchId) {
+        aiProposalRepository.findByBatchIdOrderByIdAsc(batchId).stream()
+                .map(AiProposal::getId)
+                .forEach(turn::addProposal);
     }
 
     private Room room(String roomNo) {
@@ -138,5 +154,8 @@ public class ProposalTools {
     }
 
     public record RoomAssignResult(int createdCount, int upgradeCount, int unassignableCount) {
+    }
+
+    public record HousekeepingAssignResult(int createdCount, int assigneeCount) {
     }
 }
