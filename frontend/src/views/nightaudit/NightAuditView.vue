@@ -158,9 +158,9 @@ onMounted(load)
           :key="`${warning.kind}${warning.roomTypeCode}${warning.stayDate}`"
           class="is-warn"
         >
-          대조 경고 {{ reconcileText(warning) }}
+          {{ reconcileText(warning) }}
         </li>
-        <li v-if="lastResult.result.reconcileWarnings.length === 0">재고 대조 이상 없음</li>
+        <li v-if="lastResult.result.reconcileWarnings.length === 0">판매 수, 고장 수 이상 없음</li>
       </ul>
     </section>
 
@@ -314,10 +314,6 @@ onMounted(load)
         <div v-for="row in planRows(status.plan)" :key="row.label" class="plan-row">
           <dt>{{ row.label }}</dt>
           <dd class="tabular-nums">{{ row.value }}</dd>
-        </div>
-        <div class="plan-row">
-          <dt>판매 수와 고장 수 대조</dt>
-          <dd>다르면 경고만 남기고 마감은 계속</dd>
         </div>
         <div class="plan-row">
           <dt>영업일 넘김</dt>

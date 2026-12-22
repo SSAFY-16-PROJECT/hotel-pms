@@ -1,7 +1,10 @@
 import { formatMoney, formatPercent, formatShortDate, formatTime } from '@/common/format'
 import { isNextDayArrival } from '@/views/frontdesk/frontdeskFormat'
 
-const RECONCILE_LABELS = { SOLD_COUNT: '판매 수', OUT_OF_ORDER_COUNT: '고장 수' }
+const RECONCILE_LABELS = {
+  SOLD_COUNT: { count: '판매 수', source: '실제 예약' },
+  OUT_OF_ORDER_COUNT: { count: '고장 수', source: '고장 등록' },
+}
 
 export function planRows(plan) {
   return [
@@ -58,5 +61,6 @@ export function blockedText(status, isEveryNoShowConfirmed) {
 }
 
 export function reconcileText(warning) {
-  return `${warning.roomTypeCode} ${formatShortDate(warning.stayDate)} ${RECONCILE_LABELS[warning.kind]}: 재고 ${warning.actual}, 실제 ${warning.expected}`
+  const { count, source } = RECONCILE_LABELS[warning.kind]
+  return `${warning.roomTypeCode} ${formatShortDate(warning.stayDate)} ${count}가 맞지 않습니다. 요금·재고 ${warning.actual}실, ${source} ${warning.expected}실`
 }
