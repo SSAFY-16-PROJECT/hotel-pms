@@ -17,7 +17,12 @@ public interface ReservationQueryContract {
 
     List<GuestStayCount> countStays(Collection<Long> guestIds);
 
+    NoShowPreview previewNoShow(long reservationId, LocalDate businessDate);
+
     record GuestStayCount(long guestId, int checkedOutCount, LocalDate lastStayDate) {
+    }
+
+    record NoShowPreview(long reservationId, long penaltyAmount, long refundAmount) {
     }
 
     record ReservationView(

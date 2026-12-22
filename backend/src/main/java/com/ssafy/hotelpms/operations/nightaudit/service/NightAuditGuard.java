@@ -17,7 +17,6 @@ public class NightAuditGuard {
     private final NightAuditRunRepository nightAuditRunRepository;
     private final HotelSettingService hotelSettingService;
 
-    // 별도 트랜잭션: 확인용 잠금을 바로 풀어 일 마감의 NOWAIT와 겹치지 않게
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void checkNotRunning() {
         if (isLocked()) {

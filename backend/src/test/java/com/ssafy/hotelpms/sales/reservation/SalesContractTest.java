@@ -16,6 +16,7 @@ import com.ssafy.hotelpms.contract.reservation.ReservationChangeContract.RevertU
 import com.ssafy.hotelpms.contract.reservation.ReservationChangeContract.TouchCommand;
 import com.ssafy.hotelpms.contract.reservation.ReservationChangeContract.UpgradeCommand;
 import com.ssafy.hotelpms.contract.reservation.ReservationQueryContract.GuestStayCount;
+import com.ssafy.hotelpms.contract.reservation.ReservationQueryContract.NoShowPreview;
 import com.ssafy.hotelpms.contract.reservation.ReservationQueryContract.ReservationView;
 import com.ssafy.hotelpms.contract.reservation.ReservationStatusContract.CheckInCommand;
 import com.ssafy.hotelpms.contract.reservation.ReservationStatusContract.CheckOutCommand;
@@ -158,6 +159,10 @@ class SalesContractTest {
         assertThat(data.soldCount("2027-06-01")).isEqualTo(31);
 
         assertCode(() -> contract.markNoShow(new NoShowCommand(id, DAY2, systemId)), "S002");
+        assertCode(() -> contract.previewNoShow(id, DAY2), "S002");
+        assertThat(contract.previewNoShow(id, DAY1)).isEqualTo(new NoShowPreview(id, 101_000, 102_000));
+        assertThat(contract.findReservations(List.of(id)).getFirst().status()).isEqualTo("CONFIRMED");
+
         NoShowResult result = contract.markNoShow(new NoShowCommand(id, DAY1, systemId));
 
         assertThat(result.reservation().status()).isEqualTo("NO_SHOW");

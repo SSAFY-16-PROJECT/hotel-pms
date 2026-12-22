@@ -109,7 +109,7 @@ public class FrontDeskSummaryService {
     }
 
     // 영업일 < (서울 현재 일시 − 마감 시각)의 날짜. 마감 시각 02:00이면 12/5 02:00부터 12/4가 밀림
-    static boolean isBusinessDateBehind(LocalDate businessDate, LocalTime nightAuditTime, OffsetDateTime now) {
+    public static boolean isBusinessDateBehind(LocalDate businessDate, LocalTime nightAuditTime, OffsetDateTime now) {
         LocalDate auditDay = now.atZoneSameInstant(StayTimes.SEOUL)
                 .minusHours(nightAuditTime.getHour())
                 .minusMinutes(nightAuditTime.getMinute())

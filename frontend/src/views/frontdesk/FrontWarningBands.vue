@@ -1,5 +1,6 @@
 <!-- FRT-01 경고 띠: OPEN 오버부킹 건마다 한 줄, 영업일 밀림(D-42, D-29). 회색 바탕 + 빨간 !, 빨강은 핵심 숫자에만 -->
 <script setup>
+import { useRouter } from 'vue-router'
 import Button from 'primevue/button'
 import { formatMonthDay } from '@/common/format'
 import { PENDING_SCREENS } from './frontDeskLinks'
@@ -7,6 +8,8 @@ import { PENDING_SCREENS } from './frontDeskLinks'
 defineProps({
   summary: { type: Object, required: true },
 })
+
+const router = useRouter()
 
 function guestsText(band) {
   if (band.unassignedGuests.length === 0) {
@@ -41,9 +44,13 @@ function guestsText(band) {
     <div v-if="summary.businessDateBehind" class="warning-band">
       <i class="pi pi-exclamation-circle warning-icon" aria-hidden="true" />
       <span class="warning-text">영업일이 밀렸습니다. 일 마감을 실행하십시오</span>
-      <span v-tooltip.top="PENDING_SCREENS.nightAudit" class="warning-action">
-        <Button label="일 마감 열기" text size="small" disabled />
-      </span>
+      <Button
+        label="일 마감 열기"
+        text
+        size="small"
+        class="warning-action"
+        @click="router.push('/night-audit')"
+      />
     </div>
   </div>
 </template>

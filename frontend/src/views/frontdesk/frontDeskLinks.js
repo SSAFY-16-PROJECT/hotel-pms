@@ -2,7 +2,6 @@
 // 값은 버튼을 끌 때 보여 줄 사유
 export const PENDING_SCREENS = {
   overbooking: '채널 오버부킹 화면을 준비하고 있습니다',
-  nightAudit: '일 마감 화면을 준비하고 있습니다',
   roomMove: '객실 변경 화면을 준비하고 있습니다',
   stayChange: '연장·조기 퇴실 화면을 준비하고 있습니다',
 }

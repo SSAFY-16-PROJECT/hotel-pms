@@ -68,7 +68,15 @@ public enum OperationsErrorCode implements ErrorCode {
     ROOM_INACTIVE(HttpStatus.UNPROCESSABLE_CONTENT, "O062",
             "사용하지 않는 호실입니다"),
     OOO_ALREADY_ENDED(HttpStatus.CONFLICT, "O063",
-            "이미 끝났거나 해제된 고장입니다. 다시 불러오십시오.");
+            "이미 끝났거나 해제된 고장입니다. 다시 불러오십시오."),
+    NA_ALREADY_DONE(HttpStatus.CONFLICT, "O064",
+            "이미 마감한 영업일입니다"),
+    NA_RUNNING(HttpStatus.CONFLICT, "O065",
+            "일 마감이 실행 중입니다"),
+    NA_PRECHECK_CHANGED(HttpStatus.UNPROCESSABLE_CONTENT, "O066",
+            "점검 내용이 바뀌었습니다. 다시 확인하십시오."),
+    NA_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "O067",
+            "일 마감이 멈췄습니다. 기록을 확인하고 다시 실행하십시오.");
 
     private final HttpStatus status;
     private final String code;

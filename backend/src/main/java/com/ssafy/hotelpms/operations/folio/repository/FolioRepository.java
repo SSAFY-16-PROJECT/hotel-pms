@@ -22,6 +22,10 @@ public interface FolioRepository extends JpaRepository<Folio, Long> {
     Optional<Folio> findByReservationIdForUpdate(@Param("reservationId") long reservationId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT f FROM Folio f WHERE f.reservationId IN :reservationIds ORDER BY f.id")
+    List<Folio> findByReservationIdsForUpdate(@Param("reservationIds") Collection<Long> reservationIds);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT f FROM Folio f WHERE f.id = :id")
     Optional<Folio> findByIdForUpdate(@Param("id") long id);
 }

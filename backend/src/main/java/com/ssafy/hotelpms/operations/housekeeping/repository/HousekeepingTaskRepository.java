@@ -36,6 +36,9 @@ public interface HousekeepingTaskRepository extends JpaRepository<HousekeepingTa
 
     List<HousekeepingTask> findByBusinessDate(LocalDate businessDate);
 
+    List<HousekeepingTask> findByBusinessDateAndStatusOrderById(LocalDate businessDate,
+            HousekeepingTaskStatus status);
+
     List<HousekeepingTask> findByBusinessDateAndAssigneeId(LocalDate businessDate, long assigneeId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
@@ -61,6 +64,14 @@ public interface HousekeepingTaskRepository extends JpaRepository<HousekeepingTa
             ON CONFLICT (room_id, business_date, task_type) DO NOTHING
             """, nativeQuery = true)
     int insertCheckoutIfAbsent(@Param("roomId") long roomId, @Param("businessDate") LocalDate businessDate);
+
+    @Modifying(flushAutomatically = true)
+    @Query(value = """
+            INSERT INTO housekeeping_task (room_id, task_type, business_date, status, created_at, version)
+            VALUES (:roomId, 'STAYOVER', :businessDate, 'UNASSIGNED', now(), 0)
+            ON CONFLICT (room_id, business_date, task_type) DO NOTHING
+            """, nativeQuery = true)
+    int insertStayoverIfAbsent(@Param("roomId") long roomId, @Param("businessDate") LocalDate businessDate);
 
     @Modifying(flushAutomatically = true)
     @Query(value = """

@@ -1,5 +1,6 @@
 package com.ssafy.hotelpms.operations.room.repository;
 
+import com.ssafy.hotelpms.operations.room.domain.HkStatus;
 import com.ssafy.hotelpms.operations.room.domain.Room;
 import jakarta.persistence.LockModeType;
 import java.time.LocalDate;
@@ -19,6 +20,9 @@ public interface RoomRepository extends JpaRepository<Room, Long> {
 
     long countByActiveTrue();
 
+    @Query("SELECT r.id FROM Room r WHERE r.active = true AND r.hkStatus = :hkStatus")
+    List<Long> findActiveIdsByHkStatus(@Param("hkStatus") HkStatus hkStatus);
+
     boolean existsByRoomNo(String roomNo);
 
     Optional<Room> findByRoomNo(String roomNo);
@@ -28,6 +32,10 @@ public interface RoomRepository extends JpaRepository<Room, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT r FROM Room r WHERE r.id = :id")
     Optional<Room> findByIdForUpdate(@Param("id") long id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT r FROM Room r WHERE r.id IN :ids ORDER BY r.id")
+    List<Room> findAllByIdForUpdate(@Param("ids") Collection<Long> ids);
 
     // 체크아웃 당일 투숙 중 여부는 stay로만 알 수 있음
     @Query(value = """

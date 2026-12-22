@@ -67,4 +67,26 @@ public class NightAuditRun {
 
     @JdbcTypeCode(SqlTypes.JSON)
     private String result;
+
+    public void start(NightAuditTrigger trigger, long actorId) {
+        this.triggerType = trigger;
+        this.runBy = actorId;
+        this.status = NightAuditStatus.RUNNING;
+        this.attemptCount++;
+        this.startedAt = OffsetDateTime.now();
+        this.finishedAt = null;
+    }
+
+    public void complete(String result) {
+        this.status = NightAuditStatus.DONE;
+        this.finishedAt = OffsetDateTime.now();
+        this.result = result;
+    }
+
+    public void fail(String lastError, String result) {
+        this.status = NightAuditStatus.FAILED;
+        this.finishedAt = OffsetDateTime.now();
+        this.lastError = lastError;
+        this.result = result;
+    }
 }
