@@ -6,10 +6,12 @@ import com.ssafy.hotelpms.common.auth.domain.AppUser;
 import com.ssafy.hotelpms.common.auth.repository.AppUserRepository;
 import com.ssafy.hotelpms.common.exception.CustomException;
 import com.ssafy.hotelpms.common.setting.service.HotelSettingService;
+import com.ssafy.hotelpms.contract.nightaudit.NightAuditSupportContract;
 import com.ssafy.hotelpms.contract.reservation.ReservationQueryContract.ReservationView;
 import com.ssafy.hotelpms.operations.exception.OperationsErrorCode;
 import com.ssafy.hotelpms.operations.nightaudit.domain.ClosingReservations;
 import com.ssafy.hotelpms.operations.nightaudit.domain.ClosingResult;
+import com.ssafy.hotelpms.operations.nightaudit.domain.ClosingResult.ExpiredOverbooking;
 import com.ssafy.hotelpms.operations.nightaudit.domain.ClosingResult.Failure;
 import com.ssafy.hotelpms.operations.nightaudit.domain.ClosingResult.NoShow;
 import com.ssafy.hotelpms.operations.nightaudit.domain.ClosingResult.PostingError;
@@ -47,6 +49,7 @@ public class NightAuditRunService {
     private final RoomChargeStep roomChargeStep;
     private final HousekeepingStep housekeepingStep;
     private final ReconcileStep reconcileStep;
+    private final NightAuditSupportContract nightAuditSupportContract;
     private final ProposalExpiryService proposalExpiryService;
     private final HotelSettingService hotelSettingService;
     private final NightAuditRunRepository nightAuditRunRepository;
@@ -89,8 +92,13 @@ public class NightAuditRunService {
         List<NoShow> noShows = noShowStep.apply(closing, actorId);
         List<PostingError> postingErrors = roomChargeStep.apply(closing, actorId);
         housekeepingStep.apply(closing);
+        List<ExpiredOverbooking> expiredOverbookings = nightAuditSupportContract.expireOverbookings(businessDate)
+                .stream()
+                .map(expired -> new ExpiredOverbooking(expired.caseId(), expired.roomTypeCode(), expired.stayDate(),
+                        expired.overCount()))
+                .toList();
         proposalExpiryService.expireForNightAudit(businessDate);
-        ClosingResult result = new ClosingResult(noShows, postingErrors, List.of(),
+        ClosingResult result = new ClosingResult(noShows, postingErrors, expiredOverbookings,
                 reconcileStep.check(businessDate), null);
         hotelSettingService.advanceBusinessDate(businessDate, AuditActor.user(actorId));
         nightAuditRunRecorder.complete(attempt, result);

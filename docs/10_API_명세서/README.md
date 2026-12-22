@@ -411,7 +411,7 @@
 | --- | --- | --- | --- | --- |
 | ⑬ | `RoomTypeQueryContract` | 정기주 → 이종규 | `findRoomTypes()` → `RoomTypeItem(id, code, nameKo, rank, maxOccupancy, onSale)`, 순위 순 | OP-06, OP-50~58, AP-01 업그레이드 후보 |
 | ⑭ | `ReservationQueryContract` | 정기주 → 이종규 | `findReservation(id)`, `findReservations(ids)`, `findFrontDesk(businessDate)`, `findStaying(from, to)`, `findByGuest(guestId)`, `countStays(guestIds)`, `previewNoShow(id, businessDate)` | OP-01~24, OP-50·52·58·60·65, AP-03~07 만료 검사 |
-| ⑮ | `NightAuditSupportContract` | 정기주 → 이종규 | `expireOverbookings(stayDate, actorId)`, `reconcileInventory(fromDate, expectedOutOfOrder)`, `purgeSentOutbox(businessDate)` | OP-66 ④⑥⑨ |
+| ⑮ | `NightAuditSupportContract` | 정기주 → 이종규 | `expireOverbookings(stayDate)`, `reconcileInventory(fromDate, expectedOutOfOrder)`, `purgeSentOutbox(businessDate)` | OP-66 ④⑥⑨ |
 | ⑯ | `AssignmentQueryContract` | 이종규 → 정기주 | `findCurrentAssignments(reservationIds)` → `CurrentAssignment(reservationId, roomId, roomNo, hkStatus, startDate, endDate)`, `previewDatesChange(reservationId, roomTypeId, checkInDate, checkOutDate)` → `AssignmentPreview(roomNo, effect, releaseReason, conflictDate)`(미배정이면 빈 값) | SA-13·14·17, CH-11·13·18~20 |
 
 - ⑭ `ReservationView`: reservationId, reservationNo, status, source, otaReservationNo, guestId, bookedGuestName, bookedRoomTypeId, roomTypeId, ratePlanCode, checkInDate, checkOutDate, adults, children, specialRequest, eta, cancelPolicy, totalAmount, version. ⑦ `findArrivals`는 AI-1 입력으로 그대로 둔다

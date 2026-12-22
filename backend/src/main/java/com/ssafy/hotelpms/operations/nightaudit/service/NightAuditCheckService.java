@@ -7,6 +7,7 @@ import com.ssafy.hotelpms.common.setting.dto.HotelSettingResponse;
 import com.ssafy.hotelpms.common.setting.service.HotelSettingService;
 import com.ssafy.hotelpms.contract.query.RoomTypeQueryContract;
 import com.ssafy.hotelpms.contract.query.RoomTypeQueryContract.RoomTypeItem;
+import com.ssafy.hotelpms.contract.query.SalesQueryContract;
 import com.ssafy.hotelpms.contract.reservation.NightRateContract;
 import com.ssafy.hotelpms.contract.reservation.NightRateContract.NightRate;
 import com.ssafy.hotelpms.contract.reservation.ReservationQueryContract;
@@ -60,6 +61,7 @@ public class NightAuditCheckService {
 
     private final ReservationQueryContract reservationQueryContract;
     private final RoomTypeQueryContract roomTypeQueryContract;
+    private final SalesQueryContract salesQueryContract;
     private final NightRateContract nightRateContract;
     private final NightAuditRunRepository nightAuditRunRepository;
     private final NightAuditGuard nightAuditGuard;
@@ -198,7 +200,10 @@ public class NightAuditCheckService {
         BigDecimal occupancy = available <= 0 ? BigDecimal.ZERO
                 : BigDecimal.valueOf(roomCharges).divide(BigDecimal.valueOf(available), 4, RoundingMode.HALF_UP);
         long penaltyTotal = arrivals.stream().mapToLong(Arrival::noShowPenalty).sum();
-        return new Plan(arrivals.size(), penaltyTotal, roomCharges, closing.stayingOver().size(), 0,
+        int overbookings = (int) salesQueryContract.findOpenOverbookings().stream()
+                .filter(overbooking -> overbooking.date().equals(closing.businessDate()))
+                .count();
+        return new Plan(arrivals.size(), penaltyTotal, roomCharges, closing.stayingOver().size(), overbookings,
                 proposalExpiryService.countForNightAudit(closing.businessDate()), occupancy);
     }
 

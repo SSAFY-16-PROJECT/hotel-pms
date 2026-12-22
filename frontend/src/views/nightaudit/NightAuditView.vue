@@ -154,6 +154,13 @@ onMounted(load)
           객실료 {{ error.reservationNo }}: {{ error.message }}
         </li>
         <li
+          v-for="expired in lastResult.result.expiredOverbookings"
+          :key="`overbooking-${expired.caseId}`"
+          class="is-warn"
+        >
+          오버부킹 {{ expired.roomTypeCode }} {{ expired.overCount }}실을 풀지 못하고 마감했습니다
+        </li>
+        <li
           v-for="warning in lastResult.result.reconcileWarnings"
           :key="`${warning.kind}${warning.roomTypeCode}${warning.stayDate}`"
           class="is-warn"
