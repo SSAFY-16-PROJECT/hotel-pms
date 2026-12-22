@@ -23,6 +23,7 @@ import com.ssafy.hotelpms.operations.folio.repository.FolioRepository;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -32,6 +33,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class FolioQueryService {
+
+    private static final Set<String> NOT_STAYED = Set.of("CANCELLED", "NO_SHOW");
 
     private final FolioRepository folioRepository;
     private final FolioItemRepository folioItemRepository;
@@ -113,6 +116,9 @@ public class FolioQueryService {
 
     private static List<UnpostedNight> unpostedNights(List<NightRate> nightRates, ReservationView reservation,
             FolioLedger ledger) {
+        if (NOT_STAYED.contains(reservation.status())) {
+            return List.of();
+        }
         return nightRates.stream()
                 .filter(night -> night.stayDate().isBefore(reservation.checkOutDate()))
                 .filter(night -> !ledger.isRoomChargePosted(night.stayDate()))
