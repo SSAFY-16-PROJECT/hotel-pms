@@ -90,6 +90,9 @@ const blockedReason = computed(() => {
   if (!phone.value.trim()) {
     return '연락처를 입력하십시오'
   }
+  if (phoneChanged.value && phone.value.includes('*')) {
+    return '연락처를 바꾸려면 전체 번호를 입력하십시오'
+  }
   if (!idChecked.value) {
     return '신분증 확인이 필요합니다'
   }
