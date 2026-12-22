@@ -160,6 +160,12 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
     <template #actions>
       <Button label="새 예약" icon="pi pi-plus" @click="router.push('/reservations/new')" />
     </template>
+watch(businessDate, (date, previous) => {
+  if (previous && !route.query.from) {
+    load()
+  }
+})
+
   </PageHeader>
   <ReservationGuestTabs />
 

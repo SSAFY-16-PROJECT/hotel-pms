@@ -69,12 +69,16 @@ function refreshBadges() {
   proposals.refresh().catch(() => {})
 }
 
-watch(() => route.path, refreshBadges)
-
-onMounted(() => {
+function refresh() {
   hotel.load().catch(() => {})
   refreshBadges()
-  badgeTimer = setInterval(refreshBadges, BADGE_REFRESH_MS)
+}
+
+watch(() => route.path, refresh)
+
+onMounted(() => {
+  refresh()
+  badgeTimer = setInterval(refresh, BADGE_REFRESH_MS)
 })
 
 onBeforeUnmount(() => clearInterval(badgeTimer))
