@@ -127,7 +127,9 @@ public class LlmToolGateway {
             return null;
         }
         try {
-            return converter.convert(text);
+            int start = text.indexOf('{');
+            boolean prefixed = start > 0 && text.stripTrailing().endsWith("}");
+            return converter.convert(prefixed ? text.substring(start) : text);
         } catch (RuntimeException e) {
             log.warn("비서 최종 답 형식 오류: error={}", e.toString());
             return null;

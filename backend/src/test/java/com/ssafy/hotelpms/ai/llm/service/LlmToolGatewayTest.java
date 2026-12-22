@@ -413,6 +413,18 @@ class LlmToolGatewayTest {
     }
 
     @Test
+    @DisplayName("JSON 앞에 문장이 붙은 답은 JSON만 읽고 큰 모델을 부르지 않는다")
+    void readsJsonAfterText() {
+        useLunaWithSolFallback();
+        respond(answer("1001호를 언제까지 막을까요?" + ANSWER_JSON));
+
+        ToolChatResult<Answer> result = gateway.chat(call(QUESTION, null));
+
+        assertThat(result.value()).isEqualTo(new Answer("ANSWER", "9층은 1실이 청소 완료입니다."));
+        assertThat(records).extracting(CallRecord::model).containsExactly("gpt-6-luna");
+    }
+
+    @Test
     @DisplayName("작은 모델이 답하면 큰 모델을 부르지 않는다")
     void staysOnPrimary() {
         useLunaWithSolFallback();
