@@ -312,43 +312,57 @@ function dialogModel(name) {
 }
 
 .folio-headline-label {
-  font-size: 13px;
+  font-size: 12px;
   color: var(--p-pms-muted);
 }
 
 .folio-headline-amount {
   font-size: 26px;
-  font-weight: 700;
+  font-weight: 600;
+  line-height: 32px;
   color: var(--p-pms-strong);
 }
 
 .folio-actions {
   display: flex;
-  gap: 8px;
+  gap: 6px;
 }
 
 .folio-summary {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 24px;
+  gap: 6px 24px;
   margin: 0;
-  padding: 12px 16px;
-  border-radius: 6px;
-  background: var(--p-pms-subtle);
+  padding: 10px 0;
+  border-top: 1px solid var(--p-pms-line-row);
+  border-bottom: 1px solid var(--p-pms-line-row);
 }
 
 .folio-summary-item {
   display: flex;
-  gap: 8px;
+  align-items: baseline;
+  gap: 6px;
 }
 
 .folio-summary-item dt {
+  font-size: 12px;
   color: var(--p-pms-muted);
 }
 
 .folio-summary-item dd {
   margin: 0;
-  color: var(--p-pms-text);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--p-pms-strong);
+}
+
+.folio :deep(.p-datatable-tbody > tr) {
+  height: 44px;
+}
+
+.folio :deep(td.folio-amount) {
+  font-weight: 600;
+  color: var(--p-pms-strong);
 }
 
 .folio-muted {
@@ -380,8 +394,7 @@ function dialogModel(name) {
   display: flex;
   justify-content: flex-end;
   gap: 16px;
-  padding-top: 12px;
-  border-top: 1px solid var(--p-pms-line-section);
+  padding: 0 12px;
   font-weight: 600;
   color: var(--p-pms-strong);
 }

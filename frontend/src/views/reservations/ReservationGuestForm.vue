@@ -147,7 +147,7 @@ function release() {
 .guest-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 12px 16px;
+  gap: 14px 12px;
 }
 
 .guest-option {

@@ -14,7 +14,6 @@ import Select from 'primevue/select'
 import Tag from 'primevue/tag'
 import EmptyState from '@/common/components/EmptyState.vue'
 import MoneyText from '@/common/components/MoneyText.vue'
-import PageHeader from '@/common/components/PageHeader.vue'
 import StatusBadge from '@/common/components/StatusBadge.vue'
 import { EMPTY, formatDate, formatMonthDay, formatShortDate } from '@/common/format'
 import { fetchReservations } from '@/api/reservations'
@@ -26,7 +25,7 @@ const PAGE_SIZE = 20
 const SEARCH_DELAY_MS = 300
 const ALL = 'ALL'
 const STATUS_OPTIONS = [
-  { label: '전체 상태', value: ALL },
+  { label: '상태: 전체', value: ALL },
   { label: '확정', value: 'CONFIRMED' },
   { label: '투숙 중', value: 'IN_HOUSE' },
   { label: '체크아웃', value: 'CHECKED_OUT' },
@@ -34,7 +33,7 @@ const STATUS_OPTIONS = [
   { label: '노쇼', value: 'NO_SHOW' },
 ]
 const SOURCE_OPTIONS = [
-  { label: '전체 출처', value: ALL },
+  { label: '출처: 전체', value: ALL },
   { label: '프론트', value: 'FRONT' },
   { label: 'OTA', value: 'MOCK_OTA' },
 ]
@@ -169,11 +168,19 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
 </script>
 
 <template>
-  <PageHeader title="예약">
-    <template #actions>
-      <Button label="새 예약" icon="pi pi-plus" @click="router.push('/reservations/new')" />
-    </template>
-  </PageHeader>
+  <header class="rsv-header">
+    <h1 class="rsv-title">예약</h1>
+    <div class="rsv-summary">
+      <span class="summary-label">조회</span>
+      <span class="summary-value tabular-nums">{{ formatCount(result.totalElements, '건') }}</span>
+    </div>
+    <Button
+      label="새 예약"
+      icon="pi pi-plus"
+      class="rsv-create"
+      @click="router.push('/reservations/new')"
+    />
+  </header>
 
   <div class="rsv-toolbar">
     <IconField class="rsv-search">
@@ -182,6 +189,7 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
         v-model="keyword"
         placeholder="예약번호, 이름, 연락처 뒤 4자리"
         aria-label="예약 검색"
+        size="small"
         fluid
         @update:model-value="search"
       />
@@ -197,6 +205,7 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
       show-button-bar
       placeholder="도착 기간"
       aria-label="도착 기간"
+      size="small"
       class="rsv-range"
       @update:model-value="changeRange"
       @clear-click="clearRange"
@@ -209,6 +218,8 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
       option-label="label"
       option-value="value"
       aria-label="상태"
+      size="small"
+      class="rsv-select"
       @update:model-value="update({ status: $event })"
     />
     <Select
@@ -217,6 +228,8 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
       option-label="label"
       option-value="value"
       aria-label="출처"
+      size="small"
+      class="rsv-select"
       @update:model-value="update({ source: $event })"
     />
     <label class="rsv-check">
@@ -228,7 +241,6 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
       />
       미배정만
     </label>
-    <span class="rsv-count tabular-nums">{{ formatCount(result.totalElements, '건') }}</span>
   </div>
 
   <DataTable
@@ -262,61 +274,101 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
     </template>
     <template #groupheader="{ data }">
       <span class="rsv-group tabular-nums">
-        {{ formatMonthDay(data.checkInDate) }} 도착 {{ arrivalCount[data.checkInDate] ?? '' }}
+        {{ formatMonthDay(data.checkInDate) }} 도착
+        <span v-if="arrivalCount[data.checkInDate] !== undefined" class="rsv-group-count">
+          {{ formatCount(arrivalCount[data.checkInDate], '건') }}
+        </span>
       </span>
     </template>
-    <Column header="예약번호">
+    <Column header="예약번호" class="col-no">
       <template #body="{ data }">
-        <div class="tabular-nums">{{ data.reservationNo }}</div>
+        <div class="rsv-no tabular-nums">{{ data.reservationNo }}</div>
         <div v-if="data.otaReservationNo" class="rsv-sub">{{ data.otaReservationNo }}</div>
       </template>
     </Column>
     <Column header="게스트">
       <template #body="{ data }">
-        <div>{{ data.guestName }}</div>
+        <div class="rsv-guest">{{ data.guestName }}</div>
         <div v-if="data.nameCheckNeeded" class="rsv-name-check">이름 확인 필요</div>
       </template>
     </Column>
-    <Column header="출발">
+    <Column header="출발" class="col-out">
       <template #body="{ data }">
         <span class="tabular-nums">{{ formatShortDate(data.checkOutDate) }}</span>
       </template>
     </Column>
-    <Column header="박" class="rsv-number">
+    <Column header="박" class="rsv-number col-nights">
       <template #body="{ data }">{{ data.nights }}</template>
     </Column>
-    <Column header="타입">
+    <Column header="타입" class="col-type">
       <template #body="{ data }">{{ data.roomTypeCode }}</template>
     </Column>
-    <Column header="호실">
+    <Column header="호실" class="col-room">
       <template #body="{ data }">
-        <span class="rsv-room">
+        <span :class="['rsv-room', { 'is-empty': !data.roomNo }]">
           {{ data.roomNo ?? (data.overbookingAffected ? '' : EMPTY) }}
           <Tag v-if="data.overbookingAffected" value="오버부킹" class="rsv-overbooking" />
         </span>
       </template>
     </Column>
-    <Column header="인원" class="rsv-number">
+    <Column header="인원" class="rsv-number col-people">
       <template #body="{ data }">{{ data.adults + data.children }}</template>
     </Column>
-    <Column header="출처">
+    <Column header="출처" class="col-source">
       <template #body="{ data }"
         ><StatusBadge type="reservationSource" :code="data.source"
       /></template>
     </Column>
-    <Column header="상태">
+    <Column header="상태" class="col-status">
       <template #body="{ data }">
         <StatusBadge type="reservation" :code="data.status" />
         <div v-if="data.cancelledAt" class="rsv-sub">{{ formatDate(data.cancelledAt) }}</div>
       </template>
     </Column>
-    <Column header="총액" class="rsv-number">
+    <Column header="총액" class="rsv-number col-amount">
       <template #body="{ data }"><MoneyText :value="data.totalAmount" /></template>
     </Column>
   </DataTable>
 </template>
 
 <style scoped>
+.rsv-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 28px;
+  min-height: 36px;
+  margin-bottom: 14px;
+}
+
+.rsv-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--p-pms-strong);
+}
+
+.rsv-summary {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+}
+
+.summary-label {
+  font-size: 13px;
+  color: var(--p-pms-muted);
+}
+
+.summary-value {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--p-pms-strong);
+}
+
+.rsv-create {
+  margin-left: auto;
+}
+
 .rsv-toolbar {
   display: flex;
   align-items: center;
@@ -326,24 +378,27 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
 }
 
 .rsv-search {
-  width: 280px;
+  width: 260px;
 }
 
 .rsv-range {
-  width: 240px;
+  width: 230px;
+}
+
+.rsv-select {
+  width: 130px;
 }
 
 .rsv-check {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 14px;
+  margin-left: 6px;
+  font-size: 13px;
 }
 
-.rsv-count {
-  margin-left: auto;
-  font-size: 13px;
-  color: var(--p-pms-muted);
+.rsv-table :deep(table) {
+  table-layout: fixed;
 }
 
 .rsv-table :deep(tbody tr) {
@@ -351,7 +406,55 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
 }
 
 .rsv-table :deep(tbody tr td) {
-  height: 36px;
+  height: 44px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rsv-table :deep(thead th) {
+  border-bottom-color: transparent;
+}
+
+.rsv-table :deep(.col-no) {
+  width: 150px;
+}
+
+.rsv-table :deep(.col-out) {
+  width: 100px;
+}
+
+.rsv-table :deep(.col-nights) {
+  width: 50px;
+}
+
+.rsv-table :deep(.col-type) {
+  width: 70px;
+}
+
+.rsv-table :deep(.col-room) {
+  width: 110px;
+}
+
+.rsv-table :deep(.col-people) {
+  width: 60px;
+}
+
+.rsv-table :deep(.col-source) {
+  width: 80px;
+}
+
+.rsv-table :deep(.col-status) {
+  width: 100px;
+}
+
+.rsv-table :deep(.col-amount) {
+  width: 120px;
+}
+
+.rsv-table :deep(td.col-amount) {
+  font-weight: 600;
+  color: var(--p-pms-strong);
 }
 
 .rsv-table :deep(.rsv-number) {
@@ -362,27 +465,70 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
   justify-content: flex-end;
 }
 
-.rsv-table :deep(.p-datatable-row-group-header) {
-  background: var(--p-pms-subtle);
+.rsv-table :deep(tr.p-datatable-row-group-header) {
+  background: none;
+  box-shadow: inset 0 -1px 0 var(--p-pms-line-head);
+  cursor: default;
 }
 
-.rsv-table :deep(tr.is-cancelled td) {
+.rsv-table :deep(tr.p-datatable-row-group-header td) {
+  height: 48px;
+  padding-top: 18px;
+  padding-left: 0;
+  border-bottom: 0;
+  vertical-align: bottom;
+  padding-bottom: 8px;
+}
+
+.rsv-table :deep(tbody tr.p-datatable-row-group-header:first-child td) {
+  height: 30px;
+  padding-top: 0;
+}
+
+.rsv-table :deep(tr.is-cancelled td),
+.rsv-table :deep(tr.is-cancelled .rsv-no),
+.rsv-table :deep(tr.is-cancelled .rsv-guest),
+.rsv-table :deep(tr.is-cancelled .rsv-room) {
   color: var(--p-pms-muted);
 }
 
 .rsv-group {
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 600;
+  color: var(--p-pms-strong);
+}
+
+.rsv-group-count {
+  margin-left: 4px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--p-pms-muted);
+}
+
+.rsv-no {
+  font-weight: 600;
+  line-height: 17px;
+  color: var(--p-pms-strong);
+}
+
+.rsv-guest {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 17px;
   color: var(--p-pms-strong);
 }
 
 .rsv-sub {
   font-size: 12px;
+  line-height: 15px;
   color: var(--p-pms-muted);
 }
 
 .rsv-name-check {
   font-size: 12px;
+  line-height: 15px;
   color: var(--p-pms-warn);
 }
 
@@ -390,6 +536,13 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  font-weight: 600;
+  color: var(--p-pms-strong);
+}
+
+.rsv-room.is-empty {
+  font-weight: 400;
+  color: var(--p-pms-muted);
 }
 
 .rsv-overbooking {
