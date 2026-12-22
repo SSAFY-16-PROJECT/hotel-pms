@@ -11,7 +11,6 @@ import java.util.List;
 import java.util.UUID;
 import org.springframework.data.jpa.domain.Specification;
 
-// AP-04 필터. 빈 값은 조건 없음
 public final class ProposalSpecs {
 
     private ProposalSpecs() {
@@ -35,7 +34,7 @@ public final class ProposalSpecs {
         };
     }
 
-    // 처리 시각(만료는 처리자가 없어 만든 시각) 최신 순. 건수 쿼리에는 정렬을 넣지 않음
+    // 건수 쿼리에는 정렬을 넣지 않음
     public static Specification<AiProposal> latestProcessedFirst() {
         return (root, query, cb) -> {
             if (query != null && query.getResultType() != Long.class && query.getResultType() != long.class) {

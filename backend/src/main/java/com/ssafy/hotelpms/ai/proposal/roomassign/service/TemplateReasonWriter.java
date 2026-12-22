@@ -9,7 +9,6 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
-// 정형 문장 이유
 @Component
 class TemplateReasonWriter implements ReasonWriter {
 

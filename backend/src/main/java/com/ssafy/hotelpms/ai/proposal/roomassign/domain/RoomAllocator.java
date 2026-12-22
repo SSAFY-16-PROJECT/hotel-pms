@@ -9,11 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-// ⑤ 배분(FR-AI1-05): 겹치지 않게 예약마다 호실 하나
-// 1) 같은 타입: 점수 큰 쌍부터 탐욕 → 남은 예약은 이미 받은 예약을 다른 방으로 옮겨 자리를 만듦(재배정)
-//    → 맞바꾸기·빈 방으로 옮기기로 점수 합을 올림
-// 2) 같은 타입이 없는 예약만 상위 타입(업그레이드). 실행 안에서 타입별 남은 수를 넘지 않음
-// 3) 그래도 없으면 배정 불가(UC-21 4e)
+// 같은 타입 탐욕 배정 → 재배정으로 자리 만들기 → 맞바꾸기로 점수 합 올리기. 상위 타입은 같은 타입이 없는 예약만
 public final class RoomAllocator {
 
     private static final int MAX_IMPROVE_ROUNDS = 20;
@@ -58,7 +54,6 @@ public final class RoomAllocator {
         return new Result(allocations, unassignable);
     }
 
-    // 모든 (예약, 빈 방) 가운데 지금 점수(층 몰림 감점 포함)가 가장 큰 쌍부터
     private void greedy(List<Request> targets, PoolOf poolOf, boolean isUpgrade) {
         while (true) {
             Request bestRequest = null;
@@ -110,7 +105,6 @@ public final class RoomAllocator {
         return false;
     }
 
-    // 같은 타입 배정끼리 맞바꾸기, 빈 같은 타입 방으로 옮기기. 점수 합(층 몰림 감점 포함)이 오를 때만
     private void improve() {
         for (int round = 0; round < MAX_IMPROVE_ROUNDS; round++) {
             boolean isChanged = false;
@@ -169,7 +163,6 @@ public final class RoomAllocator {
         return sum - RoomScorer.PER_SAME_FLOOR * crowding;
     }
 
-    // 대안: 아무에게도 주지 않은 방 가운데 점수 순 최대 2개. 받은 방과 같은 종류(같은 타입/업그레이드)에서
     private List<RoomScore> alternatives(Request request, RoomScore room) {
         List<RoomScore> pool = room.room().isUpgrade() ? request.upgrades() : request.sameType();
         return pool.stream()
@@ -230,7 +223,6 @@ public final class RoomAllocator {
         List<RoomScore> pool(Request request);
     }
 
-    // 예약 하나의 입력: 같은 타입 후보, 상위 타입 후보(점수 매긴 것), 상위 타입별 남은 수
     public record Request(ArrivalRequest arrival, Preference preference, List<RoomScore> sameType,
             List<RoomScore> upgrades, Map<Long, Integer> upgradeRemaining) {
 

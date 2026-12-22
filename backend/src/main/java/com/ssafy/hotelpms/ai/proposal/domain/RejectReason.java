@@ -3,7 +3,6 @@ package com.ssafy.hotelpms.ai.proposal.domain;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 
-// AP-08 거절 사유(AI-P01)
 @Getter
 @RequiredArgsConstructor
 public enum RejectReason {

@@ -6,13 +6,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-// ⑥ 이유 한 줄의 정형 문장(FR-AI1-06). LLM 이유가 실패하면 이 문장을 씀(AP-01 ④, FR-AI-06)
-// 예: "고층·엘리베이터 원거리 요청 → 9층 908호, 청소 완료"
 public final class RoomAssignReasons {
 
     public static final String PARSE_FAILED = "선호 해석 실패, 조건만 반영";
 
-    // 화면 태그 이름(FR-B1-02)과 같음
     private static final Map<String, String> LABELS = Map.of(
             "HIGH_FLOOR", "고층",
             "LOW_FLOOR", "저층",
@@ -30,7 +27,6 @@ public final class RoomAssignReasons {
         return withParseNote(allocation, sentence(allocation));
     }
 
-    // UC-21 3e. LLM 이유 문장에도 코드가 붙임
     public static String withParseNote(Allocation allocation, String sentence) {
         return allocation.preference().parsed() ? sentence : PARSE_FAILED + ". " + sentence;
     }

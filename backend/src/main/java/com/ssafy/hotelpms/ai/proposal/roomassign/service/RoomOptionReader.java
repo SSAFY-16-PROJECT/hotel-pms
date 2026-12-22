@@ -21,8 +21,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
-// ③ 후보 + ④ 점수: 수동 배정 화면(OP-06)과 같은 후보 계산을 써서 규칙을 한 곳에 둠(BR-13)
-// 같은 타입, 기간 겹침 없음, 고장 아님, 사용 중. 상위 타입은 순위가 크고 최대 인원 이상이며 기간 중 남은 수가 있는 타입
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -45,7 +43,6 @@ class RoomOptionReader {
         try {
             candidates = roomCandidateService.findCandidates(arrival.reservationId());
         } catch (CustomException e) {
-            // 그사이 상태가 바뀐 예약: 후보 없음으로 두어 배정 불가로 알림
             log.info("자동 배정 후보를 읽지 못함: reservationId={}, code={}", arrival.reservationId(),
                     e.getErrorCode().getCode());
             return new Request(arrival, preference, List.of(), List.of(), Map.of());
@@ -61,7 +58,7 @@ class RoomOptionReader {
                 .flatMap(group -> group.rooms().stream().map(room -> option(room, group.roomTypeCode(),
                         group.roomTypeId(), rankGap(types, baseType, group))))
                 .toList();
-        // 이미 그 타입이면 재고를 차지하고 있어 남은 수와 상관없음(OP-06과 같음)
+        // 이미 그 타입이면 재고를 차지하고 있어 남은 수와 상관없음
         Map<Long, Integer> remaining = new HashMap<>();
         candidates.upperTypes().forEach(group -> remaining.put(group.roomTypeId(),
                 group.roomTypeId() == arrival.roomTypeId() ? Integer.MAX_VALUE : group.remaining()));

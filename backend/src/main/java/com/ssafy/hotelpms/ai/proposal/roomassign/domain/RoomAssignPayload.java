@@ -6,8 +6,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
 
-// ROOM_ASSIGN payload(10 5.1). 게스트 이름은 넣지 않고 guestId만, 특별 요청은 가린 값(BR-12)
-// rooms는 후보 1~3위: 1위가 배분한 방, 2~3위가 대안
 public record RoomAssignPayload(
         long requestedBy,
         long reservationId,

@@ -381,7 +381,7 @@ class RoomAutoAssignApiTest {
                 """);
         assertThat(logs).hasSize(2).allSatisfy(log -> {
             assertThat(log.get("feature")).isEqualTo("AI-1");
-            assertThat(log.get("model")).isEqualTo("gpt-5.6-sol");
+            assertThat(log.get("model")).isEqualTo("gpt-6.1-sol");
             assertThat(log.get("success")).isEqualTo(true);
             assertThat(log.get("cached")).isEqualTo(false);
             assertThat(log.get("batch_id")).isEqualTo(batchId);

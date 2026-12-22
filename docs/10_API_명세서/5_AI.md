@@ -49,15 +49,19 @@ payload
 - 건마다 트랜잭션 하나: ① 만료 검사 ② `UPDATE ai_proposal SET status='APPROVED', reviewed_by, reviewed_at WHERE id=:id AND status='PROPOSED'` (0행이면 I001) ③ 다시 검사 ④ 종류별 적용기(`ProposalApplier`, 계약 ⑩)로 적용 ⑤ APPLIED와 `apply_result` 저장 후 커밋
 - 실패: 롤백한 뒤 별도 트랜잭션으로 APPLY_FAILED, `reviewed_by`, `reviewed_at`, `apply_result`(사유)를 쓴다(D-37). 예외는 AP-06의 "승인할 값" 문제(I003, I004, I006): 롤백하고 PROPOSED로 둔다
 - 적용기에는 `ApprovedProposal(proposalId, kind, payloadJson, businessDate, approvedBy)`를 넘긴다. `payloadJson`은 payload에 approved_payload를 덮은 값이다. 적용기는 적용 결과 한 줄을 돌려주고, 그것이 `apply_result`다(#37에서 계약 ⑩을 `String apply`로 바꿈)
-- 적용기가 없는 종류를 승인하면 I007 "적용하지 못했습니다. 아직 적용할 수 없는 종류입니다."로 APPLY_FAILED가 된다. #37에는 ROOM_ASSIGN 적용기만 있다
+- 적용기가 없는 종류를 승인하면 I007 "적용하지 못했습니다. 아직 적용할 수 없는 종류입니다."로 APPLY_FAILED가 된다. 적용기는 ROOM_ASSIGN(#37), OUT_OF_ORDER·ROOM_MOVE(#39)가 있고 HK_ASSIGN은 #40에서 넣는다
 - 적용 중 계약이 C004(버전 다름)를 내거나, 그 밖의 이유로 실패한 뒤 대상 version이 바뀌어 있으면 APPLY_FAILED가 아니라 EXPIRED로 바꾸고 I002를 돌려준다(#37)
 
 | kind | 다시 검사 | 적용(계약 ⑨) |
 | --- | --- | --- |
 | ROOM_ASSIGN | 예약 CONFIRMED·미배정, 호실이 기간 내 비었음, 고장 아님, 사용 중, 타입 같음 또는 상위(rank, 최대 인원) | 운영 배정 기능(FRT-P01 `PUT /api/reservations/{id}/assignment`과 같은 서비스). 상위 타입이면 그 안에서 계약 ② `upgrade`. `room_assignment.ai_proposal_id` 기록 |
 | HK_ASSIGN | 작업이 UNASSIGNED, 담당자가 사용 중인 HOUSEKEEPING 계정 | 운영 청소 배정 기능(ROM-02 `PUT /api/housekeeping/tasks/assignments`와 같은 서비스). `housekeeping_task.ai_proposal_id`, `seq` 기록 |
-| OUT_OF_ORDER | 시작일 ≥ 영업일, 기간에 다른 고장 없음, 기간에 유효 배정 없음 | 운영 고장 등록 기능(ROM-P01 `POST /api/rooms/{id}/out-of-order`과 같은 서비스) → 계약 ③ `reduceForOutOfOrder` → 재고·요금 메시지 적재 |
+| OUT_OF_ORDER | 시작일 ≥ 영업일, 호실 사용 중, 기간에 다른 고장 없음, 기간에 유효 배정 없음 | 운영 고장 등록 기능(ROM-P01 `POST /api/rooms/{id}/out-of-order`과 같은 서비스) → 계약 ③ `reduceForOutOfOrder` → 재고·요금 메시지 적재 |
 | ROOM_MOVE | IN_HOUSE: 새 호실이 남은 기간 비었음, 고장 아님, CLEAN·INSPECTED, 같은 타입 또는 상위. CONFIRMED: ROOM_ASSIGN과 같음 | IN_HOUSE: 운영 객실 변경 기능(RSV-P04 `POST /api/reservations/{id}/room-change`과 같은 서비스, FR-B4-07). CONFIRMED: 운영 배정 기능으로 재배정. 상위 타입이면 계약 ② |
+
+- 고장 처리 다시 검사 실패는 I007로 사유를 남긴다: 배정이 남음 "배정된 예약이 있어 고장 처리할 수 없습니다. 묶인 객실 변경 제안을 먼저 승인하십시오.", 기간 겹침 "그 기간에 이미 고장이 잡혀 있습니다.", 사용 안 함 "사용하지 않는 호실입니다." 묶음은 객실 변경을 먼저 승인한다(#39)
+- 투숙 중(IN_HOUSE) 객실 변경은 운영 객실 변경 기능(#31)이 들어오기 전까지 I007 "적용하지 못했습니다. 투숙 중 객실 변경은 프론트 화면에서 하십시오."로 APPLY_FAILED가 된다(#39)
+- 객실 변경(CONFIRMED)의 호실 문제는 객실 배정과 같이 I003·I004로 돌려주고 PROPOSED로 둔다
 
 - 적용으로 바뀐 데이터의 감사 로그는 각 주인 기능이 남기고, 실행자 = 승인한 관리자(USER), 사유 = `제안 #{id}`(BR-14, D-38)
 - 제안 자체의 감사 로그: 만들 때 CREATE(AI_PROPOSAL)(실행자 AI, 사유 없음), 승인 때 APPROVE(AI_PROPOSAL)(실행자 승인한 사람, 사유 `제안 #{id}`, after에 approved_payload), 거절 때 REJECT(AI_PROPOSAL)(사유에 거절 사유와 메모)
@@ -71,15 +75,16 @@ LLM 호출
 | `pms.ai.max-tool-calls-per-question` | 5 | 비서 질문당 도구 호출 |
 | `pms.ai.cache-ttl` | 5m | 같은 입력 캐시(서버 메모리). 키는 연락처를 가린 입력 |
 | `pms.ai.light-timeout` | 12s | 해석·이유 문장 호출 한 번의 시간 제한(새로 둠, #36) |
-| `pms.ai.models.light` / `assistant` | gpt-5.6-sol / gpt-5.6-sol (환경변수 `AI_MODEL_LIGHT`·`AI_MODEL_ASSISTANT`로 덮어씀) | 해석·이유 문장용과 비서용. GMS가 주는 모델 중에서 고르고 재시작만으로 바꾼다(D-05, #36) |
-| `pms.ai.reasoning-effort` | none (환경변수 `AI_REASONING_EFFORT`) | 추론형 모델(gpt-5·o 계열)에만 보내는 추론 강도. 추론형 모델에는 temperature를 보내지 않는다(0을 거부함, #36) |
+| `pms.ai.models.light` / `assistant` | gpt-6.1-sol / gpt-6.1-sol (환경변수 `AI_MODEL_LIGHT`·`AI_MODEL_ASSISTANT`로 덮어씀) | 해석·이유 문장용과 비서용. GMS가 주는 모델 중에서 고르고 재시작만으로 바꾼다(D-05, #36, #39) |
+| `pms.ai.reasoning-effort` | low (환경변수 `AI_REASONING_EFFORT`) | 추론형 모델(gpt-5 이후·o 계열)에만 보내는 추론 강도. 추론형 모델에는 temperature를 보내지 않는다(0을 거부함, #36). gpt-6.1-sol은 none을 받지 않아 low부터 쓴다(#39) |
 | `pms.ai.assistant-timeout` | 30s | 비서 응답 시간 상한(새로 둠) |
 | `pms.ai.proposal-ttl` | 2h | 비서 제안(고장 처리, 객실 변경)의 `expires_at`(새로 둠) |
 
 - 상한은 화면에서 보이거나 고치지 않는다. 상한을 넘으면 LLM을 부르지 않는다: 제안 만들기는 규칙 결과만으로, 비서는 I013(FR-AP-06, D-37)
+- 호출은 OpenAI Responses API(`/v1/responses`)로 한다(`spring.ai.openai.chat.api: responses`, 모델 설정은 `spring.ai.openai.responses.model`). Chat Completions에서는 추론 모델이 도구와 추론 강도를 함께 받지 않아 비서 도구를 쓸 수 없기 때문이다(#39)
 - 호출 주소는 `GMS_BASE_URL`(기본 `https://gms.ssafy.io/gmsapi/api.openai.com/v1`, 끝의 `/v1`까지), 키는 `GMS_API_KEY`. 키가 없으면 LLM을 부르지 않고 규칙 결과로 진행하며 기록도 남기지 않는다(#36)
 - 다시 보내기는 LLM 모듈이 1회만 한다. Spring AI(OpenAI SDK)의 자동 재시도는 끈다(`spring.ai.openai.max-retries: 0`). 상한과 호출 기록에 잡히지 않는 호출이 생기지 않게 하려는 것이다(#36)
-- 요청당 토큰은 입력 글자 수(한 글자를 토큰 하나로 넉넉히 봄)와 출력 상한을 더해 보내기 전에 확인한다. 넘으면 보내지 않으므로 부르는 쪽이 입력을 나눠 보낸다(#36)
+- 요청당 토큰은 입력 글자 수(한 글자를 토큰 하나로 넉넉히 봄)와 출력 상한을 더해 보내기 전에 확인한다. 넘으면 보내지 않으므로 부르는 쪽이 입력을 나눠 보낸다(#36). 비서는 지시문·앞 대화·질문·답 형식 스키마와 출력 상한으로 어림하고, 도구 정의는 어림에 넣지 않고 로그에만 남긴다. 실제 promptTokens(도구 정의 포함)는 2,112~3,216이었다(12/22 점검, #39)
 - LLM에 보내기 전에 자유 텍스트의 전화번호·이메일 모양을 `[연락처]`로 바꾼다. 이름·연락처·이메일 칸은 보내지 않고 게스트는 내부 ID로 보낸다(BR-12)
 - 모든 호출은 `ai_call_log`에 남긴다(기능, 입력 요약, 출력, 도구 호출, 시간, 토큰, 성공, 캐시 여부, batch_id, 요청한 계정). 조회 API는 두지 않는다(화면 없음)
 - 화면 문구에는 AI·LLM·모델을 쓰지 않는다. 오류 메시지도 같다(UI 규칙 3)
@@ -507,7 +512,7 @@ LLM 호출
 ## 5.4 비서
 
 ### AP-09 비서 기록
-`GET /api/assistant/messages` · 계획
+`GET /api/assistant/messages` · 구현됨
 
 - 화면: AI-02 열 때 (1) 기준 영업일, (2)(3) 이전 기록 · 권한: 관리자 · 담당: 이종규
 - 근거: FR-AI3-01, FR-AI3-07, ERD spring_ai_chat_memory
@@ -536,12 +541,12 @@ LLM 호출
 
 규칙
 
-- 대화 id는 `계정 id + 영업일`이다. 다른 영업일의 이 계정 대화는 읽을 때 지운다. 로그아웃(CM-02)하면 이 계정 대화를 모두 지운다(FR-AI3-07)
+- 대화 id는 `계정 id + 영업일`이다. 다른 영업일의 이 계정 대화는 읽을 때 지운다. 세션이 끝나면(로그아웃 CM-02, 세션 만료) 이 계정 대화를 모두 지운다(FR-AI3-07)
 - 대화 기록에는 표와 제안 카드를 두지 않는다. 다시 열면 문장만 보인다. 제안은 승인함에서 본다
 - SYSTEM·TOOL 메시지는 돌려주지 않는다
 
 ### AP-10 비서에게 보내기
-`POST /api/assistant/messages` · 계획
+`POST /api/assistant/messages` · 구현됨
 
 - 화면: AI-02 (12) 보내기, (11) 입력창 · 권한: 관리자 · 담당: 이종규
 - 근거: FR-AI3-01~07, FR-AP-03, FR-AP-06~08, FR-A9-01~03, BR-11, BR-12, UC-24, UC-25, D-37
@@ -550,7 +555,7 @@ LLM 호출
 
 | 이름 | 타입 | 필수 | 설명 |
 | --- | --- | --- | --- |
-| content | string | 예 | 1~2,000자. 서버가 전화번호·이메일 모양을 `[연락처]`로 바꾼 뒤 쓴다 |
+| content | string | 예 | 1~2,000자. 서버가 앞뒤 공백을 지우고 전화번호·이메일 모양을 `[연락처]`로 바꾼 뒤 쓴다 |
 
 응답 data
 
@@ -559,8 +564,8 @@ LLM 호출
 | question | object | 질문 기록(2): content(가린 값), userName, createdAt |
 | answer | object | 답 |
 | answer.type | string | ANSWER(조회 결과), PROPOSAL(제안 등록), CLARIFY(되묻기), UNSUPPORTED(할 수 없음) |
-| answer.summary | string | 한 문장 결론(3), (7) |
-| answer.count | int | 결과 건수. 없으면 null |
+| answer.summary | string | 한두 문장 결론(3), (7). PROPOSAL은 서버의 정형 문장, 나머지는 모델이 쓴 문장 |
+| answer.count | int | 결과 건수(표를 만든 도구의 건수, PROPOSAL은 만든 제안 수). 없으면 null |
 | answer.table | object | 결과 표(4). 없으면 null |
 | table.columns | array | key, label, linkType(RESERVATION → RSV-03, ROOM → ROM-01, null) |
 | table.rows | array | 최대 20행. 링크 칸은 reservationNo, roomNo 값 |
@@ -579,9 +584,9 @@ LLM 호출
     "answer": {
       "type": "PROPOSAL",
       "summary": "1005호 고장 처리를 제안으로 등록했습니다. 투숙객 객실 변경 제안 1건을 함께 등록했습니다.",
-      "count": null, "table": null,
-      "conditions": [{ "label": "기간", "value": "2026-12-04 ~ 2026-12-05" }],
-      "links": [{ "label": "승인함 고장 처리 탭", "path": "/proposals",
+      "count": 2, "table": null,
+      "conditions": [],
+      "links": [{ "label": "승인함에서 보기", "path": "/proposals",
                   "query": { "kind": "OUT_OF_ORDER", "status": "PROPOSED" } }],
       "proposals": [
         { "id": 51, "kind": "OUT_OF_ORDER", "sourceFeature": "AI-3",
@@ -635,21 +640,24 @@ LLM 호출
 | 상태 | 코드 | 이름 | 메시지 | 언제 |
 | --- | --- | --- | --- | --- |
 | 400 | C002 | INVALID_INPUT | 입력값이 올바르지 않습니다. | content 빔(필드 `content`, "질문을 입력하십시오"), 2,000자 넘음("2,000자 이내로 입력하십시오") |
-| 503 | I011 | ASSISTANT_FAILED | 답을 만들지 못했습니다. 다시 시도하십시오. | 30초 넘음, LLM 오류, 형식 오류(UC-24 2e-1) |
-| 422 | I012 | TOOL_CALL_LIMIT | 조건을 좁혀 다시 물어 주십시오. | 한 질문에 도구 호출 5회를 넘으려 함(FR-AI3-06) |
-| 503 | I013 | DAILY_CALL_LIMIT | 오늘은 비서를 더 쓸 수 없습니다. 화면에서 직접 확인하십시오. | 하루 호출 상한을 넘음. LLM을 부르지 않음(UC-24 2e-2) |
+| 503 | I011 | ASSISTANT_FAILED | 지금은 답을 드리기 어렵습니다. 잠시 후 다시 물어 주십시오. | 30초 넘음(남은 시간 3초 미만이면 부르지 않음), LLM 오류(1회 다시), 형식 오류 2번, 빈 답, 키 없음, 요청당 토큰 넘음(UC-24 2e-1) |
+| 422 | I012 | TOOL_CALL_LIMIT | 한 번에 찾을 내용이 많습니다. 날짜나 조건을 좁혀 다시 물어 주십시오. | 한 질문에 도구 호출 5회를 넘으려 함(FR-AI3-06) |
+| 503 | I013 | DAILY_CALL_LIMIT | 오늘 비서 사용 한도를 모두 썼습니다. 필요한 내용은 각 화면에서 확인하십시오. | 하루 호출 상한을 넘음. LLM을 부르지 않음(UC-24 2e-2) |
 
 규칙
 
 - 처리: 입력 가리기 → 대화 기록(AP-09의 대화 id)과 도구 목록(5.5)으로 LLM 호출 → 도구 실행(최대 5회) → 답 구성. 스트리밍 아님
+- 앞 대화는 최근 것부터 1,500자까지만 보낸다(요청당 토큰 상한). 지시문에는 영업일 기준 오늘·어제·내일, 이번 주(월~일)·주말·지난주·다음 주, 이번 달·다음 달 날짜를 풀어 넣어 모델이 날짜를 계산하지 않게 한다
+- 모델의 마지막 답은 정해진 JSON이다: `type`(ANSWER, CLARIFY, UNSUPPORTED), `summary`, `tableFrom`(표로 보일 도구 이름, 없으면 빈 문자열), `screen`(바로 가기 화면, 없으면 NONE). 서버가 `tableFrom` 도구의 결과로 표·건수·조건·링크를 붙인다. 이름이 맞지 않으면 표가 있는 마지막 결과를 쓴다. CLARIFY·UNSUPPORTED에는 표를 붙이지 않는다
+- 제안 도구가 제안을 만들면 모델을 다시 부르지 않고 멈춘다. 답은 PROPOSAL, 요약은 서버의 정형 문장("903호 고장 처리를 제안으로 등록했습니다. 투숙객 객실 변경 제안 1건을 함께 등록했습니다.", "803호 객실 변경을 제안으로 등록했습니다.", "객실 배정 제안 12건을 승인함에 등록했습니다.")이다
 - 조회 도구는 바로 실행한다. 숫자는 도구 결과를 그대로 쓰고 LLM이 계산하지 않는다. 표는 도구 결과에서 서버가 만든다(FR-AI3-03)
 - 변경 요청은 제안 도구로 제안만 만든다. 데이터는 바뀌지 않는다(BR-11, FR-AI3-04). 고장 처리 제안을 만들 때 그 기간에 배정된 예약마다 객실 변경 제안(ROOM_MOVE, cause OUT_OF_ORDER)을 같은 묶음으로 만든다. 옮길 호실이 없으면 그 예약은 summary에 "옮길 호실이 없습니다"로 알리고 고장 처리 제안만 만든다
-- 맞는 도구가 없음: UNSUPPORTED, "지금은 그 정보를 볼 수 없습니다. 조건을 바꿔 물어 주십시오."(UC-24 3e-1). 바로 실행할 수 없는 변경(취소, 날짜 변경 등): UNSUPPORTED, "이 요청은 처리할 수 없습니다. 예약 화면에서 직접 바꾸십시오." + 링크
-- 인자가 모호함(호실 번호 없음 등): CLARIFY로 되묻는다(UC-25 2e). 없는 호실·예약번호: ANSWER로 "1105호를 찾을 수 없습니다"를 알리고 제안을 만들지 않는다(UC-25 3e)
+- 맞는 도구가 없음(UC-24 3e-1), 바로 실행할 수 없는 변경(취소, 날짜 변경 등): UNSUPPORTED. 요약은 모델이 무엇을 할 수 없는지 질문에 맞게 쓰고, 서버가 모델이 고른 화면 링크를 붙인다(예: "어제 점유율과 ADR 통계는 조회할 수 없습니다." + "요금·재고에서 보기")
+- 인자가 모호함(호실 번호 없음 등): CLARIFY로 되묻는다(UC-25 2e). 없는 호실·예약번호: 도구가 "1105호를 찾을 수 없습니다" 같은 문장을 돌려주고 제안을 만들지 않는다. 모델이 그 내용대로 알리거나 되묻는다(UC-25 3e)
 - 결과에 개인정보를 넣지 않는다. 게스트는 ID로만(FR-A9-02). 표에도 이름·연락처를 넣지 않는다. 제안 카드의 guestName은 LLM에 보내지 않고 서버가 응답에만 붙인다
 - 권한 밖 데이터(감사 로그, 계정)는 도구가 없다
 - 대화 기록에는 가린 질문과 요약 문장만 저장한다. 실패(I011, I012, I013)한 질문은 저장하지 않는다
-- 캐시: 키는 가린 입력 + 같은 대화의 앞 기록. 제안 도구를 부른 답은 캐시하지 않는다
+- 캐시: 키는 기능(AI-3) + 영업일 + 같은 대화의 앞 기록 + 가린 입력. 제안 도구를 부른 답은 캐시하지 않는다. 질문할 때마다 앞 기록이 늘어나므로 앞 기록이 같을 때(그날 첫 질문 등)만 맞는다. 실시간 데이터를 묻는 기능이라 의도한 동작이다. 캐시로 답하면 `ai_call_log`에 `cached = true`로 남긴다
 - 감사 로그: 제안을 만들면 CREATE(AI_PROPOSAL), 실행자 AI. 질문 자체는 `ai_call_log`에만
 
 ## 5.5 비서 도구
@@ -658,21 +666,22 @@ LLM은 SQL을 만들지 않고 아래 도구만 부른다(FR-AI3-02). 도구는 
 
 | 도구 | 종류 | 입력 | 돌려주는 것(개인정보 없음) | 쓰는 계약·조회 | 결과 화면 링크 |
 | --- | --- | --- | --- | --- | --- |
-| searchReservations 예약 검색 | 조회 | from, to(도착일), statuses, source, roomTypeCode, guestId, reservationNo | totalCount, reservationId, reservationNo, guestId, roomTypeCode, 기간, status, source, totalAmount (최대 100건) | ⑧ `searchReservations` | RSV-01 `/reservations` 같은 필터 |
-| searchGuests 게스트 검색 | 조회 | name | guestId, stayCount(재방문 수). 이름은 돌려주지 않음 | 운영 게스트 조회(GST-01과 같은 서비스) | 없음 |
-| findFrontList 오늘 도착·출발·투숙 목록 | 조회 | tab(ARRIVAL, DEPARTURE, IN_HOUSE), unassignedOnly | reservationNo, guestId, roomTypeCode, roomNo, eta, status, balance | 운영 프론트 조회(FRT-01과 같은 서비스) | FRT-01 `/front?tab=` |
-| findAvailability 기간별 가용성 | 조회 | from, to | date, roomTypeCode, totalRooms, soldRooms, availableRooms(프론트 남은 수) | ⑧ `findAvailability` | SAL-01 |
-| findChannelSales 채널별 예약 수·매출 | 조회 | from, to | source, reservationCount, revenue | ⑧ `findChannelSales` | RSV-01 `source=` 필터 |
-| findStopSells 판매 중지 현황 | 조회 | from, to | date, roomTypeCode | ⑧ `findStopSells` | SAL-01 |
-| findOpenOverbookings 오버부킹 목록 | 조회 | 없음 | caseId, date, roomTypeCode, overCount, status | ⑧ `findOpenOverbookings` | CHN-04 |
-| findRoomStatus 호실 청소 상태 | 조회 | floor, roomTypeCode, hkStatus | roomNo, floor, roomTypeCode, hkStatus, outOfOrder, occupied | 운영 호실 조회(ROM-01과 같은 서비스) | ROM-01 `/rooms/status` |
-| findHousekeepingProgress 청소 진행률 | 조회 | 없음(영업일) | 전체·미배정·진행 중·완료 수, 담당자별(assigneeName, done, total) | 운영 하우스키핑 조회(ROM-02와 같은 서비스) | ROM-02 |
-| findDailyStats 점유율·ADR·RevPAR | 조회 | from, to | businessDate, roomsSold, availableRooms, occupancy, adr, revpar, roomRevenue, penaltyRevenue | 운영 일 마감 기록의 통계 컬럼(night_audit_run, NA-02와 같은 데이터) | NA-01 |
-| proposeRoomAssignments 객실 자동 배정 실행 | 제안 생성 | 없음(영업일) | createdCount, batchId | AP-01과 같은 서비스(⑦, ⑧) | AI-01 화면 객실 배정 탭 |
-| proposeHousekeepingAssignments 청소 자동 배정 실행 | 제안 생성 | 없음(영업일) | createdCount, batchId | AP-02와 같은 서비스 | AI-01 화면 청소 배정 탭 |
+| searchReservations 예약 검색 | 조회 | from, to(도착일), statuses, roomTypeCode, source, guestId, reservationNo, revisitOnly | totalCount, countsComplete, 상태·출처별 건수, revisitCount, 행(reservationNo, guestId, roomTypeCode, 기간, status, source, totalAmount, stayCount) 최대 20행 | ⑧ `searchReservations`. 기간 없이 guestId만 주면 ⑤ `findByGuest`. stayCount는 ⑭ `countStays` | RSV-01 `/reservations` 같은 필터 |
+| searchGuests 게스트 검색 | 조회 | name | totalCount, guestId, stayCount(재방문 수). 이름은 돌려주지 않음 | 운영 게스트 조회(GST-01과 같은 서비스), ⑭ `countStays` | 없음 |
+| findFrontList 오늘 도착·출발·투숙 목록 | 조회 | tab(ARRIVAL, DEPARTURE, IN_HOUSE), unassignedOnly | totalCount, matchedCount, 미리 센 건수(체크인·미배정·퇴실 여부), 행(reservationNo, guestId, roomTypeCode, roomNo, eta, status, visitCount, balance, amountDue, checkOutDate) | 운영 프론트 조회(FRT-01과 같은 서비스) | FRT-01 `/front?tab=` |
+| findAvailability 기간별 가용성 | 조회 | from, to(숙박일, 최대 14일) | 타입별 최소 남은 수, 날짜가 빠진 타입, 행(date, roomTypeCode, totalRooms, soldRooms, availableRooms = 프론트 남은 수) | ⑧ `findAvailability` | SAL-01 `/inventory` |
+| findChannelSales 채널별 예약 수·매출 | 조회 | from, to(도착일) | totalCount, totalRevenue, 출처별 reservationCount, revenue | ⑧ `findChannelSales` | RSV-01 `/reservations` 같은 기간 |
+| findStopSells 판매 중지 현황 | 조회 | from, to(숙박일) | totalCount, 타입별 건수, 행(date, roomTypeCode) | ⑧ `findStopSells` | SAL-01 `/inventory` |
+| findOpenOverbookings 오버부킹 목록 | 조회 | 없음 | totalCount, totalOverCount, 행(caseId, date, roomTypeCode, overCount) | ⑧ `findOpenOverbookings` | 없음 |
+| findRoomStatus 호실 청소 상태 | 조회 | floor, roomTypeCode, hkStatus | totalCount, 청소 상태별 건수, 지금 고장 수, 투숙 수, 행(roomNo, floor, roomTypeCode, hkStatus, outOfOrder, occupied) | 운영 호실 조회(ROM-01과 같은 서비스) | ROM-01 `/rooms/status` |
+| findHousekeepingProgress 청소 진행률 | 조회 | 없음(영업일) | 전체·남음·미배정·배정·진행 중·완료(건너뜀 포함) 수, 담당자별(직원 이름, 작업 수, 남은 수) | 운영 하우스키핑 조회(ROM-02와 같은 서비스) | ROM-02 `/housekeeping/tasks` |
+| findDailyStats 점유율·ADR·RevPAR | 조회 | from, to | businessDate, roomsSold, availableRooms, occupancy, adr, revpar, roomRevenue, penaltyRevenue | 운영 일 마감 기록의 통계 컬럼(night_audit_run, NA-02와 같은 데이터). 아직 없음(#33 이후) | NA-01 |
+| proposeRoomAssignments 객실 자동 배정 실행 | 제안 생성 | 없음(영업일) | createdCount, upgradeCount, unassignableCount | AP-01과 같은 서비스(⑦, ⑧) | AI-01 화면 객실 배정 탭 |
+| proposeHousekeepingAssignments 청소 자동 배정 실행 | 제안 생성 | 없음(영업일) | createdCount, batchId | AP-02와 같은 서비스. 아직 없음(#40 이후) | AI-01 화면 청소 배정 탭 |
 | proposeRoomMove 객실 변경 | 제안 생성 | reservationNo 또는 roomNo, toRoomNo(선택) | proposalId | 예약번호로 찾기 ⑧ `searchReservations(reservationNo)`, 운영 배정·호실 조회, 후보 `RoomCandidateService` | AI-01 화면 객실 변경 탭 |
-| proposeOutOfOrder 호실 고장 처리 | 제안 생성 | roomNo, startDate, endDate, reason | proposalId, 묶인 ROOM_MOVE proposalId 목록 | 운영 고장 영향 조회(ROM-P01 `GET /api/rooms/{id}/out-of-order/impact`과 같은 서비스) | AI-01 화면 고장 처리 탭 |
+| proposeOutOfOrder 호실 고장 처리 | 제안 생성 | roomNo, startDate, endDate, reason(200자 이내) | outOfOrderProposalId, 묶인 roomMoveProposalIds, 옮길 호실이 없는 예약번호 | 운영 고장 영향 조회(ROM-P01 `GET /api/rooms/{id}/out-of-order/impact`과 같은 서비스) | AI-01 화면 고장 처리 탭 |
 
-- 기간은 최대 1년, 결과는 최대 100건이고 전체 건수 `totalCount`를 함께 준다(FR-A9-03). "몇 건"은 `totalCount`로 답한다. ⑧이 S008 RANGE_TOO_LARGE로 거부하면 도구가 LLM에 "기간을 줄이십시오"를 돌려주고, LLM이 질문을 좁혀 달라고 답한다
+- 기간은 최대 1년(가용성은 14일), ⑧ 결과는 최대 100건이고 전체 건수 `totalCount`를 함께 준다(FR-A9-03). 모델에는 행을 20행까지만 주고 건수는 미리 센 값을 준다. "몇 건"은 `totalCount`로 답한다. 100건을 넘으면 `countsComplete = false`다. ⑧이 S008 RANGE_TOO_LARGE로 거부하면 도구가 LLM에 "기간을 줄이십시오"를 돌려주고, LLM이 질문을 좁혀 달라고 답한다
 - 도구 호출은 질문당 5회까지다. 6번째 호출 요청이 오면 멈추고 I012
 - 이름으로 찾는 질문은 searchGuests가 서버에서 찾고 ID만 돌려준다. 직원이 친 이름 자체는 거르지 못한다(1차 알려진 한계, FR-AI3-07)
+- 도구 입력이 잘못되면(날짜 형식, 허용하지 않는 값, 없는 호실 등) 도구가 고칠 방법을 적은 문장을 모델에 돌려주고, 모델이 그 내용대로 다시 묻거나 안내한다(#39)

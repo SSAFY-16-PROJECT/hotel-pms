@@ -24,7 +24,6 @@ import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
-// ① 모으기: 영업일 도착 예약 중 CONFIRMED이고 유효 배정이 없는 것(AP-01, D-27)
 @Component
 @RequiredArgsConstructor
 class ArrivalCollector {
@@ -80,7 +79,6 @@ class ArrivalCollector {
                 .toList();
     }
 
-    // 관리자가 이미 배정한 예약은 건드리지 않음: 숙박 기간에 유효 배정이 하나라도 있으면 뺌
     private Set<Long> assignedReservationIds(List<Arrival> arrivals, LocalDate businessDate) {
         LocalDate lastCheckOut = arrivals.stream().map(Arrival::checkOutDate)
                 .max(Comparator.naturalOrder()).orElse(businessDate.plusDays(1));
@@ -91,7 +89,6 @@ class ArrivalCollector {
                 .collect(Collectors.toSet());
     }
 
-    // 도착 일시(BR-16). ETA가 없으면 체크인 시각에 온다고 봄
     private static OffsetDateTime arrivalAt(Arrival arrival, LocalTime checkInTime) {
         OffsetDateTime arrivalAt = StayTimes.arrivalAt(arrival.checkInDate(), arrival.eta());
         if (arrivalAt != null) {

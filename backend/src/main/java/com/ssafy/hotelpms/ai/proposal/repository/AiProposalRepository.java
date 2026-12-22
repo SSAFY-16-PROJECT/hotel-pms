@@ -14,7 +14,6 @@ import org.springframework.data.repository.query.Param;
 
 public interface AiProposalRepository extends JpaRepository<AiProposal, Long>, JpaSpecificationExecutor<AiProposal> {
 
-    // 수동 배정 시 대기 중 배정 제안 만료(FR-AI0-05)
     @Modifying(flushAutomatically = true)
     @Query(value = """
             UPDATE ai_proposal SET status = 'EXPIRED'
@@ -23,7 +22,6 @@ public interface AiProposalRepository extends JpaRepository<AiProposal, Long>, J
             """, nativeQuery = true)
     int expireRoomAssign(@Param("reservationId") long reservationId);
 
-    // 객실 자동 배정 다시 실행(AP-01): 그 영업일의 대기 중 배정 제안을 모두 만료
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query(value = """
             UPDATE ai_proposal SET status = 'EXPIRED'
@@ -31,11 +29,18 @@ public interface AiProposalRepository extends JpaRepository<AiProposal, Long>, J
             """, nativeQuery = true)
     int expireRoomAssignOn(@Param("businessDate") LocalDate businessDate);
 
+    @Modifying(flushAutomatically = true)
+    @Query(value = """
+            UPDATE ai_proposal SET status = 'EXPIRED'
+            WHERE status = 'PROPOSED' AND kind = :kind AND target_type = :targetType AND target_id = :targetId
+            """, nativeQuery = true)
+    int expireOpen(@Param("kind") String kind, @Param("targetType") String targetType,
+            @Param("targetId") long targetId);
+
     List<AiProposal> findByStatus(ProposalStatus status);
 
     List<AiProposal> findByBatchIdOrderByIdAsc(UUID batchId);
 
-    // 만료 검사에 걸린 행. 그사이 처리된 행은 건드리지 않음
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query(value = """
             UPDATE ai_proposal SET status = 'EXPIRED'
@@ -43,7 +48,6 @@ public interface AiProposalRepository extends JpaRepository<AiProposal, Long>, J
             """, nativeQuery = true)
     int expireAll(@Param("ids") Collection<Long> ids);
 
-    // 승인: PROPOSED일 때만 APPROVED(0행이면 이미 처리됨). 커밋 전에 APPLIED로 바뀜(D-37)
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query(value = """
             UPDATE ai_proposal
@@ -61,7 +65,6 @@ public interface AiProposalRepository extends JpaRepository<AiProposal, Long>, J
             """, nativeQuery = true)
     int markApplied(@Param("id") long id, @Param("applyResult") String applyResult);
 
-    // 승인 트랜잭션을 되돌린 뒤 별도 트랜잭션에서
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query(value = """
             UPDATE ai_proposal
@@ -72,7 +75,6 @@ public interface AiProposalRepository extends JpaRepository<AiProposal, Long>, J
     int markApplyFailed(@Param("id") long id, @Param("reviewedBy") long reviewedBy,
             @Param("approvedPayload") String approvedPayload, @Param("applyResult") String applyResult);
 
-    // 거절: PROPOSED일 때만(0행이면 건너뜀). 데이터는 바뀌지 않음
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query(value = """
             UPDATE ai_proposal
@@ -81,7 +83,6 @@ public interface AiProposalRepository extends JpaRepository<AiProposal, Long>, J
             """, nativeQuery = true)
     int reject(@Param("id") long id, @Param("reviewedBy") long reviewedBy, @Param("applyResult") String applyResult);
 
-    // 일 마감 ⑤: 마감하는 영업일까지가 대상인 제안
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query(value = """
             UPDATE ai_proposal SET status = 'EXPIRED'
@@ -89,14 +90,12 @@ public interface AiProposalRepository extends JpaRepository<AiProposal, Long>, J
             """, nativeQuery = true)
     int expireUpToBusinessDate(@Param("businessDate") LocalDate businessDate);
 
-    // FRT-01 "기존 제안 N건": 대상 영업일이 오늘인 대기 중 객실 배정 제안
     @Query(value = """
             SELECT count(*) FROM ai_proposal
             WHERE status = 'PROPOSED' AND kind = 'ROOM_ASSIGN' AND target_business_date = :businessDate
             """, nativeQuery = true)
     int countProposedRoomAssign(@Param("businessDate") LocalDate businessDate);
 
-    // 제안 호실: 고쳐 둔 호실, 없으면 1순위 후보
     @Query(value = """
             SELECT id AS proposalId, target_id AS reservationId,
                    COALESCE((approved_payload ->> 'roomId')::bigint,

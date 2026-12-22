@@ -20,7 +20,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
 
-// ⑦ 저장: 옛 제안 만료와 새 제안 넣기를 한 트랜잭션에서(AP-01, FR-AI0-05)
 @Component
 @RequiredArgsConstructor
 class RoomAssignProposalWriter {
@@ -35,7 +34,6 @@ class RoomAssignProposalWriter {
     @Transactional
     public int save(LocalDate businessDate, UUID batchId, long requestedBy, List<Allocation> allocations,
             Map<Long, String> reasons, Map<Long, String> roomTypeCodes) {
-        // 이 영업일 제안 + 같은 예약에 남아 있는 다른 날 제안(같은 대상 PROPOSED는 하나, ai_proposal_one_open)
         int expired = aiProposalRepository.expireRoomAssignOn(businessDate);
         for (Allocation allocation : allocations) {
             expired += aiProposalRepository.expireRoomAssign(allocation.arrival().reservationId());

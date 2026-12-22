@@ -22,7 +22,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-// AP-08 거절. 건마다 만료 검사 → 조건부 UPDATE(PROPOSED일 때만). 데이터는 바뀌지 않음(FR-AI0-03)
 @Service
 public class ProposalRejectService {
 

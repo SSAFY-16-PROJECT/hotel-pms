@@ -5,7 +5,6 @@ import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.util.List;
 
-// AP-04 detail: 종류별 표시 값(10 5.3). 게스트 이름은 서버가 붙임(LLM에는 가지 않음)
 public sealed interface ProposalDetail {
 
     record RoomRef(long roomId, String roomNo) {

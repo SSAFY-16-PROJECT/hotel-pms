@@ -46,7 +46,6 @@ import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-// AP-05 제안 상세: 원래 내용 + 지금 호실 상태로 계산한 배정 조건·후보
 @Service
 @RequiredArgsConstructor
 public class ProposalDetailService {
@@ -90,7 +89,6 @@ public class ProposalDetailService {
                 context == null ? null : candidates(context), batch(proposal));
     }
 
-    // D-43: 호실(객실 배정·객실 변경), 담당자(청소 배정)만
     static String editable(ProposalKind kind) {
         return switch (kind) {
             case ROOM_ASSIGN, ROOM_MOVE -> "roomId";
@@ -128,7 +126,6 @@ public class ProposalDetailService {
         return new Checks(passed, cleaning, overlaps(proposal, context));
     }
 
-    // 다른 PROPOSED 제안이 승인할 호실(고친 호실, 없으면 1위)로 잡고 있는 후보
     private List<Overlap> overlaps(AiProposal proposal, RoomContext context) {
         Set<Long> roomIds = context.roomIds();
         List<ProposedRoom> others = aiProposalRepository.findProposedRooms().stream()
@@ -165,7 +162,6 @@ public class ProposalDetailService {
                 .toList();
     }
 
-    // 고장 처리와 객실 변경을 잇는 묶음(F-17). 자동 배정 묶음은 보이지 않음
     private List<BatchItem> batch(AiProposal proposal) {
         if (proposal.getKind() != ProposalKind.OUT_OF_ORDER && proposal.getKind() != ProposalKind.ROOM_MOVE) {
             return List.of();
@@ -188,7 +184,6 @@ public class ProposalDetailService {
         };
     }
 
-    // 기간: 객실 배정은 [체크인, 체크아웃), 객실 변경은 [옮기는 날, 체크아웃)
     private RoomContext roomContext(AiProposal proposal, Parsed parsed) {
         ProposalPayload payload = parsed.payload();
         long reservationId = proposal.getTargetId();
@@ -258,7 +253,6 @@ public class ProposalDetailService {
             return type == null ? null : type.code();
         }
 
-        // 처음 예약한 타입 이상, 최대 인원 이상(배정 OP-07과 같은 기준)
         boolean fitsType(Room room) {
             if (reservation == null) {
                 return false;

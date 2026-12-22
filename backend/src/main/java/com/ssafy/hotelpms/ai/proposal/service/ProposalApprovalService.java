@@ -41,14 +41,12 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
-// 승인(AP-06, AP-07). 건마다 트랜잭션 하나: 조건부 UPDATE → 다시 검사 → 적용기(계약 ⑩) → APPLIED (D-37)
 @Service
 public class ProposalApprovalService {
 
     private static final Logger log = LoggerFactory.getLogger(ProposalApprovalService.class);
     private static final String AUDIT_TARGET = "AI_PROPOSAL";
     private static final String SUCCESS = "SUCCESS";
-    // 승인할 값 문제: 단건 승인은 PROPOSED로 두어 다른 값을 고르게 함
     private static final Set<ErrorCode> VALUE_PROBLEMS = Set.of(AiErrorCode.ROOM_TAKEN,
             AiErrorCode.ROOM_NOT_ELIGIBLE, AiErrorCode.ASSIGNEE_NOT_AVAILABLE);
 
@@ -77,7 +75,6 @@ public class ProposalApprovalService {
         this.transactionTemplate = new TransactionTemplate(transactionManager);
     }
 
-    // AP-06 한 건 승인. 승인할 값 문제(I003·I004·I006)는 PROPOSED로 남김
     public ApproveResponse approve(long proposalId, long actorId, ApproveRequest request) {
         ApproveRequest values = request == null ? ApproveRequest.EMPTY : request;
         AiProposal applied = approveOne(proposalId, actorId, values, true);
@@ -85,7 +82,6 @@ public class ProposalApprovalService {
                 applied.getApprovedPayload() != null, applied.getApplyResult(), nextProposalId(applied));
     }
 
-    // AP-07 여러 건 승인: 건마다 AP-06과 같은 트랜잭션을 따로. 한 건이 실패해도 계속(D-37)
     public BulkApproveResponse approveAll(List<Long> proposalIds, long actorId) {
         List<Result> results = new ArrayList<>();
         for (long proposalId : proposalIds) {
@@ -95,7 +91,6 @@ public class ProposalApprovalService {
         return new BulkApproveResponse(appliedCount, results.size() - appliedCount, results);
     }
 
-    // 승인할 값 문제(I003·I004)도 APPLY_FAILED로 남김(AI-01 화면 규칙)
     private Result approveForBulk(long proposalId, long actorId) {
         try {
             AiProposal applied = approveOne(proposalId, actorId, ApproveRequest.EMPTY, false);
@@ -108,7 +103,6 @@ public class ProposalApprovalService {
         }
     }
 
-    // AP-06·AP-07 공통. 실패는 CustomException으로 던짐(상태 기록은 끝난 뒤)
     AiProposal approveOne(long proposalId, long actorId, ApproveRequest values, boolean keepOnValueProblem) {
         AiProposal proposal = find(proposalId);
         if (expiryService.expireIfStale(proposalId) || proposal.getStatus() == ProposalStatus.EXPIRED) {
@@ -155,7 +149,6 @@ public class ProposalApprovalService {
                 proposalId, null, after, "제안 #" + proposalId));
     }
 
-    // 롤백 뒤: 대상이 바뀌었으면 만료(I002), 승인할 값 문제면 그대로, 나머지는 별도 트랜잭션으로 APPLY_FAILED
     private CustomException afterRollback(long proposalId, long actorId, String approvedPayload, CustomException e,
             boolean keepOnValueProblem) {
         if (e.getErrorCode() == AiErrorCode.PROPOSAL_ALREADY_PROCESSED) {
@@ -172,7 +165,6 @@ public class ProposalApprovalService {
         return e;
     }
 
-    // D-43: 호실(객실 배정·객실 변경), 담당자(청소 배정)만. 원래 값과 같으면 고치지 않은 것
     private String approvedPayload(AiProposal proposal, ApproveRequest values) {
         ProposalKind kind = proposal.getKind();
         boolean roomEditable = kind == ProposalKind.ROOM_ASSIGN || kind == ProposalKind.ROOM_MOVE;
@@ -206,7 +198,6 @@ public class ProposalApprovalService {
         return rooms.isEmpty() ? null : rooms.getFirst().longValue("roomId");
     }
 
-    // 적용기에 넘기는 값: payload에 approved_payload를 덮음(10 5.1)
     private String merged(AiProposal proposal) {
         JsonNode payload = jsonMapper.readTree(proposal.getPayload());
         if (proposal.getApprovedPayload() != null && payload instanceof ObjectNode object) {
@@ -215,7 +206,6 @@ public class ProposalApprovalService {
         return jsonMapper.writeValueAsString(payload);
     }
 
-    // 승인한 제안 다음 행. 마지막이면 앞쪽 첫 행
     private Long nextProposalId(AiProposal applied) {
         List<AiProposal> rows = new ArrayList<>(aiProposalRepository.findAll(ProposalSpecs.matching(
                 applied.getKind(), List.of(ProposalStatus.PROPOSED), applied.getTargetBusinessDate(), null)));

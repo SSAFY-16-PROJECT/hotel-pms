@@ -21,6 +21,8 @@ public interface RoomRepository extends JpaRepository<Room, Long> {
 
     boolean existsByRoomNo(String roomNo);
 
+    Optional<Room> findByRoomNo(String roomNo);
+
     boolean existsByRoomNoAndIdNot(String roomNo, long id);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
