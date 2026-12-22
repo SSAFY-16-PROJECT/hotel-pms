@@ -192,17 +192,24 @@ class NightAuditStepsTest {
     }
 
     @Test
-    @DisplayName("퇴실 정비: 시작 전이고 호실이 DIRTY면 새 영업일 미배정 작업으로 다시 만들고 옛 작업은 그대로 둠")
-    void checkout_carriesOver() {
+    @DisplayName("퇴실 정비: 비어 있는 DIRTY 호실마다 새 영업일 미배정 작업을 만들고 옛 작업은 그대로 둠")
+    void checkout_createsForDirtyRooms() {
         long assigned = dirtyRoom("7101");
         data.housekeepingTask(assigned, "CHECKOUT", "ASSIGNED");
         long unassigned = dirtyRoom("7102");
         data.housekeepingTask(unassigned, "CHECKOUT", "UNASSIGNED");
         data.housekeepingTask(data.room("7103", STD), "CHECKOUT", "UNASSIGNED");
-        data.housekeepingTask(dirtyRoom("7104"), "CHECKOUT", "SKIPPED");
+        long skipped = dirtyRoom("7104");
+        data.housekeepingTask(skipped, "CHECKOUT", "SKIPPED");
         long occupied = dirtyRoom("7105");
         data.housekeepingTask(occupied, "CHECKOUT", "ASSIGNED");
         data.inHouse("연박", occupied, "2026-12-04", "2026-12-06");
+        long rejected = dirtyRoom("7106");
+        data.housekeepingTask(rejected, "CHECKOUT", "DONE");
+        long repaired = dirtyRoom("7107");
+        data.outOfOrder(repaired, "2026-12-01", "2026-12-04");
+        data.outOfOrder(dirtyRoom("7108"), "2026-12-01", "2026-12-05");
+        jdbcTemplate.update("UPDATE room SET active = false WHERE id = ?", dirtyRoom("7109"));
 
         inClosing(closing -> {
             housekeepingStep.apply(closing);
@@ -215,7 +222,10 @@ class NightAuditStepsTest {
                 """)).containsExactly(
                 Map.of("room_id", assigned, "task", "CHECKOUT UNASSIGNED"),
                 Map.of("room_id", unassigned, "task", "CHECKOUT UNASSIGNED"),
-                Map.of("room_id", occupied, "task", "STAYOVER UNASSIGNED"));
+                Map.of("room_id", skipped, "task", "CHECKOUT UNASSIGNED"),
+                Map.of("room_id", occupied, "task", "STAYOVER UNASSIGNED"),
+                Map.of("room_id", rejected, "task", "CHECKOUT UNASSIGNED"),
+                Map.of("room_id", repaired, "task", "CHECKOUT UNASSIGNED"));
         assertThat(jdbcTemplate.queryForObject("""
                 SELECT status FROM housekeeping_task WHERE room_id = ? AND business_date = '2026-12-04'
                 """, String.class, assigned)).isEqualTo("ASSIGNED");

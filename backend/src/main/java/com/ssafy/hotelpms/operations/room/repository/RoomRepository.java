@@ -1,5 +1,6 @@
 package com.ssafy.hotelpms.operations.room.repository;
 
+import com.ssafy.hotelpms.operations.room.domain.HkStatus;
 import com.ssafy.hotelpms.operations.room.domain.Room;
 import jakarta.persistence.LockModeType;
 import java.time.LocalDate;
@@ -18,6 +19,9 @@ public interface RoomRepository extends JpaRepository<Room, Long> {
     List<Room> findByRoomTypeIdInAndActiveTrue(Collection<Long> roomTypeIds);
 
     long countByActiveTrue();
+
+    @Query("SELECT r.id FROM Room r WHERE r.active = true AND r.hkStatus = :hkStatus")
+    List<Long> findActiveIdsByHkStatus(@Param("hkStatus") HkStatus hkStatus);
 
     boolean existsByRoomNo(String roomNo);
 

@@ -5,13 +5,13 @@ import com.ssafy.hotelpms.contract.reservation.ReservationQueryContract.Reservat
 import com.ssafy.hotelpms.operations.assignment.domain.RoomAssignment;
 import com.ssafy.hotelpms.operations.assignment.repository.RoomAssignmentRepository;
 import com.ssafy.hotelpms.operations.exception.OperationsErrorCode;
-import com.ssafy.hotelpms.operations.housekeeping.domain.HousekeepingTask;
 import com.ssafy.hotelpms.operations.housekeeping.domain.HousekeepingTaskStatus;
-import com.ssafy.hotelpms.operations.housekeeping.domain.HousekeepingTaskType;
 import com.ssafy.hotelpms.operations.housekeeping.repository.HousekeepingTaskRepository;
 import com.ssafy.hotelpms.operations.nightaudit.domain.ClosingReservations;
 import com.ssafy.hotelpms.operations.room.domain.HkStatus;
 import com.ssafy.hotelpms.operations.room.domain.Room;
+import com.ssafy.hotelpms.operations.room.domain.RoomOutOfOrder;
+import com.ssafy.hotelpms.operations.room.repository.RoomOutOfOrderRepository;
 import com.ssafy.hotelpms.operations.room.repository.RoomRepository;
 import java.time.LocalDate;
 import java.util.HashSet;
@@ -30,6 +30,7 @@ public class HousekeepingStep {
 
     private final RoomAssignmentRepository roomAssignmentRepository;
     private final RoomRepository roomRepository;
+    private final RoomOutOfOrderRepository roomOutOfOrderRepository;
     private final HousekeepingTaskRepository housekeepingTaskRepository;
 
     @Transactional(propagation = Propagation.MANDATORY)
@@ -37,11 +38,10 @@ public class HousekeepingStep {
         LocalDate businessDate = closing.businessDate();
         LocalDate nextDate = businessDate.plusDays(1);
         Map<Long, Long> sleptRoomIds = sleptRoomIds(closing);
-        List<HousekeepingTask> openTasks = housekeepingTaskRepository.findOpenByBusinessDate(businessDate);
-        List<Room> rooms = lockRooms(sleptRoomIds, openTasks);
+        List<Room> rooms = lockRooms(sleptRoomIds, businessDate);
         rejectInProgress(businessDate);
 
-        carryOverCheckouts(openTasks, rooms, Set.copyOf(sleptRoomIds.values()), nextDate);
+        createCheckouts(rooms, Set.copyOf(sleptRoomIds.values()), nextDate);
         rooms.stream().filter(room -> sleptRoomIds.containsValue(room.getId())).forEach(Room::markDirty);
         createStayovers(closing, sleptRoomIds, nextDate);
     }
@@ -55,9 +55,11 @@ public class HousekeepingStep {
                 .collect(Collectors.toMap(RoomAssignment::getReservationId, RoomAssignment::getRoomId));
     }
 
-    private List<Room> lockRooms(Map<Long, Long> sleptRoomIds, List<HousekeepingTask> openTasks) {
+    private List<Room> lockRooms(Map<Long, Long> sleptRoomIds, LocalDate businessDate) {
         Set<Long> roomIds = new HashSet<>(sleptRoomIds.values());
-        openTasks.forEach(task -> roomIds.add(task.getRoomId()));
+        housekeepingTaskRepository.findOpenByBusinessDate(businessDate)
+                .forEach(task -> roomIds.add(task.getRoomId()));
+        roomIds.addAll(roomRepository.findActiveIdsByHkStatus(HkStatus.DIRTY));
         return roomIds.isEmpty() ? List.of() : roomRepository.findAllByIdForUpdate(roomIds);
     }
 
@@ -68,16 +70,14 @@ public class HousekeepingStep {
         }
     }
 
-    private void carryOverCheckouts(List<HousekeepingTask> openTasks, List<Room> rooms, Set<Long> sleptRoomIds,
-            LocalDate nextDate) {
-        Set<Long> dirtyRoomIds = rooms.stream()
+    private void createCheckouts(List<Room> rooms, Set<Long> sleptRoomIds, LocalDate nextDate) {
+        Set<Long> outOfOrderRoomIds = roomOutOfOrderRepository.findOverlapping(nextDate, nextDate).stream()
+                .map(RoomOutOfOrder::getRoomId)
+                .collect(Collectors.toSet());
+        rooms.stream()
                 .filter(room -> room.getHkStatus() == HkStatus.DIRTY)
                 .map(Room::getId)
-                .collect(Collectors.toSet());
-        openTasks.stream()
-                .filter(task -> task.getTaskType() == HousekeepingTaskType.CHECKOUT)
-                .map(HousekeepingTask::getRoomId)
-                .filter(roomId -> dirtyRoomIds.contains(roomId) && !sleptRoomIds.contains(roomId))
+                .filter(roomId -> !sleptRoomIds.contains(roomId) && !outOfOrderRoomIds.contains(roomId))
                 .forEach(roomId -> housekeepingTaskRepository.insertCheckoutIfAbsent(roomId, nextDate));
     }
 
