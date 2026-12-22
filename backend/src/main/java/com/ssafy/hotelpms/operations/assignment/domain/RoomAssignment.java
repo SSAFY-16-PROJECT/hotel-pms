@@ -66,7 +66,6 @@ public class RoomAssignment {
         this.endDate = endDate;
     }
 
-    // 한 번도 쓰지 않은 배정만(D-34)
     public void release() {
         this.releasedAt = OffsetDateTime.now();
     }

@@ -28,7 +28,6 @@ public class RoomOutOfOrder {
     @Column(nullable = false, updatable = false)
     private LocalDate startDate;
 
-    // 끝 날짜 포함
     @Column(nullable = false)
     private LocalDate endDate;
 
@@ -67,7 +66,6 @@ public class RoomOutOfOrder {
         this.endDate = businessDate.minusDays(1);
     }
 
-    // 시작 전 고장만. 이미 시작한 고장은 endEarly
     public void release() {
         this.releasedAt = OffsetDateTime.now();
     }

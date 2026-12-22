@@ -25,7 +25,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-// 4.8 공통 계산: 오늘 도착, 투숙 중 호실. 객실 상태·청소 목록이 같이 씀
 @Component
 @RequiredArgsConstructor
 public class RoomDayLookup {
@@ -85,14 +84,12 @@ public class RoomDayLookup {
         return CONFIRMED.equals(reservation.status()) && reservation.checkInDate().equals(businessDate);
     }
 
-    // ETA가 없으면 체크인 시각에 온다고 봄(4.8)
     private static OffsetDateTime arrivalAt(ReservationView reservation, HotelSettingResponse setting) {
         return reservation.eta() == null
                 ? StayTimes.at(reservation.checkInDate(), setting.checkInTime())
                 : StayTimes.arrivalAt(reservation.checkInDate(), reservation.eta());
     }
 
-    // 퇴실일에는 마지막 밤 호실
     private static Optional<RoomAssignment> stayingRoom(AssignmentCoverage coverage, ReservationView reservation,
             LocalDate businessDate) {
         LocalDate lastNight = reservation.checkOutDate().minusDays(1);

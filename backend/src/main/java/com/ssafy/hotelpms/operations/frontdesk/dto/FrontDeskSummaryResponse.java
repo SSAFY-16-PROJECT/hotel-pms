@@ -4,7 +4,6 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
-// OP-01 응답
 public record FrontDeskSummaryResponse(
         LocalDate businessDate,
         Occupancy occupancy,
@@ -22,7 +21,6 @@ public record FrontDeskSummaryResponse(
     public record Occupancy(int occupiedRooms, int availableRooms, BigDecimal rate) {
     }
 
-    // total: 탭 행 수, remaining: 아직 처리 전(도착은 CONFIRMED, 출발은 IN_HOUSE)
     public record TabCount(int total, int remaining) {
     }
 

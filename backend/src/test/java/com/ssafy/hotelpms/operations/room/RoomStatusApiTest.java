@@ -33,7 +33,6 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-// OP-50 객실 상태. 영업일 12/4, 체크인 15:00, 체크아웃 11:00
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
@@ -92,7 +91,6 @@ class RoomStatusApiTest {
                 .andExpect(jsonPath("$.data.rooms[?(@.roomNo == '5107')].outOfOrder.id").value(contains((int) oooId)))
                 .andExpect(jsonPath("$.data.rooms[?(@.roomNo == '5107')].outOfOrder.reason")
                         .value(contains("에어컨 고장")))
-                // 앞으로 잡힌 고장은 보이되 코드는 그대로
                 .andExpect(jsonPath("$.data.rooms[?(@.roomNo == '5108')].statusCode").value(contains("VI")))
                 .andExpect(jsonPath("$.data.rooms[?(@.roomNo == '5108')].outOfOrder.startDate")
                         .value(contains("2026-12-06")))
@@ -106,7 +104,6 @@ class RoomStatusApiTest {
                 .andExpect(jsonPath("$.data.counts.OD").value(1))
                 .andExpect(jsonPath("$.data.counts.OOO").value(1))
                 .andExpect(jsonPath("$.data.counts.outOfOrder").value(1))
-                // 5103·5104·5105, 고장 제외
                 .andExpect(jsonPath("$.data.counts.needsCleaning").value(3));
     }
 
@@ -145,7 +142,6 @@ class RoomStatusApiTest {
                 .andExpect(jsonPath("$.data.rooms[?(@.roomNo == '5102')].arrival.eta").value(contains((Object) null)))
                 .andExpect(jsonPath("$.data.rooms[?(@.roomNo == '5102')].arrival.arrivalAt")
                         .value(contains("2026-12-04T15:00:00+09:00")))
-                // 06:00 전 ETA는 다음 날 새벽 도착
                 .andExpect(jsonPath("$.data.rooms[?(@.roomNo == '5103')].arrival.arrivalAt")
                         .value(contains("2026-12-05T02:30:00+09:00")))
                 .andExpect(jsonPath("$.data.rooms[?(@.roomNo == '5103')].arrivalNotReady").value(contains(true)))

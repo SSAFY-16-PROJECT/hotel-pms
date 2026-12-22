@@ -9,7 +9,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 
-// 테스트 데이터 구분: 호실 60~69층, 예약번호 R-PRP-…, 게스트 번호 +8210260…, 제안 payload.test = 'PRP'
 class ProposalTestData {
 
     static final long STD = 1;
@@ -48,7 +47,6 @@ class ProposalTestData {
                 """);
         String testRooms = "(SELECT id FROM room WHERE floor BETWEEN 60 AND 69)";
         String testReservations = "(SELECT id FROM reservation WHERE reservation_no LIKE 'R-PRP-%')";
-        // 승인함은 모든 PROPOSED를 세므로 다른 테스트가 남긴 제안도 지움
         jdbcTemplate.update("UPDATE room_assignment SET ai_proposal_id = NULL WHERE ai_proposal_id IS NOT NULL");
         jdbcTemplate.update("UPDATE housekeeping_task SET ai_proposal_id = NULL WHERE ai_proposal_id IS NOT NULL");
         jdbcTemplate.update("DELETE FROM ai_proposal");
@@ -74,7 +72,6 @@ class ProposalTestData {
                 """, Long.class, nameKo, "+8210260%05d".formatted(SEQUENCE.incrementAndGet()));
     }
 
-    // FK용 행. 화면 값·버전은 계약 ⑭ 응답(view)으로 줌
     long reservation(long guestId, long roomTypeId, String checkIn, String checkOut) {
         return jdbcTemplate.queryForObject("""
                 INSERT INTO reservation (reservation_no, guest_id, booked_guest_name, booked_room_type_id, room_type_id,
@@ -117,7 +114,6 @@ class ProposalTestData {
                 """, Long.class, roomId, start, end);
     }
 
-    // 제안 행 하나. payload는 종류별 칸 + test 표시
     long proposal(Proposal p) {
         return jdbcTemplate.queryForObject("""
                 INSERT INTO ai_proposal (kind, source_feature, batch_id, target_type, target_id, target_version,
@@ -157,7 +153,6 @@ class ProposalTestData {
                 "고층 희망", LocalTime.of(15, 0), "FREE_CANCEL", 300000, version);
     }
 
-    // 기본은 영업일 대상 PROPOSED 객실 배정 제안
     static final class Proposal {
 
         String kind = "ROOM_ASSIGN";

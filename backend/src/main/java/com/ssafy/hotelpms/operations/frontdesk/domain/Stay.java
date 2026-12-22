@@ -36,7 +36,6 @@ public class Stay {
 
     private String waiveReason;
 
-    // 신분증 번호는 저장하지 않고 확인 시각·직원만(D-16)
     public static Stay checkIn(long reservationId, long actorId, OffsetDateTime checkedInAt, boolean earlyCheckIn) {
         Stay stay = new Stay();
         stay.reservationId = reservationId;

@@ -9,7 +9,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-// 일 마감 중 막기: 직원이 직접 하는 체크인·체크아웃·폴리오 입력만(BR-19, D-51)
 @Component
 @RequiredArgsConstructor
 public class NightAuditGuard {
@@ -24,7 +23,6 @@ public class NightAuditGuard {
         }
     }
 
-    // 화면 표시용(OP-05 nightAuditRunning)
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public boolean isRunning() {
         return isLocked();

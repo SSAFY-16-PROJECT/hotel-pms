@@ -45,7 +45,6 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-// 비서가 만드는 고장 처리(OUT_OF_ORDER)·객실 변경(ROOM_MOVE) 제안의 승인 적용
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
@@ -84,7 +83,6 @@ class AssistantProposalApplyApiTest {
                 .filter(Objects::nonNull)
                 .toList())
                 .when(salesContract).findReservations(anyCollection());
-        // 판매 쪽 대신: 버전 + 1
         doAnswer(invocation -> {
             TouchCommand command = invocation.getArgument(0);
             return bump(command.reservationId(), views.get(command.reservationId()).roomTypeId());
@@ -322,7 +320,6 @@ class AssistantProposalApplyApiTest {
                         broken, toRoomId)));
     }
 
-    // 도착일은 영업일 다음 날(12/5)
     private long reservation() {
         long id = data.reservation(guestId, STD, "2026-12-05", "2026-12-07");
         views.put(id, ProposalTestData.view(id, guestId, STD, "2026-12-05", "2026-12-07", 3));

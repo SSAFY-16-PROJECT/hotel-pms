@@ -48,7 +48,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-// OP-05: 체크인·체크아웃 다이얼로그가 열 때 한 번에 읽는 값. 최종 판단은 OP-08·09가 다시 함
 @Service
 @RequiredArgsConstructor
 public class StayQueryService {
@@ -107,7 +106,6 @@ public class StayQueryService {
                 nightAuditGuard.isRunning());
     }
 
-    // 지금 쓰는 호실: 도착 전은 체크인일 밤, 투숙 중은 영업일 밤(퇴실일이면 마지막 밤), 퇴실 뒤는 마지막 배정
     private static Optional<Long> currentRoom(ReservationView reservation, AssignmentCoverage coverage,
             LocalDate businessDate) {
         Optional<RoomAssignment> assignment = switch (reservation.status()) {
@@ -128,7 +126,6 @@ public class StayQueryService {
         String nameEn = guest == null ? null : guest.getNameEn();
         RoomTypeItem roomType = roomTypes.get(reservation.roomTypeId());
         RoomTypeItem bookedType = roomTypes.get(reservation.bookedRoomTypeId());
-        // 이름 확인 필요: 체크인 전 예약만(FR-B2-05)
         boolean isNameCheckNeeded = CONFIRMED.equals(reservation.status()) && guest != null
                 && !GuestNames.isSameName(reservation.bookedGuestName(), nameKo, nameEn);
         return new StayReservation(reservation.reservationId(), reservation.reservationNo(), reservation.status(),

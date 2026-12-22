@@ -30,7 +30,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-// HKM-01 내 청소 목록(OP-60)
 @Service
 @RequiredArgsConstructor
 public class MyTaskQueryService {
@@ -69,7 +68,6 @@ public class MyTaskQueryService {
         return new MyTaskListResponse(businessDate, user.name(), tasks.size(), remaining, rows);
     }
 
-    // 진행 중 → 배정됨(순서, 순서가 없으면 뒤에서 계산 우선순위) → 끝난 작업(최근 순)
     private static List<HousekeepingTask> ordered(List<HousekeepingTask> tasks, RoomDay day,
             OffsetDateTime checkInAt) {
         Stream<HousekeepingTask> inProgress = tasks.stream()

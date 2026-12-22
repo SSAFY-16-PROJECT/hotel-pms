@@ -36,7 +36,6 @@ public class Folio {
 
     private OffsetDateTime closedAt;
 
-    // 예약 생성 때 개설(계약 ⑪, FR-B7-01)
     public static Folio open(long reservationId) {
         Folio folio = new Folio();
         folio.reservationId = reservationId;
@@ -49,12 +48,10 @@ public class Folio {
         return status == FolioStatus.OPEN;
     }
 
-    // 부대 비용 카드 가승인: 금액만 기록(FR-B4-03, D-11)
     public void recordPreauth(long amount) {
         this.preauthAmount = amount;
     }
 
-    // 체크아웃·취소·노쇼 정산 뒤 닫기(FR-B7-07)
     public void close() {
         this.status = FolioStatus.CLOSED;
         this.closedAt = OffsetDateTime.now();

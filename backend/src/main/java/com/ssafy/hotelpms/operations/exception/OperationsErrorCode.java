@@ -15,7 +15,6 @@ public enum OperationsErrorCode implements ErrorCode {
             "예약 타입보다 낮은 타입의 호실은 고를 수 없습니다."),
     OVER_MAX_OCCUPANCY(HttpStatus.UNPROCESSABLE_CONTENT, "O004",
             "예약 인원이 이 타입의 최대 인원보다 많습니다."),
-    // 명세 이름 ROOM_INACTIVE는 O062가 먼저 씀
     ASSIGN_ROOM_INACTIVE(HttpStatus.UNPROCESSABLE_CONTENT, "O005",
             "사용하지 않는 호실입니다."),
     ROOM_NOT_READY(HttpStatus.UNPROCESSABLE_CONTENT, "O006",

@@ -56,7 +56,6 @@ public interface HousekeepingTaskRepository extends JpaRepository<HousekeepingTa
     Optional<HousekeepingTask> findFirstByRoomIdAndStatusOrderByDoneAtDesc(long roomId,
             HousekeepingTaskStatus status);
 
-    // 담당자 없이 미배정으로 시작(D-25). 같은 날 이미 있으면 그대로
     @Modifying(flushAutomatically = true)
     @Query(value = """
             INSERT INTO housekeeping_task (room_id, task_type, business_date, status, created_at, version)

@@ -3,7 +3,6 @@ package com.ssafy.hotelpms.operations.frontdesk.dto;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 
-// OP-03 행
 public record DepartureItem(
         long reservationId,
         String reservationNo,

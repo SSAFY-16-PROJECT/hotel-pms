@@ -16,7 +16,6 @@ public interface FolioRepository extends JpaRepository<Folio, Long> {
 
     List<Folio> findByReservationIdIn(Collection<Long> reservationIds);
 
-    // 항목 추가·체크아웃 때 잠금(BR-07, BR-19)
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT f FROM Folio f WHERE f.reservationId = :reservationId")
     Optional<Folio> findByReservationIdForUpdate(@Param("reservationId") long reservationId);

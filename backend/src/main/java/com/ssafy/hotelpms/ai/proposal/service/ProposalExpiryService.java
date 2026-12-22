@@ -48,7 +48,6 @@ public class ProposalExpiryService {
                 .orElse(false);
     }
 
-    // 상태를 바꾸지 않음: 승인이 롤백되면 만료도 사라지므로 부른 쪽이 따로 씀
     @Transactional(readOnly = true)
     public boolean isStale(AiProposal proposal) {
         return !findStale(List.of(proposal)).isEmpty();

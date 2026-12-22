@@ -27,7 +27,6 @@ class BusinessDateBehindTest {
     @Test
     @DisplayName("영업일 밀림: 서울 시각으로 판단(UTC로 들어와도 같음)")
     void behind_usesSeoulTime() {
-        // 2026-12-04T17:30Z = 서울 12/5 02:30
         assertThat(FrontDeskSummaryService.isBusinessDateBehind(DEC_04, TWO_AM,
                 OffsetDateTime.parse("2026-12-04T17:30:00Z"))).isTrue();
         assertThat(FrontDeskSummaryService.isBusinessDateBehind(DEC_04, TWO_AM,

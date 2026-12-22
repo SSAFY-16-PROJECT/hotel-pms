@@ -13,7 +13,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-// FRT-01. 행이 80개를 넘지 않아 페이지 없이 배열(10 0.6)
 @RestController
 @RequestMapping("/api/front-desk")
 @RequiredArgsConstructor

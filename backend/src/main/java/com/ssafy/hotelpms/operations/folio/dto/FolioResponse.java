@@ -2,7 +2,6 @@ package com.ssafy.hotelpms.operations.folio.dto;
 
 import java.util.List;
 
-// OP-15 응답
 public record FolioResponse(
         long folioId,
         long reservationId,

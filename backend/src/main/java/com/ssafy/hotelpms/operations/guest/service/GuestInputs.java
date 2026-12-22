@@ -6,7 +6,6 @@ import com.ssafy.hotelpms.common.response.FieldErrorResponse;
 import com.ssafy.hotelpms.operations.guest.domain.PhoneNumbers;
 import java.util.List;
 
-// 계약 ⑫와 화면 수정이 같이 쓰는 입력 검사
 final class GuestInputs {
 
     private static final int PHONE_MAX_LENGTH = 30;
@@ -32,7 +31,6 @@ final class GuestInputs {
         return value == null || value.isBlank() ? null : value.strip();
     }
 
-    // 필드 오류 응답: Bean Validation과 같은 형식
     static CustomException invalidField(String field, String message) {
         CommonErrorCode errorCode = CommonErrorCode.INVALID_INPUT;
         return new CustomException(errorCode, errorCode.getMessage(), List.of(new FieldErrorResponse(field, message)));

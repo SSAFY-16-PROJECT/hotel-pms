@@ -20,13 +20,11 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-// 청소 진행 표시(OP-02, OP-05, OP-06)
 @Component
 public class HousekeepingQueue {
 
     private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
 
-    // 담당자 작업 순서: 진행 중 → 지정 순서(seq) → 만든 순
     private static final Comparator<HousekeepingTask> QUEUE_ORDER = Comparator
             .comparing((HousekeepingTask task) -> task.getStatus() != HousekeepingTaskStatus.IN_PROGRESS)
             .thenComparing(HousekeepingTask::getSeq, Comparator.nullsLast(Comparator.naturalOrder()))
@@ -64,7 +62,6 @@ public class HousekeepingQueue {
         return byRoom;
     }
 
-    // 완료 예상: 지금 + 순서 × 평균 정비 시간
     private HousekeepingProgress progressOf(HousekeepingTask task, Map<Long, List<HousekeepingTask>> queues,
             Map<Long, String> names, OffsetDateTime now) {
         if (task.getAssigneeId() == null) {

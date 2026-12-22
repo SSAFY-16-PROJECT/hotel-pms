@@ -6,7 +6,6 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
-// OP-17 요청
 public record PaymentRequest(
         @NotNull(message = "결제 수단을 선택하십시오") PaymentMethod method,
         @NotNull(message = "금액을 입력하십시오")

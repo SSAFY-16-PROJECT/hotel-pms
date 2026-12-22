@@ -37,7 +37,6 @@ import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.openai.responses.OpenAiResponsesChatOptions;
 
-// 실제 LLM을 부르지 않는다. ChatModel은 고정 응답, 시계는 손으로 움직임
 class LlmGatewayTest {
 
     private static final String SYSTEM = "예약 요청을 태그로 바꾼다.";

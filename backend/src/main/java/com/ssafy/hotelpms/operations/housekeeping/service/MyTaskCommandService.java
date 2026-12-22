@@ -19,7 +19,6 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-// HKM-01 청소 시작·완료·건너뛰기(OP-61~63). 버전 대신 상태 조건으로 검사
 @Service
 @RequiredArgsConstructor
 public class MyTaskCommandService {
@@ -54,7 +53,6 @@ public class MyTaskCommandService {
         return responseOf(locked);
     }
 
-    // 호실은 청소 필요로 남음. 하던 청소를 그만두면 청소 중 → 청소 필요
     @Transactional
     public MyTaskChangeResponse skip(long userId, long taskId, SkipReason reason) {
         Locked locked = lock(userId, taskId,
@@ -67,7 +65,6 @@ public class MyTaskCommandService {
         return responseOf(locked);
     }
 
-    // 잠금 순서: 호실 → 작업(관리자 청소 상태 변경과 같음)
     private Locked lock(long userId, long taskId, Set<HousekeepingTaskStatus> allowed) {
         HousekeepingTask found = housekeepingTaskRepository.findById(taskId)
                 .orElseThrow(() -> new CustomException(CommonErrorCode.NOT_FOUND));
@@ -85,7 +82,6 @@ public class MyTaskCommandService {
         return new Locked(task, room);
     }
 
-    // 같은 사람·같은 호실이 동시에 시작하면 부분 유니크 인덱스가 막음
     private void flushInProgress() {
         try {
             housekeepingTaskRepository.flush();

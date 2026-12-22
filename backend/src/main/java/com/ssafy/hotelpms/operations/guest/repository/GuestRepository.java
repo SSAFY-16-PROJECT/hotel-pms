@@ -13,7 +13,6 @@ import org.springframework.data.repository.query.Param;
 
 public interface GuestRepository extends JpaRepository<Guest, Long> {
 
-    // 동시 생성 대비: 제약 위반 없이 기존 행 유지
     @Query(value = """
             INSERT INTO guest (name_ko, name_en, nationality, email, phone, version, created_at)
             VALUES (:nameKo, :nameEn, :nationality, :email, :phone, 0, now())

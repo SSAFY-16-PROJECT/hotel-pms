@@ -8,8 +8,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 
-// 테스트 데이터 구분: 게스트 번호 +8210280…, 예약번호 R-FOL-…
-// folio_item 삭제 불가(트리거): 정리 없이 새 번호로 누적
 class FolioTestData {
 
     private static final AtomicInteger SEQUENCE = new AtomicInteger();

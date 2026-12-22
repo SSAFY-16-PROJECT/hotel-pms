@@ -54,7 +54,6 @@ class FolioCorrectionApiTest {
     long paymentId;
     long minibarId;
 
-    // 잔액 −242,000: 선결제 −630,000, 객실료 2박 +420,000, 직접 결제 −50,000, 미니바 +18,000
     @BeforeEach
     void setUp() {
         data = new FolioTestData(jdbcTemplate);

@@ -2,7 +2,6 @@ package com.ssafy.hotelpms.operations.folio.domain;
 
 import java.time.format.DateTimeFormatter;
 
-// 영수증 내용 글자(OP-20): 객실료 "12.01 객실료", 부대 매출 "미니바 (맥주 2)", 결제 "결제 · 카드"
 public final class FolioItemLabels {
 
     private static final DateTimeFormatter STAY_DATE = DateTimeFormatter.ofPattern("MM.dd");

@@ -9,7 +9,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-// 같은 타입 탐욕 배정 → 재배정으로 자리 만들기 → 맞바꾸기로 점수 합 올리기. 상위 타입은 같은 타입이 없는 예약만
 public final class RoomAllocator {
 
     private static final int MAX_IMPROVE_ROUNDS = 20;
@@ -82,7 +81,6 @@ public final class RoomAllocator {
         }
     }
 
-    // 재배정: 방을 가진 예약을 그 예약의 다른 방으로 옮길 수 있으면 옮기고 그 방을 줌(증가 경로)
     private boolean reassign(Request request, Set<Long> visited) {
         for (RoomScore room : request.sameType()) {
             if (!visited.add(room.room().roomId())) {
@@ -156,7 +154,6 @@ public final class RoomAllocator {
         return false;
     }
 
-    // 점수 합 − 층마다 같은 층 쌍의 수 × 감점
     private int objective() {
         int sum = chosen.values().stream().mapToInt(RoomScore::score).sum();
         int crowding = floorCounts.values().stream().mapToInt(count -> count * (count - 1) / 2).sum();

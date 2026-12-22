@@ -5,7 +5,6 @@ import com.ssafy.hotelpms.common.auth.dto.LoginUser;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 
-// 시드 호실과 겹치지 않게 테스트 호실은 90층 이상
 class RoomTestData {
 
     static final String BUSINESS_DATE = "2026-12-04";
@@ -62,7 +61,6 @@ class RoomTestData {
                 """, Long.class, roomId, start, end, reason, released);
     }
 
-    // stayStatus: null 체크인 전, IN_HOUSE 투숙 중, CHECKED_OUT 퇴실
     long insertAssignment(long roomId, String start, String end, String stayStatus) {
         guestSequence++;
         long guestId = jdbcTemplate.queryForObject("""

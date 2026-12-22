@@ -44,7 +44,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-// OP-08 체크인(FR-B4-03·04, FR-B2-04). 잠금 순서: 호실 → 게스트 → 예약(계약 ①) → 폴리오
 @Service
 @RequiredArgsConstructor
 public class CheckInService {
@@ -94,7 +93,6 @@ public class CheckInService {
         ReservationSummary summary = reservationStatusContract.checkIn(new CheckInCommand(reservationId,
                 businessDate, actorId, request.version(), actualGuestId));
 
-        // 폴리오 잠금 뒤 투숙 기록 확인: 같은 예약 동시 체크인은 하나만
         Folio folio = folioRepository.findByReservationIdForUpdate(reservationId)
                 .orElseThrow(() -> new IllegalStateException("폴리오가 없습니다: reservationId=" + reservationId));
         if (stayRepository.existsById(reservationId)) {
@@ -126,7 +124,6 @@ public class CheckInService {
         }
     }
 
-    // 체크인일 밤 호실: 기간 전체 배정(O007), 청소 완료·점검 완료이고 이전 손님 없음(O006)
     private Room lockReadyRoom(ReservationView reservation, LocalDate businessDate) {
         AssignmentCoverage coverage = AssignmentCoverage.of(
                 roomAssignmentRepository.findValidByReservationId(reservation.reservationId()));
@@ -144,7 +141,6 @@ public class CheckInService {
         return room;
     }
 
-    // 이름 정리(D-30): 같은 사람은 이름·연락처 고침, 다른 사람은 실제 투숙객 게스트 id
     private Long settleGuest(long actorId, ReservationView reservation, CheckInRequest request) {
         Guest guest = guestRepository.findById(reservation.guestId())
                 .orElseThrow(() -> new CustomException(CommonErrorCode.NOT_FOUND));
@@ -167,7 +163,6 @@ public class CheckInService {
         return isOther ? findActualGuest(request.actualGuest()) : null;
     }
 
-    // 실제 투숙객: 계약 ⑫로 찾거나 만듦. 예약할 때 받은 이름은 그대로
     private Long findActualGuest(ActualGuest actualGuest) {
         if (actualGuest == null || FrontDeskInputs.isBlank(actualGuest.name())) {
             throw FrontDeskInputs.invalidField("actualGuest.name", "실제 투숙객 이름을 입력하십시오");
@@ -175,7 +170,6 @@ public class CheckInService {
         if (FrontDeskInputs.isBlank(actualGuest.phone())) {
             throw FrontDeskInputs.invalidField("actualGuest.phone", "실제 투숙객 연락처를 입력하십시오");
         }
-        // 계약 ⑫ 검사보다 먼저: 오류가 화면의 실제 투숙객 칸을 가리키게
         String phone = PhoneNumbers.normalize(actualGuest.phone());
         if (phone == null || phone.length() > PHONE_MAX_LENGTH) {
             throw FrontDeskInputs.invalidField("actualGuest.phone", "전화번호를 확인하십시오");

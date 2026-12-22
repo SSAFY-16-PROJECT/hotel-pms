@@ -46,17 +46,13 @@ class RoomApiTest {
         long room9103 = data.insertRoom("9103", 91, 1, "CLEAN", "{}", null, true);
         long room9201 = data.insertRoom("9201", 92, 3, "DIRTY", "{CORNER}", null, true);
 
-        // 9101: 어제 끝난 고장, 12.06까지 배정
         data.insertOutOfOrder(room9101, "2026-12-01", "2026-12-03", "지난 고장", false);
         data.insertAssignment(room9101, "2026-12-04", "2026-12-06", null);
-        // 9102: 오늘 퇴실 예정, 아직 투숙 중
         data.insertAssignment(room9102, "2026-12-02", "2026-12-04", "IN_HOUSE");
-        // 9103: 오늘 퇴실 완료, 앞으로 고장 2건, 해제된 고장 1건
         data.insertAssignment(room9103, "2026-12-02", "2026-12-04", "CHECKED_OUT");
         data.insertOutOfOrder(room9103, "2026-12-08", "2026-12-09", "나중 고장", false);
         data.insertOutOfOrder(room9103, "2026-12-05", "2026-12-05", "먼저 고장", false);
         data.insertOutOfOrder(room9103, "2026-12-04", "2026-12-04", "해제된 고장", true);
-        // 9201: 진행 중인 고장
         data.insertOutOfOrder(room9201, "2026-12-02", "2026-12-05", "에어컨 교체", false);
     }
 

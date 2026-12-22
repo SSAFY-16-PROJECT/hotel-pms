@@ -44,7 +44,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-// OP-06: 화면용 값, 저장 때 OP-07이 다시 검사(BR-13)
 @Service
 @RequiredArgsConstructor
 public class RoomCandidateService {
@@ -115,7 +114,6 @@ public class RoomCandidateService {
                 sameTypeGroup.rooms().size(), upperTypes.stream().mapToInt(group -> group.rooms().size()).sum());
     }
 
-    // 상위 타입: 순위가 더 크고 최대 인원이 예약 인원 이상(FR-B4-02, D-34)
     private List<UpperTypeGroup> upperTypes(ReservationView reservation, Map<Long, RoomTypeItem> roomTypes,
             RoomTypeItem baseType, LocalDate fromDate, LocalDate toDate, Candidates candidates) {
         int guests = reservation.adults() + reservation.children();
@@ -124,7 +122,6 @@ public class RoomCandidateService {
                 .sorted(Comparator.comparingInt(RoomTypeItem::rank))
                 .map(type -> {
                     int remaining = remaining(type.id(), fromDate, toDate);
-                    // 이미 그 타입이면 재고를 차지하고 있어 남은 수를 보지 않음
                     boolean isSellable = remaining > 0 || type.id() == reservation.roomTypeId();
                     return new UpperTypeGroup(type.id(), type.code(), type.nameKo(), type.maxOccupancy(), remaining,
                             isSellable ? candidates.rooms(type.id()) : List.of(), candidates.unavailable(type.id()));
@@ -132,7 +129,6 @@ public class RoomCandidateService {
                 .toList();
     }
 
-    // 기간 중 프론트 남은 수의 최솟값(BR-03). 재고 행이 없는 날은 0
     private int remaining(long roomTypeId, LocalDate fromDate, LocalDate toDate) {
         Map<LocalDate, Integer> byDate = roomCountContract.findCounts(roomTypeId, fromDate, toDate.minusDays(1))
                 .stream()
@@ -154,7 +150,6 @@ public class RoomCandidateService {
         return type == null ? null : type.code();
     }
 
-    // 사유는 하나: 다른 배정 → 고장 → 청소 미완료 순
     private final class Candidates {
 
         private final long reservationId;
@@ -177,7 +172,6 @@ public class RoomCandidateService {
                     .filter(assignment -> assignment.getReservationId() != reservationId)
                     .collect(Collectors.toMap(RoomAssignment::getRoomId, assignment -> assignment,
                             (first, second) -> first));
-            // 배정은 끝 날짜 제외, 고장은 포함
             this.outOfOrders = roomOutOfOrderRepository.findOverlapping(fromDate, toDate.minusDays(1)).stream()
                     .collect(Collectors.toMap(RoomOutOfOrder::getRoomId, outOfOrder -> outOfOrder,
                             (first, second) -> first));

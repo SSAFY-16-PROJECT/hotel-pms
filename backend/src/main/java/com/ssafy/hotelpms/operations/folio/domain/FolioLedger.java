@@ -10,7 +10,6 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-// 원장 계산 단일 지점: 조회·쓰기 공용(BR-06)
 public final class FolioLedger {
 
     private final List<FolioItem> items;
@@ -37,7 +36,6 @@ public final class FolioLedger {
         this.balance = sum;
     }
 
-    // items: 영업일 순, 같은 날은 id 순
     public static FolioLedger of(List<FolioItem> items) {
         return new FolioLedger(items);
     }
@@ -58,7 +56,6 @@ public final class FolioLedger {
         return adjustedItemIds.contains(itemId);
     }
 
-    // 조정 대상: 부대 매출, 위약금, 직접 결제, 보상·할인. 이미 조정된 항목 제외(D-46)
     public boolean isAdjustable(FolioItem item) {
         if (isAdjusted(item.getId())) {
             return false;
@@ -75,7 +72,6 @@ public final class FolioLedger {
         return refundedByPayment.getOrDefault(paymentItemId, 0L);
     }
 
-    // 결제별 남은 환불 가능액: 전액 조정된 결제는 0
     public long refundable(FolioItem payment) {
         if (!payment.isPayment() || isAdjusted(payment.getId())) {
             return 0;
@@ -83,7 +79,6 @@ public final class FolioLedger {
         return Math.max(-payment.getAmount() - refundedAmount(payment.getId()), 0);
     }
 
-    // 계약 환불의 원 결제: 남은 환불 가능액이 충분한 가장 이른 결제
     public Optional<FolioItem> firstRefundablePayment(long amount) {
         return items.stream()
                 .filter(item -> refundable(item) >= amount)
@@ -110,7 +105,6 @@ public final class FolioLedger {
                         && stayDate.equals(item.getStayDate()));
     }
 
-    // 요약 합계: 되돌리기 조정은 원 항목 쪽에 합산(OP-15)
     public Summary summary() {
         long roomCharges = 0;
         int roomChargeNights = 0;
@@ -135,7 +129,6 @@ public final class FolioLedger {
         return new Summary(roomCharges, roomChargeNights, incidentals, fees, payments, otherAdjustments);
     }
 
-    // 조정의 묶음: 원 항목의 종류, 원 항목 없는 보상·할인은 ADJUSTMENT
     private FolioItemType groupOf(FolioItem item) {
         FolioItem current = item;
         while (current.getItemType() == FolioItemType.ADJUSTMENT && current.getRefItemId() != null) {

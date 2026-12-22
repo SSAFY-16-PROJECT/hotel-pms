@@ -4,7 +4,6 @@ import com.ssafy.hotelpms.common.exception.ErrorCode;
 import lombok.Getter;
 import org.springframework.http.HttpStatus;
 
-// 계약 ② 거부 흉내: S003은 판매 쪽 구현(#15) 때 SalesErrorCode에 들어감
 @Getter
 enum SalesRejection implements ErrorCode {
 

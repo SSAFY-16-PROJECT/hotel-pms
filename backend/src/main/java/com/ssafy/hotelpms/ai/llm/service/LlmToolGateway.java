@@ -32,7 +32,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.json.JsonMapper;
 
-// DB 트랜잭션 밖에서 부름
 @Slf4j
 @Service
 public class LlmToolGateway {

@@ -9,7 +9,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 
-// 테스트 데이터 구분: 호실 50~59층, 예약번호 R-HK-…, 게스트 번호 +8210250…
 public class HousekeepingTestData {
 
     public static final LocalDate DEC_04 = LocalDate.parse("2026-12-04");
@@ -26,7 +25,6 @@ public class HousekeepingTestData {
         this.jdbcTemplate = jdbcTemplate;
     }
 
-    // 다른 테스트가 남긴 호실은 사용 안 함으로 돌려 집계에서 뺌
     public void resetBase() {
         jdbcTemplate.update("""
                 INSERT INTO hotel_setting (id, hotel_code, name, current_business_date,
@@ -57,7 +55,6 @@ public class HousekeepingTestData {
         jdbcTemplate.update("UPDATE room SET active = false");
     }
 
-    // 층은 호실 번호 앞 두 자리
     public long room(String roomNo, long roomTypeId, String hkStatus) {
         return jdbcTemplate.queryForObject("""
                 INSERT INTO room (room_no, floor, room_type_id, hk_status, features, active)
@@ -86,7 +83,6 @@ public class HousekeepingTestData {
                 """, Long.class, nameKo, "+8210250%05d".formatted(SEQUENCE.incrementAndGet()));
     }
 
-    // FK용 행. 화면 값은 계약 응답(view)으로 줌
     public long reservation(long guestId, String status, String checkIn, String checkOut) {
         return jdbcTemplate.queryForObject("""
                 INSERT INTO reservation (reservation_no, guest_id, booked_guest_name, booked_room_type_id, room_type_id,

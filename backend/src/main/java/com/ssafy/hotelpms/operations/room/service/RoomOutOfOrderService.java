@@ -82,7 +82,6 @@ public class RoomOutOfOrderService {
     @Transactional
     public OutOfOrderResponse register(long actorId, long roomId, CreateOutOfOrderRequest request,
             String auditReason) {
-        // 배정 저장도 같은 호실 행을 잠근다
         Room room = roomRepository.findByIdForUpdate(roomId)
                 .orElseThrow(() -> new CustomException(CommonErrorCode.NOT_FOUND));
         checkRegistrable(room, request.startDate(), request.endDate());

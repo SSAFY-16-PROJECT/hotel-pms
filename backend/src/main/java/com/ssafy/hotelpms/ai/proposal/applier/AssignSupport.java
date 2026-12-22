@@ -18,7 +18,6 @@ final class AssignSupport {
     private AssignSupport() {
     }
 
-    // 고쳐서 승인한 호실, 없으면 1순위
     static long roomId(ProposalPayload payload) {
         Long approvedRoomId = payload.longValue("roomId");
         if (approvedRoomId != null) {
@@ -32,7 +31,6 @@ final class AssignSupport {
         return firstRoomId;
     }
 
-    // 호실 값 문제(I003·I004)로 바꾸면 승인 서비스가 PROPOSED로 남겨 다른 호실을 고르게 함
     static CustomException translate(CustomException e, String roomNo) {
         ErrorCode code = e.getErrorCode();
         String room = roomNo == null ? "그 호실" : roomNo + "호";

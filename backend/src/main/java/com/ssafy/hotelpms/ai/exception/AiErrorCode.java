@@ -11,7 +11,6 @@ public enum AiErrorCode implements ErrorCode {
             "이미 처리된 제안입니다."),
     PROPOSAL_EXPIRED(HttpStatus.CONFLICT, "I002",
             "대상이 바뀌어 제안이 만료되었습니다. 다시 불러오십시오."),
-    // 호실 번호가 들어간 문장은 던지는 쪽이 만듦
     ROOM_TAKEN(HttpStatus.UNPROCESSABLE_CONTENT, "I003",
             "호실이 그사이 배정되었습니다. 다른 호실을 고르십시오."),
     ROOM_NOT_ELIGIBLE(HttpStatus.UNPROCESSABLE_CONTENT, "I004",

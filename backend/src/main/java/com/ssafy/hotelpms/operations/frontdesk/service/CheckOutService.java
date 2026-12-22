@@ -34,7 +34,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-// OP-09 체크아웃(FR-B4-05, BR-07). 잠금 순서: 예약(계약 ①) → 폴리오 → 호실
 @Service
 @RequiredArgsConstructor
 public class CheckOutService {
@@ -66,7 +65,6 @@ public class CheckOutService {
         ReservationSummary summary = reservationStatusContract.checkOut(new CheckOutCommand(reservationId,
                 businessDate, actorId, request.version()));
 
-        // 잔액 확인은 계약 ① 뒤 폴리오 잠금에서: 0이 아니면 전체 되돌림(08 ①)
         Folio folio = folioRepository.findByReservationIdForUpdate(reservationId)
                 .orElseThrow(() -> new IllegalStateException("폴리오가 없습니다: reservationId=" + reservationId));
         if (!folio.isOpen()) {
@@ -90,7 +88,6 @@ public class CheckOutService {
                 room == null ? null : room.getRoomNo(), now, receiptService.receiptOf(folio, reservation));
     }
 
-    // 마지막 배정 호실: 청소 필요로 바꾸고 퇴실 정비 작업
     private Room dirtyLastRoom(long reservationId, LocalDate businessDate) {
         Long roomId = AssignmentCoverage.of(roomAssignmentRepository.findValidByReservationId(reservationId))
                 .last()

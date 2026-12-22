@@ -95,7 +95,6 @@ public class GuestService {
         return toDetail(guest);
     }
 
-    // 체크인 때 연락처·신분증 이름 고침(OP-08, FR-B2-04). null인 칸은 그대로
     @Transactional
     public Guest correctAtCheckIn(long actorId, long guestId, String rawPhone, String nameKo, String nameEn) {
         Guest guest = guestRepository.findByIdForUpdate(guestId)
@@ -108,7 +107,6 @@ public class GuestService {
         return guest;
     }
 
-    // 감사 로그: 바뀐 칸만, 연락처는 저장 전에 가림(BR-14)
     private void saveUpdate(long actorId, Guest guest, String nameKo, String nameEn, String nationality,
             String phone, String email, String preferenceMemo) {
         boolean isPhoneChanged = !phone.equals(guest.getPhone());
@@ -117,7 +115,6 @@ public class GuestService {
         }
         Map<String, Object> before = auditFields(guest);
         guest.update(nameKo, nameEn, nationality, phone, email, preferenceMemo);
-        // 동시 수정 대비: 확인 뒤 같은 번호가 먼저 저장된 경우
         try {
             guestRepository.flush();
         } catch (DataIntegrityViolationException e) {
@@ -137,7 +134,6 @@ public class GuestService {
         }
     }
 
-    // 감사 로그: 조회마다 VIEW_PII(BR-14)
     @Transactional
     public GuestContactResponse findContact(long actorId, long guestId) {
         Guest guest = guestRepository.findById(guestId)
@@ -233,7 +229,6 @@ public class GuestService {
         return stripped == null ? null : stripped.toUpperCase(Locale.ROOT);
     }
 
-    // OTA 임시 이메일: 저장 없이 도메인으로 판단(D-41)
     private boolean isOtaTempEmail(String email) {
         return email != null && StringUtils.endsWithIgnoreCase(email, "@" + otaTempEmailDomain);
     }

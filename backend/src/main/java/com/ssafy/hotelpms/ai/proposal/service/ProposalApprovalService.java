@@ -129,7 +129,6 @@ public class ProposalApprovalService {
             throw new CustomException(AiErrorCode.PROPOSAL_ALREADY_PROCESSED);
         }
         AiProposal proposal = find(proposalId);
-        // 다시 검사: 조건부 UPDATE와 만료 검사 사이에 대상이 바뀌었을 수 있음
         if (expiryService.isStale(proposal)) {
             throw new CustomException(AiErrorCode.PROPOSAL_EXPIRED);
         }

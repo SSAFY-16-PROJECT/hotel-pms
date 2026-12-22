@@ -20,7 +20,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-// 경로: 조회는 예약 id, 입력은 폴리오 id(OP-15~19)
 @RestController
 @RequestMapping("/api")
 @RequiredArgsConstructor

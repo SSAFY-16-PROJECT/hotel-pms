@@ -6,7 +6,6 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
-// OP-18 요청: reason은 description으로 저장
 public record RefundRequest(
         @NotNull(message = "환불할 결제를 선택하십시오") Long refItemId,
         @NotNull(message = "환불 수단을 선택하십시오") PaymentMethod method,

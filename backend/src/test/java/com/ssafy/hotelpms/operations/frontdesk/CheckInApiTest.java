@@ -86,7 +86,6 @@ class CheckInApiTest {
                 .filter(Objects::nonNull)
                 .toList())
                 .when(salesContract).findReservations(anyCollection());
-        // 판매 쪽 대신: IN_HOUSE, 버전 + 1, 다른 사람이면 바뀐 게스트
         doAnswer(invocation -> {
             CheckInCommand command = invocation.getArgument(0);
             ReservationView view = views.get(command.reservationId());

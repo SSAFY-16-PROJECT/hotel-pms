@@ -40,7 +40,6 @@ public class RoomAssignApplier implements ProposalApplier {
         String roomNo = roomRepository.findById(roomId).map(Room::getRoomNo).orElse(null);
         AssignRoomResponse response;
         try {
-            // 제안 때 버전을 기대값으로: 그사이 바뀌면 C004 → 승인 서비스가 만료로 처리
             response = roomAssignmentService.assign(new AssignRoomCommand(proposal.getTargetId(), roomId,
                     proposal.getTargetVersion(), approved.approvedBy(), approved.proposalId(),
                     "제안 #" + approved.proposalId()));

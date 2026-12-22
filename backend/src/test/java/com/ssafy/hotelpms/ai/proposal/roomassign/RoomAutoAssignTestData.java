@@ -12,8 +12,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 
-// 테스트 데이터 구분: 호실 70~79층, 예약번호 R-RAS-…, 게스트 번호 +8210250…
-// 자동 배정은 사용 중인 모든 호실을 후보로 보므로, 다른 테스트가 남긴 호실은 테스트 동안 사용을 끄고 끝나면 되돌림
 class RoomAutoAssignTestData {
 
     static final long STD = 1;
@@ -87,7 +85,6 @@ class RoomAutoAssignTestData {
                 """, Long.class, nameKo, "+8210250%05d".formatted(SEQUENCE.incrementAndGet()), preferenceMemo);
     }
 
-    // FK용 행. 화면 값·버전은 계약 ⑦·⑭ 응답으로 줌
     long reservation(long guestId, long roomTypeId, LocalDate checkIn, LocalDate checkOut) {
         return jdbcTemplate.queryForObject("""
                 INSERT INTO reservation (reservation_no, guest_id, booked_guest_name, booked_room_type_id, room_type_id,
@@ -137,7 +134,6 @@ class RoomAutoAssignTestData {
         return jdbcTemplate.queryForObject("SELECT id FROM app_user WHERE login_id = ?", Long.class, loginId);
     }
 
-    // 계약 ⑦·⑭가 돌려줄 같은 예약
     record Booking(long reservationId, long guestId, long roomTypeId, LocalDate checkIn, LocalDate checkOut,
             String status, String specialRequest, LocalTime eta, int version) {
 

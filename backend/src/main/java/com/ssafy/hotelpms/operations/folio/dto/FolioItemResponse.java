@@ -3,7 +3,6 @@ package com.ssafy.hotelpms.operations.folio.dto;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 
-// OP-15 items[] 한 행(OP-16~19 응답 공용)
 public record FolioItemResponse(
         long itemId,
         String itemType,

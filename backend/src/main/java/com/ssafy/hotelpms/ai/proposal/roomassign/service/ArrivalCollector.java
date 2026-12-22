@@ -42,7 +42,6 @@ class ArrivalCollector {
         if (arrivals.isEmpty()) {
             return List.of();
         }
-        // 예약번호·상태는 ⑦에 없어 ⑭로 읽음
         Map<Long, ReservationView> views = reservationQueryContract.findReservations(
                         arrivals.stream().map(Arrival::reservationId).toList()).stream()
                 .collect(Collectors.toMap(ReservationView::reservationId, Function.identity()));

@@ -2,7 +2,6 @@ package com.ssafy.hotelpms.ai.assistant.domain;
 
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 
-// 칸 설명은 지시문 대신 답 형식 스키마로 모델에 감
 public record FinalAnswer(
         @JsonPropertyDescription("ANSWER 도구 결과로 답함, CLARIFY 필요한 값을 되물음, UNSUPPORTED 할 수 없는 일")
         ReplyType type,

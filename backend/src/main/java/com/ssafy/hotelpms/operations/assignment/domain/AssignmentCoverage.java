@@ -5,7 +5,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
-// 한 예약의 유효 배정들. 예약별 배타 제약으로 서로 겹치지 않음
 public final class AssignmentCoverage {
 
     private final List<RoomAssignment> assignments;
@@ -21,7 +20,6 @@ public final class AssignmentCoverage {
         return new AssignmentCoverage(assignments);
     }
 
-    // 체크인 조건: [from, to)를 빈틈없이 덮음(FR-B4-03)
     public boolean covers(LocalDate from, LocalDate to) {
         LocalDate covered = from;
         for (RoomAssignment assignment : assignments) {
@@ -43,7 +41,6 @@ public final class AssignmentCoverage {
         return assignments.stream().filter(assignment -> assignment.covers(night)).findFirst();
     }
 
-    // 시작일 순
     public List<RoomAssignment> assignments() {
         return assignments;
     }

@@ -17,7 +17,6 @@ import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
-// 예약은 계약 ⑭, 타입은 계약 ⑬으로 읽음(BR-05)
 @Component
 @RequiredArgsConstructor
 class AssignmentLookups {

@@ -46,7 +46,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-// OP-01: FRT-01 한 줄 요약·경고 띠. 화면이 30초마다 다시 부름(D-42)
 @Service
 @RequiredArgsConstructor
 public class FrontDeskSummaryService {
@@ -96,7 +95,6 @@ public class FrontDeskSummaryService {
                         .filter(reservation -> StayTimes.lateMinutes(reservation.checkOutDate(),
                                 setting.checkOutTime(), now) > 0)
                         .count(),
-                // 숙박 기간에 유효 배정이 하나도 없는 체크인 전 도착. "오늘 도착 자동 배정 N"
                 (int) arrivals.stream()
                         .filter(reservation -> CONFIRMED.equals(reservation.status()))
                         .filter(reservation -> !coverages.containsKey(reservation.reservationId()))
@@ -108,7 +106,6 @@ public class FrontDeskSummaryService {
                 isNightAuditRunning);
     }
 
-    // 영업일 < (서울 현재 일시 − 마감 시각)의 날짜. 마감 시각 02:00이면 12/5 02:00부터 12/4가 밀림
     public static boolean isBusinessDateBehind(LocalDate businessDate, LocalTime nightAuditTime, OffsetDateTime now) {
         LocalDate auditDay = now.atZoneSameInstant(StayTimes.SEOUL)
                 .minusHours(nightAuditTime.getHour())
@@ -117,7 +114,6 @@ public class FrontDeskSummaryService {
         return businessDate.isBefore(auditDay);
     }
 
-    // 점유: 영업일 밤 유효 배정의 예약이 IN_HOUSE인 호실. 판매 가능: 사용 중 − 영업일에 고장
     private Occupancy occupancy(List<ReservationView> inHouse, Map<Long, AssignmentCoverage> coverages,
             LocalDate businessDate) {
         int occupied = (int) inHouse.stream()
@@ -139,7 +135,6 @@ public class FrontDeskSummaryService {
         return new Occupancy(occupied, available, rate);
     }
 
-    // 경고 띠: OPEN 건마다 한 줄, 숙박일 순. 판매·실제 객실 수는 계약 ③, 미배정 손님은 계약 ⑭ findStaying
     private List<OverbookingBand> bands(List<OverbookingCase> openCases) {
         if (openCases.isEmpty()) {
             return List.of();
