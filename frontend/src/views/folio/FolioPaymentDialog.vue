@@ -38,15 +38,19 @@ const subtitle = computed(() =>
 const overpaid = computed(() => amount.value > amountDue.value)
 const canSave = computed(() => method.value !== null && amount.value > 0)
 
-watch(visible, (open) => {
-  if (!open) {
-    return
-  }
-  clear()
-  method.value = null
-  amount.value = amountDue.value > 0 ? amountDue.value : null
-  description.value = ''
-})
+watch(
+  visible,
+  (open) => {
+    if (!open) {
+      return
+    }
+    clear()
+    method.value = null
+    amount.value = amountDue.value > 0 ? amountDue.value : null
+    description.value = ''
+  },
+  { immediate: true },
+)
 
 async function save() {
   if (!canSave.value || saving.value) {
