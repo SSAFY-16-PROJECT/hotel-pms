@@ -36,13 +36,13 @@ public class ProposalTools {
     private final RoomAssignmentRepository roomAssignmentRepository;
 
     @Tool(description = """
-            호실 고장 처리(판매 중지)를 제안으로 승인함에 올린다. 바로 바꾸지 않는다. \
-            그 기간에 배정된 예약이 있으면 객실 변경 제안을 함께 올린다. 호실 번호나 기간을 모르면 부르지 말고 되묻는다""")
+            호실 고장 처리(판매 중지)를 승인함에 제안한다. 그 기간에 배정된 예약의 객실 변경도 함께 제안한다. \
+            호실이나 기간을 모르면 부르지 말고 되묻는다""")
     public OutOfOrderResult proposeOutOfOrder(
             @ToolParam(description = "호실 번호(예: 903)") String roomNo,
-            @ToolParam(description = "고장 시작일 yyyy-MM-dd. 오늘 영업일 이후") String startDate,
-            @ToolParam(description = "고장 마지막 날 yyyy-MM-dd(포함). \"내일까지\"면 내일") String endDate,
-            @ToolParam(description = "사유(예: 에어컨 고장), 200자 이내") String reason,
+            @ToolParam(description = "고장 첫날 yyyy-MM-dd. 시작일을 말하지 않으면 오늘") String startDate,
+            @ToolParam(description = "고장 마지막 날 yyyy-MM-dd(포함)") String endDate,
+            @ToolParam(description = "사유, 200자 이내") String reason,
             ToolContext context) {
         AssistantTurn turn = ToolSupport.turn(context);
         Room room = room(roomNo);
@@ -68,12 +68,12 @@ public class ProposalTools {
     }
 
     @Tool(description = """
-            예약을 다른 호실로 옮기는 객실 변경을 제안으로 승인함에 올린다. 바로 바꾸지 않는다. \
-            예약번호나 그 손님이 오늘 밤 묵는 호실 번호 중 하나로 찾는다. 옮길 호실을 비우면 준비된 같은 타입 호실을 고른다""")
+            예약을 다른 호실로 옮기는 객실 변경을 승인함에 제안한다. \
+            예약번호나 손님이 오늘 밤 묵는 호실 번호 중 하나가 필요하다""")
     public RoomMoveResult proposeRoomMove(
-            @ToolParam(required = false, description = "예약번호(예: R261218-0003)") String reservationNo,
-            @ToolParam(required = false, description = "손님이 지금 묵는 호실 번호(예: 803)") String roomNo,
-            @ToolParam(required = false, description = "옮길 호실 번호. 비우면 알아서 고름") String toRoomNo,
+            @ToolParam(required = false, description = "예약번호") String reservationNo,
+            @ToolParam(required = false, description = "손님이 지금 묵는 호실 번호") String roomNo,
+            @ToolParam(required = false, description = "옮길 호실 번호. 비우면 같은 타입에서 고름") String toRoomNo,
             ToolContext context) {
         AssistantTurn turn = ToolSupport.turn(context);
         long reservationId = reservationId(reservationNo, roomNo, turn.getBusinessDate());
@@ -81,9 +81,7 @@ public class ProposalTools {
         return new RoomMoveResult(proposalId);
     }
 
-    @Tool(description = """
-            오늘 영업일 도착 예약 중 호실이 정해지지 않은 예약에 객실 배정 제안을 만들어 승인함에 올린다. \
-            바로 배정하지 않는다. 미배정 도착이 없으면 만들지 않는다""")
+    @Tool(description = "오늘 도착 예약 중 미배정 예약의 객실 배정을 승인함에 제안한다")
     public RoomAssignResult proposeRoomAssignments(ToolContext context) {
         AssistantTurn turn = ToolSupport.turn(context);
         RoomAssignRunResponse response = roomAutoAssignService.propose(turn.getUserId());

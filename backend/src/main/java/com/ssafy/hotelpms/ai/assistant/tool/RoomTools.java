@@ -31,16 +31,13 @@ public class RoomTools {
     private final RoomStatusService roomStatusService;
     private final HousekeepingTaskQueryService housekeepingTaskQueryService;
 
-    @Tool(description = """
-            오늘 영업일 기준 호실별 청소 상태, 고장(오늘 판매 불가), 투숙객 유무를 준다. \
-            청소 상태별 수(byHkStatus), 고장 수, 투숙 수를 미리 센다. 조건을 비우면 전체 호실""")
+    @Tool(description = "오늘 호실별 청소 상태·고장·투숙 여부와 각 건수. 조건을 비우면 전체 호실")
     public RoomStatusResult findRoomStatus(
-            @ToolParam(required = false, description = "층(숫자, 예: 9). 비우면 모든 층") Integer floor,
-            @ToolParam(required = false, description = "객실 타입 STD, SUP, DLX, STE. 비우면 모든 타입")
+            @ToolParam(required = false, description = "층. 비우면 전체") Integer floor,
+            @ToolParam(required = false, description = "STD, SUP, DLX, STE. 비우면 전체")
             String roomTypeCode,
             @ToolParam(required = false, description = """
-                    청소 상태 DIRTY(청소 필요), CLEANING(청소 중), CLEAN(청소 완료), INSPECTED(점검 완료). \
-                    비우면 모든 상태""")
+                    DIRTY(청소 필요), CLEANING(청소 중), CLEAN(청소 완료), INSPECTED(점검 완료). 비우면 전체""")
             String hkStatus,
             ToolContext context) {
         String type = ToolSupport.code(roomTypeCode, ToolSupport.ROOM_TYPES, "객실 타입");
@@ -75,9 +72,7 @@ public class RoomTools {
                 ToolSupport.head(rooms));
     }
 
-    @Tool(description = """
-            오늘 영업일 청소 작업 진행률을 준다. 전체, 남은 작업(remaining = 미배정 + 배정 + 진행 중), \
-            완료·건너뜀 수와 담당자별 전체·남은 수를 미리 센다""")
+    @Tool(description = "오늘 청소 작업의 전체·남은·완료·건너뜀 수와 담당자별 수")
     public HousekeepingProgressResult findHousekeepingProgress(ToolContext context) {
         HousekeepingTaskListResponse tasks = housekeepingTaskQueryService.findTasks(null);
         Counts counts = tasks.counts();

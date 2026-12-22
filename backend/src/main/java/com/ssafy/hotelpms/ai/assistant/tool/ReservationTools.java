@@ -44,26 +44,25 @@ public class ReservationTools {
     private final RoomTypeQueryContract roomTypeQueryContract;
 
     @Tool(description = """
-            예약을 예약번호, 도착일 기간, 게스트 중 하나로 찾아 준다. 전체 건수(totalCount)와 상태별·출처별 수, \
-            재방문 예약 수(revisitCount)를 미리 센다. 건수 질문은 totalCount로 답한다. countsComplete가 false면 \
-            100건이 넘은 것이고, 세부 수와 revisitOnly로 거른 수는 앞 100건 기준이다""")
+            예약을 예약번호, 도착일 기간, 게스트 중 하나로 찾는다. 전체·상태별·출처별·재방문 건수를 준다. \
+            countsComplete가 false면 totalCount 말고는 앞 100건 기준이다""")
     public ReservationSearchResult searchReservations(
-            @ToolParam(required = false, description = "도착일 시작 yyyy-MM-dd. 예약번호도 guestId도 없으면 필수")
+            @ToolParam(required = false, description = "도착일 시작 yyyy-MM-dd. 예약번호와 guestId가 없으면 필수")
             String from,
-            @ToolParam(required = false, description = "도착일 끝 yyyy-MM-dd(포함). from과 함께")
+            @ToolParam(required = false, description = "도착일 끝(포함)")
             String to,
             @ToolParam(required = false, description = """
-                    상태 CONFIRMED(확정), IN_HOUSE(투숙 중), CHECKED_OUT(퇴실), CANCELLED(취소), NO_SHOW(노쇼) \
-                    중 여러 개. 비우면 모든 상태""")
+                    CONFIRMED(확정), IN_HOUSE(투숙 중), CHECKED_OUT(퇴실), CANCELLED(취소), NO_SHOW(노쇼). \
+                    비우면 전체""")
             List<String> statuses,
-            @ToolParam(required = false, description = "객실 타입 STD, SUP, DLX, STE. 비우면 모든 타입")
+            @ToolParam(required = false, description = "STD, SUP, DLX, STE. 비우면 전체")
             String roomTypeCode,
-            @ToolParam(required = false, description = "출처 FRONT(프론트 예약), MOCK_OTA(StayLink 예약). 비우면 모두")
+            @ToolParam(required = false, description = "FRONT(프론트), MOCK_OTA(StayLink). 비우면 전체")
             String source,
-            @ToolParam(required = false, description = "searchGuests로 찾은 게스트 번호") Long guestId,
-            @ToolParam(required = false, description = "예약번호(예: R261218-0003). 주면 다른 조건은 보지 않음")
+            @ToolParam(required = false, description = "searchGuests로 찾은 번호") Long guestId,
+            @ToolParam(required = false, description = "예약번호. 주면 다른 조건은 무시")
             String reservationNo,
-            @ToolParam(required = false, description = "true면 지난 숙박이 1번 이상인 게스트의 예약만")
+            @ToolParam(required = false, description = "true면 재방문 게스트의 예약만")
             Boolean revisitOnly,
             ToolContext context) {
         ReservationQuery query = ReservationQuery.of(from, to, statuses, roomTypeCode, source, guestId,
@@ -82,11 +81,11 @@ public class ReservationTools {
     }
 
     @Tool(description = """
-            숙박일별·객실 타입별 프론트 판매 가능 객실 수를 준다(판매 중인 타입만, 최대 14일). \
-            여러 날 묵을 때 예약 가능한 수(minAvailableByType)를 미리 센다. 음수면 초과 판매(오버부킹)""")
+            숙박일별·타입별 남은 객실 수(최대 14일). 연박 가능한 수는 minAvailableByType. \
+            음수면 초과 판매""")
     public AvailabilityResult findAvailability(
             @ToolParam(description = "숙박일 시작 yyyy-MM-dd") String from,
-            @ToolParam(description = "숙박일 끝 yyyy-MM-dd(포함)") String to,
+            @ToolParam(description = "숙박일 끝(포함)") String to,
             ToolContext context) {
         DateRange range = ToolSupport.range(from, to, MAX_AVAILABILITY_DAYS);
         List<AvailabilityRow> rows = salesQueryContract.findAvailability(range.from(), range.to()).stream()
