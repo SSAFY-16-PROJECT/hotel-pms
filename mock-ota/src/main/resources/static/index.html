@@ -153,8 +153,8 @@
     });
     const json = await res.json().catch(() => ({ code: 'C001', message: '응답을 읽지 못했어요.' }));
     if (!res.ok) {
-      const fields = Array.isArray(json.data) ? json.data.map(f => `${f.field}: ${f.message}`).join(', ') : '';
-      throw new Error(fields ? `${json.message} (${fields})` : json.message);
+      const fields = Array.isArray(json.data) ? json.data.map(f => f.message).join(' ') : '';
+      throw new Error(fields || json.message);
     }
     return json.data;
   }
@@ -261,8 +261,8 @@
   }
 
   async function cancelBooking(no, reason) {
-    const label = reason === 'HOTEL_FAULT' ? '호텔 사정' : '손님 요청';
-    if (!confirm(`${no} 예약을 ${label}로 취소할까요?`)) return;
+    const label = reason === 'HOTEL_FAULT' ? '호텔 사정으로' : '손님 요청으로';
+    if (!confirm(`${no} 예약을 ${label} 취소할까요?`)) return;
     try {
       const booking = await api('GET', `/api/bookings/${no}`);
       await api('POST', `/api/bookings/${no}/cancel`, { revision: booking.revision, reason });

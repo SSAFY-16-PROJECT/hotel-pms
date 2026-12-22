@@ -132,13 +132,13 @@
 | productCode | string | 예 | OT-01의 productCode |
 | checkIn | date | 예 | OT-01과 같은 범위 |
 | checkOut | date | 예 | OT-01과 같은 범위 |
-| adults | int | 예 | 1~4 |
-| children | int | 아니오 | 기본 0 |
-| guestName | string | 예 | 100자 이내. 비면 "이름을 입력해 주세요" |
+| adults | int | 예 | 1~4. 벗어나면 "성인은 1명에서 4명까지 입력할 수 있어요." |
+| children | int | 아니오 | 0~3, 기본 0. 벗어나면 "아동은 0명에서 3명까지 입력할 수 있어요." |
+| guestName | string | 예 | 100자 이내. 비면 "이름을 입력해 주세요." |
 | phone | string | 예 | 휴대폰 번호. 숫자·하이픈·공백만, 숫자만 남겨 `01[016789]` + 7~8자리. 비면 "휴대폰 번호를 입력해 주세요.", 형식 오류면 "휴대폰 번호를 확인해 주세요." |
 | email | string | emailHidden이 false면 예 | 100자 이내 이메일 형식. 비면 "이메일을 입력해 주세요", 형식 오류면 "이메일을 확인해 주세요". emailHidden이 true면 무시 |
 | emailHidden | boolean | 아니오 | 기본 false. "이메일 비공개" |
-| nationality | string | 아니오 | ISO 3166-1 두 글자(`KR`) |
+| nationality | string | 아니오 | ISO 3166-1 두 글자(`KR`). 형식 오류면 "국적은 KR처럼 영문 두 글자로 입력해 주세요." |
 | eta | time | 아니오 | 도착 예정 시각 `HH:mm` |
 | specialRequest | string | 아니오 | 200자 이내 |
 
@@ -748,7 +748,7 @@ resultLabel
 | 이름 | 타입 | 필수 | 설명 |
 | --- | --- | --- | --- |
 | productCode | string | 예 | OT-17 목록의 활성 상품 |
-| stayDate | date | 예 | 1박. checkIn = stayDate, checkOut = stayDate + 1 |
+| stayDate | date | 예 | 1박. checkIn = stayDate, checkOut = stayDate + 1. 비면 "숙박일을 골라 주세요." |
 | count | int | 예 | 2~10. 화면 기본 3 |
 
 응답 data
