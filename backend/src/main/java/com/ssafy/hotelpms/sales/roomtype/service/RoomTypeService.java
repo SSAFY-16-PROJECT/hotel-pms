@@ -34,7 +34,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class RoomTypeService {
 
-    static final int OPEN_DAYS = 365;
+    public static final int OPEN_DAYS = 365;
     private static final String AUDIT_TARGET = "ROOM_TYPE";
     private static final String CODE_CONSTRAINT = "room_type_code_key";
     private static final String RANK_CONSTRAINT = "room_type_rank_key";

@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -61,6 +62,28 @@ public class InventoryJdbcRepository {
                 SELECT ?, d::date, 0, 0, 0, false, 1
                 FROM generate_series(?::date, ?::date, interval '1 day') AS d
                 """, roomTypeId, from, to);
+    }
+
+    public Optional<LocalDate> findLastDate(long roomTypeId) {
+        return Optional.ofNullable(jdbcTemplate.queryForObject(
+                "SELECT max(stay_date) FROM inventory WHERE room_type_id = ?", LocalDate.class, roomTypeId));
+    }
+
+    public void extendRows(long roomTypeId, LocalDate openedDate, LocalDate lastDate) {
+        jdbcTemplate.update("""
+                INSERT INTO inventory (room_type_id, stay_date, room_count, out_of_order_count, sold_count,
+                                       stop_sell, min_stay)
+                SELECT i.room_type_id, d::date, i.room_count,
+                       LEAST(i.room_count, (SELECT count(*)
+                                            FROM room_out_of_order o
+                                            JOIN room r ON r.id = o.room_id
+                                            WHERE r.room_type_id = i.room_type_id AND o.released_at IS NULL
+                                              AND d::date BETWEEN o.start_date AND o.end_date)),
+                       0, false, 1
+                FROM inventory i, generate_series(?::date + 1, ?::date, interval '1 day') AS d
+                WHERE i.room_type_id = ? AND i.stay_date = ?
+                """, openedDate, lastDate, roomTypeId, openedDate);
+        outboxJdbcRepository.markAriBetween(roomTypeId, openedDate.plusDays(1), lastDate);
     }
 
     public List<InventoryRow> lockRows(long roomTypeId, Collection<LocalDate> dates) {

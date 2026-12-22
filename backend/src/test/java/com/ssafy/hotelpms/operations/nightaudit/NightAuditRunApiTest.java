@@ -89,6 +89,56 @@ class NightAuditRunApiTest {
     }
 
     @Test
+    @DisplayName("마감: 365일 뒤까지 재고와 요금을 열고, 요금은 같은 요일 금액을 복사, 고장 호실은 뺌. 마감한 날과 새 날짜를 OTA 전송 대상으로 적음")
+    void run_opensNextDay() throws Exception {
+        data.room("7101", STD);
+        data.outOfOrder(data.room("7102", STD), "2027-12-01", "2027-12-10");
+        data.syncInventory("2026-12-04", "2027-12-03");
+        jdbcTemplate.update("""
+                INSERT INTO daily_rate (room_type_id, rate_plan_id, stay_date, amount)
+                SELECT 1, p.id, day::date, CASE WHEN day::date = '2027-11-27' THEN 170000 ELSE 120000 END
+                FROM rate_plan p, generate_series('2026-12-04'::date, '2027-12-03'::date, interval '1 day') day
+                WHERE p.code = 'NA_TEST'
+                """);
+
+        run("2026-12-04").andExpect(status().isOk());
+
+        assertThat(jdbcTemplate.queryForList("""
+                SELECT stay_date || ' ' || room_count || ' ' || out_of_order_count || ' ' || sold_count || ' '
+                       || stop_sell || ' ' || min_stay
+                FROM inventory WHERE room_type_id = 1 AND stay_date > '2027-12-03'
+                """, String.class)).containsExactly("2027-12-04 2 1 0 false 1");
+        assertThat(jdbcTemplate.queryForList("""
+                SELECT stay_date || ' ' || amount FROM daily_rate WHERE room_type_id = 1 AND stay_date > '2027-12-03'
+                """, String.class)).containsExactly("2027-12-04 170000");
+        assertThat(jdbcTemplate.queryForList(
+                "SELECT merge_key FROM outbox_message WHERE merge_key LIKE 'ARI:1:%' ORDER BY merge_key",
+                String.class)).containsExactly("ARI:1:2026-12-04", "ARI:1:2027-12-04");
+    }
+
+    @Test
+    @DisplayName("마감: 빠진 날이 여러 날이면 모두 열고, 요금은 마지막으로 연 한 주를 되풀이")
+    void run_opensMissedDays() throws Exception {
+        data.syncInventory("2026-12-04", "2027-11-24");
+        jdbcTemplate.update("""
+                INSERT INTO daily_rate (room_type_id, rate_plan_id, stay_date, amount)
+                SELECT 1, p.id, day::date, 100000 + 1000 * extract(isodow FROM day)::int
+                FROM rate_plan p, generate_series('2026-12-04'::date, '2027-11-24'::date, interval '1 day') day
+                WHERE p.code = 'NA_TEST'
+                """);
+
+        run("2026-12-04").andExpect(status().isOk());
+
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM inventory WHERE room_type_id = 1 AND stay_date > '2027-11-24'", Integer.class))
+                .isEqualTo(10);
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT count(*) FROM daily_rate WHERE room_type_id = 1 AND stay_date > '2027-11-24'
+                  AND amount = 100000 + 1000 * extract(isodow FROM stay_date)::int
+                """, Integer.class)).isEqualTo(10);
+    }
+
+    @Test
     @DisplayName("마감: 대조가 어긋나도 경고만 남기고 끝남")
     void run_reconcileWarning() throws Exception {
         data.room("7101", STD);
