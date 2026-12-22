@@ -5,6 +5,7 @@ import com.ssafy.hotelpms.common.audit.dto.AuditActor;
 import com.ssafy.hotelpms.common.audit.dto.AuditEntry;
 import com.ssafy.hotelpms.operations.assignment.domain.RoomAssignment;
 import com.ssafy.hotelpms.operations.room.domain.Room;
+import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -27,6 +28,19 @@ final class AssignmentAudits {
         after.put("reservationId", assignment.getReservationId());
         after.put("releasedAt", assignment.getReleasedAt());
         return new AuditEntry(actor, AuditAction.RELEASE, AUDIT_TARGET, assignment.getId(), before, after, reason);
+    }
+
+    static AuditEntry shortened(AuditActor actor, RoomAssignment assignment, Room room, LocalDate oldEndDate,
+            String reason) {
+        Map<String, Object> before = new LinkedHashMap<>();
+        before.put("reservationId", assignment.getReservationId());
+        before.put("endDate", oldEndDate);
+        Map<String, Object> after = new LinkedHashMap<>();
+        after.put("reservationId", assignment.getReservationId());
+        after.put("roomNo", room.getRoomNo());
+        after.put("startDate", assignment.getStartDate());
+        after.put("endDate", assignment.getEndDate());
+        return new AuditEntry(actor, AuditAction.UPDATE, AUDIT_TARGET, assignment.getId(), before, after, reason);
     }
 
     static AuditEntry created(AuditActor actor, RoomAssignment assignment, Room room, String reason) {

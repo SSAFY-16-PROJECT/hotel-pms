@@ -50,6 +50,10 @@ public interface RoomAssignmentRepository extends JpaRepository<RoomAssignment, 
             JOIN stay s ON s.reservation_id = ra.reservation_id
             WHERE ra.released_at IS NULL AND ra.end_date = :businessDate
               AND s.checked_in_at IS NOT NULL AND s.checked_out_at IS NULL
+              AND NOT EXISTS (
+                  SELECT 1 FROM room_assignment later
+                  WHERE later.reservation_id = ra.reservation_id AND later.released_at IS NULL
+                    AND later.start_date >= ra.end_date)
             """, nativeQuery = true)
     List<Long> findRoomIdsWithGuestLeaving(@Param("businessDate") LocalDate businessDate);
 
@@ -64,7 +68,11 @@ public interface RoomAssignmentRepository extends JpaRepository<RoomAssignment, 
                 JOIN stay s ON s.reservation_id = ra.reservation_id
                 WHERE ra.room_id = :roomId AND ra.reservation_id <> :reservationId
                   AND ra.released_at IS NULL AND ra.end_date = :businessDate
-                  AND s.checked_in_at IS NOT NULL AND s.checked_out_at IS NULL)
+                  AND s.checked_in_at IS NOT NULL AND s.checked_out_at IS NULL
+                  AND NOT EXISTS (
+                      SELECT 1 FROM room_assignment later
+                      WHERE later.reservation_id = ra.reservation_id AND later.released_at IS NULL
+                        AND later.start_date >= ra.end_date))
             """, nativeQuery = true)
     boolean isPreviousGuestStaying(@Param("roomId") long roomId, @Param("reservationId") long reservationId,
             @Param("businessDate") LocalDate businessDate);
