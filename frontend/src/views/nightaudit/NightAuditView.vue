@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import Button from 'primevue/button'
 import Checkbox from 'primevue/checkbox'
@@ -85,6 +85,7 @@ function openCheckIn(arrival) {
 async function openCancel(arrival) {
   try {
     cancelTarget.value = await fetchReservation(arrival.reservationId)
+    await nextTick()
     cancelVisible.value = true
   } catch (error) {
     if (!error.handled) {
