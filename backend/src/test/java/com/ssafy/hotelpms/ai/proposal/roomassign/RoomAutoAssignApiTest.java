@@ -62,7 +62,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import tools.jackson.databind.json.JsonMapper;
 
-// LLM은 고정 응답(ChatModel 목). 키를 넣어 LLM 모듈을 켜되 실제 GMS는 부르지 않는다
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
@@ -102,7 +101,6 @@ class RoomAutoAssignApiTest {
         revisitGuests = new HashSet<>();
         remainingByType = new HashMap<>();
         jdbcTemplate.update("DELETE FROM ai_call_log");
-        // 따로 정하지 않은 테스트는 LLM이 늘 실패: 1회 다시 보낸 뒤 규칙 결과로 물러남(FR-AI-06)
         when(chatModel.call(any(Prompt.class))).thenThrow(new IllegalStateException("GMS unavailable"));
 
         doAnswer(invocation -> bookings.values().stream()
@@ -122,7 +120,6 @@ class RoomAutoAssignApiTest {
                 .map(id -> new GuestStayCount(id, 2, BUSINESS_DATE.minusMonths(3)))
                 .toList())
                 .when(salesContract).countStays(anyCollection());
-        // 상위 타입 남은 수: 기간 중 매일 같은 값
         doAnswer(invocation -> {
             long typeId = invocation.getArgument(0);
             LocalDate from = invocation.getArgument(1);
@@ -130,7 +127,6 @@ class RoomAutoAssignApiTest {
             int remaining = remainingByType.getOrDefault(typeId, 0);
             return from.datesUntil(to.plusDays(1)).map(date -> new RoomCount(date, 10, 0, 10 - remaining)).toList();
         }).when(salesContract).findCounts(anyLong(), any(), any());
-        // 승인 적용 때 판매 쪽 대신: 버전 + 1
         doAnswer(invocation -> {
             TouchCommand command = invocation.getArgument(0);
             Booking booking = bookings.get(command.reservationId());
@@ -187,7 +183,6 @@ class RoomAutoAssignApiTest {
                 .andExpect(jsonPath("$.data.upgradeCount").value(0))
                 .andExpect(jsonPath("$.data.expiredCount").value(0))
                 .andExpect(jsonPath("$.data.unassignable").isEmpty())
-                // LLM이 실패하면 요청이 있는 예약은 해석 실패로 물러남
                 .andExpect(jsonPath("$.data.preferenceParsed").value(false))
                 .andReturn().getResponse().getContentAsString();
         String batchId = JsonPath.read(body, "$.data.batchId");
@@ -226,7 +221,6 @@ class RoomAutoAssignApiTest {
         assertThat(JsonPath.<List<Boolean>>read(payload, "$.rooms[*].upgrade")).containsOnly(false);
         assertThat(payload).doesNotContain("자동").doesNotContain("8210250");
 
-        // 두 예약이 서로 다른 방, 1위끼리 겹치지 않음
         List<String> firstRooms = rows.stream()
                 .map(row -> JsonPath.<String>read((String) row.get("payload"), "$.rooms[0].roomNo"))
                 .toList();
@@ -404,14 +398,12 @@ class RoomAutoAssignApiTest {
         assertThat(reasonOf(quiet.reservationId())).isEqualTo("요청 반영 → 79층 7901호");
         assertThat(reasonOf(plain.reservationId())).isEqualTo("요청 반영 → 71층 7101호");
 
-        // 해석은 요청 글이 있는 예약만, 가린 값으로(BR-12)
         ArgumentCaptor<Prompt> prompts = ArgumentCaptor.forClass(Prompt.class);
         verify(chatModel, times(2)).call(prompts.capture());
         String interpretInput = prompts.getAllValues().getFirst().getUserMessage().getText();
         assertThat(interpretInput).contains("[연락처]").contains(String.valueOf(quiet.reservationId()))
                 .doesNotContain(String.valueOf(plain.reservationId()));
 
-        // 호출마다 기록: 기능, 모델, 묶음, 요청한 관리자. 이름·전화는 남지 않음(FR-AI-05)
         List<Map<String, Object>> logs = jdbcTemplate.queryForList("""
                 SELECT feature, model, success, cached, batch_id::text AS batch_id, created_by, input_summary
                 FROM ai_call_log ORDER BY id
@@ -451,7 +443,6 @@ class RoomAutoAssignApiTest {
 
         assertThat(reasonOf(target.reservationId())).isEqualTo(RoomAssignReasons.PARSE_FAILED
                 + ". 선호 없음 → 79층 7901호, 청소 완료");
-        // 해석 2번 + 이유 2번
         verify(chatModel, times(4)).call(any(Prompt.class));
         assertThat(jdbcTemplate.queryForList("SELECT success FROM ai_call_log", Boolean.class))
                 .hasSize(4).containsOnly(false);
@@ -474,7 +465,6 @@ class RoomAutoAssignApiTest {
         assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM ai_call_log", Long.class)).isEqualTo(300);
     }
 
-    // 해석 요청이면 예약 id별 태그를, 이유 요청이면 받은 사실(row)로 만든 문장을 돌려주는 고정 응답
     private void llmAnswers(Function<Long, List<String>> tags, Function<Map<String, Object>, String> reason) {
         when(chatModel.call(any(Prompt.class))).thenAnswer(invocation -> {
             Prompt prompt = invocation.getArgument(0);

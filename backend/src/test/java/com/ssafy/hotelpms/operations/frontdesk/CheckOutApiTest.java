@@ -90,7 +90,6 @@ class CheckOutApiTest {
                 .filter(Objects::nonNull)
                 .toList())
                 .when(salesContract).findReservations(anyCollection());
-        // 판매 쪽 대신: CHECKED_OUT, 버전 + 1
         doAnswer(invocation -> {
             CheckOutCommand command = invocation.getArgument(0);
             ReservationView view = views.get(command.reservationId());
@@ -343,7 +342,6 @@ class CheckOutApiTest {
                 """, roomId)).isInstanceOf(DataIntegrityViolationException.class);
     }
 
-    // 투숙 중 예약: 12/01~12/04(오늘 퇴실), 배정과 투숙 기록 포함
     private long inHouse(long room) {
         long id = data.reservation(guestId, "IN_HOUSE", "2026-12-01", "2026-12-04");
         views.put(id, view(id));
@@ -352,7 +350,6 @@ class CheckOutApiTest {
         return id;
     }
 
-    // 잔액 0: 선결제 507,000 = 객실료 3박 + 미니바, 미니바는 결제로
     private long settledFolio(long id) {
         long folio = data.folio(id, 200000L);
         data.item(folio, "PAYMENT", "PREPAID", -507000, "CARD", null, "2026-11-25", adminId);

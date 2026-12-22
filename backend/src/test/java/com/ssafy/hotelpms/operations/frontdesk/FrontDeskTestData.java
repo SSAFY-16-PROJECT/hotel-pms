@@ -10,8 +10,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 
-// 테스트 데이터 구분: 호실 70~79층, 예약번호 R-FRT-…, 게스트 번호 +8210270…
-// folio_item 삭제 불가: 예약·게스트·폴리오는 지우지 않고 새 번호로 누적
 class FrontDeskTestData {
 
     static final long STD = 1;
@@ -69,7 +67,6 @@ class FrontDeskTestData {
                 """, Long.class, nameKo, nameEn, phoneOf(SEQUENCE.incrementAndGet()));
     }
 
-    // 아직 아무 게스트도 쓰지 않는 번호(화면 입력 형식)
     String newPhone() {
         return "010-2799-%04d".formatted(SEQUENCE.incrementAndGet());
     }
@@ -78,7 +75,6 @@ class FrontDeskTestData {
         return jdbcTemplate.queryForObject("SELECT phone FROM guest WHERE id = ?", String.class, guestId);
     }
 
-    // FK용 행. 화면 값은 계약 ⑭ 응답(view)으로 줌
     long reservation(long guestId, String status, String checkIn, String checkOut) {
         return jdbcTemplate.queryForObject("""
                 INSERT INTO reservation (reservation_no, guest_id, booked_guest_name, booked_room_type_id, room_type_id,

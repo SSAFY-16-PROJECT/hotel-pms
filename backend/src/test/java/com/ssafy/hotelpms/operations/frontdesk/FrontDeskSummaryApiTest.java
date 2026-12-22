@@ -36,7 +36,6 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-// OP-01. 영업일 12/4, 체크아웃 11:00. 실제 시계는 12/4보다 뒤라 퇴실 지연·영업일 밀림이 true로 나옴
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)

@@ -25,7 +25,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-// 테스트 데이터 구분: 게스트 번호 +8210270…
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
 class GuestContractTest {

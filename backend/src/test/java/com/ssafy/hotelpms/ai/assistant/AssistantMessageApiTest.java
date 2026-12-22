@@ -50,7 +50,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import tools.jackson.databind.json.JsonMapper;
 
-// 실제 LLM 대신 게이트웨이를 바꿔, 도구가 결과 모음(turn)에 남기는 값과 끝난 방식을 정해 줌
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
@@ -329,7 +328,6 @@ class AssistantMessageApiTest {
         return captor.getValue();
     }
 
-    // 도구 이름을 표 행에 넣어 어느 결과가 골라졌는지 확인
     private static ToolOutput output(String tool, String path, int count) {
         AnswerTable table = AnswerTable.of(List.of(Column.of("no", "구분")),
                 new ArrayList<>(List.of(Map.of("no", tool))));

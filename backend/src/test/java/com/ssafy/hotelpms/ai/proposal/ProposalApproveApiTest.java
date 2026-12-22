@@ -89,7 +89,6 @@ class ProposalApproveApiTest {
                 .filter(Objects::nonNull)
                 .toList())
                 .when(salesContract).findReservations(anyCollection());
-        // 판매 쪽 대신: 버전 + 1
         doAnswer(invocation -> {
             TouchCommand command = invocation.getArgument(0);
             return bump(command.reservationId(), views.get(command.reservationId()).roomTypeId());
@@ -311,7 +310,6 @@ class ProposalApproveApiTest {
 
         long otherReservation = reservation(STD, "15:00");
         long raced = roomAssign(otherReservation, 3, data.room("6102", STD, "CLEAN"));
-        // 판매 쪽에서 그사이 예약이 바뀐 경우
         doAnswer(invocation -> {
             TouchCommand command = invocation.getArgument(0);
             bump(command.reservationId(), STD);
@@ -381,7 +379,6 @@ class ProposalApproveApiTest {
                 """, proposalId);
     }
 
-    // 도착일은 영업일 다음 날(12/5): 대상 영업일(12/4)은 지나지 않음
     private long reservation(long roomTypeId, String eta) {
         long id = data.reservation(guestId, roomTypeId, "2026-12-05", "2026-12-07");
         ReservationView base = ProposalTestData.view(id, guestId, roomTypeId, "2026-12-05", "2026-12-07", 3);

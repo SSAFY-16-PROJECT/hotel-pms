@@ -90,7 +90,6 @@ class RoomAssignmentApiTest {
                 .filter(Objects::nonNull)
                 .toList())
                 .when(salesContract).findReservations(anyCollection());
-        // 판매 쪽 대신: 버전 + 1한 요약
         doAnswer(invocation -> {
             TouchCommand command = invocation.getArgument(0);
             ReservationView view = views.get(command.reservationId());
@@ -419,7 +418,6 @@ class RoomAssignmentApiTest {
         }
     }
 
-    // 처음 예약 STD, 현재 SUP(업그레이드됨)
     private void upgradedToSup() {
         views.put(reservationId, AssignmentTestData.view(reservationId, guestId, "CONFIRMED", STD, SUP,
                 "2026-12-05", "2026-12-07", 2, 0, 3));

@@ -45,7 +45,6 @@ class RoomAllocatorTest {
     @DisplayName("먼저 고른 예약을 다른 방으로 옮겨 남은 예약에도 방을 준다(충돌 시 재배정)")
     @Test
     void reassignsToFitEveryone() {
-        // 801호는 A만, 802호는 A·B 모두 가능. B에게 802호가 더 좋아 보여도 A가 801호로 가야 둘 다 받음
         RoomOption onlyA = room(801, STD, List.of());
         RoomOption both = room(802, STD, List.of("BATHTUB"));
         Request a = request(1, Preference.parsed(List.of("BATHTUB")), List.of(onlyA, both));
@@ -142,7 +141,6 @@ class RoomAllocatorTest {
         List<String> tags = List.of("HIGH_FLOOR", "LOW_FLOOR", "FAR_ELEVATOR", "CORNER", "BATHTUB");
         List<Request> requests = new ArrayList<>();
         for (int i = 1; i <= 20; i++) {
-            // 예약마다 다른 날 막힌 방을 빼 후보가 조금씩 다름
             List<RoomOption> pool = rooms.stream().filter(room -> random.nextInt(4) != 0).toList();
             Preference preference = Preference.parsed(List.of(tags.get(random.nextInt(tags.size()))));
             requests.add(request(i, preference, pool));

@@ -233,7 +233,6 @@ class FrontDeskArrivalApiTest {
                 .andExpect(jsonPath("$.data[0].suggestedRoom.roomId").value(freeRoomId))
                 .andExpect(jsonPath("$.data[0].suggestedRoom.roomNo").value("7201"));
 
-        // 도착 미정이면 완료 예상과 비교할 수 없어 추천하지 않음
         frontDesk.replaceAll(view -> withEta(view, null));
         arrivals().andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[0].suggestedRoom").value(nullValue()));
@@ -263,7 +262,6 @@ class FrontDeskArrivalApiTest {
                 .andExpect(jsonPath("$.data[2].reservationId").value(cleanAssigned))
                 .andExpect(jsonPath("$.data[2].suggestedRoom").value(nullValue()));
 
-        // 첫 예약이 도착 미정으로 바뀌면 맨 뒤로 가고 다음 순서 호실을 받음
         frontDesk.replaceAll(view -> view.reservationId() == first ? withEta(view, null) : view);
         arrivals().andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[0].reservationId").value(second))

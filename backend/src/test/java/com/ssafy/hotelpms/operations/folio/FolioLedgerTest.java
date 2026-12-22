@@ -108,7 +108,6 @@ class FolioLedgerTest {
                 .isEqualTo(new FolioAmounts(30000, 0, 30000, 30000, 0, 0));
     }
 
-    // 저장된 항목 흉내: id 포함
     private static FolioItem item(long id, FolioItemCode code, long amount, Long refItemId) {
         FolioItem item = BeanUtils.instantiateClass(FolioItem.class);
         ReflectionTestUtils.setField(item, "id", id);

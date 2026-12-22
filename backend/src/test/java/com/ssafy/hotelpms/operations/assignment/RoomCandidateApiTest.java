@@ -336,7 +336,6 @@ class RoomCandidateApiTest {
         return mockMvc.perform(get("/api/reservations/{id}/room-candidates", reservationId).session(admin));
     }
 
-    // 다른 테스트가 남긴 타입(순위 90 이상)을 빼고 기본 4타입만
     private static List<String> upperCodes(String json) {
         return readList(json, "$.data.upperTypes[*].roomTypeCode").stream()
                 .map(String::valueOf)
@@ -344,7 +343,6 @@ class RoomCandidateApiTest {
                 .toList();
     }
 
-    // 다른 테스트가 남긴 호실을 빼고 이 테스트 호실(80~89층)만
     private static List<String> testRoomNos(String json, String path) {
         return readList(json, path).stream()
                 .map(String::valueOf)

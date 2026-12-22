@@ -39,7 +39,6 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-// OP-03 오늘 출발, OP-04 투숙 중. 영업일 12/4, 체크아웃 시각 11:00
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
@@ -110,7 +109,6 @@ class FrontDeskStayListApiTest {
                 .andExpect(jsonPath("$.data[0].nights").value(3))
                 .andExpect(jsonPath("$.data[0].folioId").value(folioId))
                 .andExpect(jsonPath("$.data[0].balance").value(12000))
-                // 영업일 12/4 11:00이 이미 지난 시각이라 지연 분이 있음
                 .andExpect(jsonPath("$.data[0].lateMinutes").value(greaterThan(0)))
                 .andExpect(jsonPath("$.data[0].checkedOutAt").value(nullValue()));
     }
@@ -166,11 +164,9 @@ class FrontDeskStayListApiTest {
                 .andExpect(jsonPath("$.data[0].amountDue").value(0))
                 .andExpect(jsonPath("$.data[0].hkStatus").value("CLEANING"))
                 .andExpect(jsonPath("$.data[0].roomStatusCode").value("OD"));
-        // 미전기 객실료는 묶음 조회 한 번, 예약별 조회는 부르지 않음
         verify(salesContract, times(1)).findNightRates(anyCollection());
         verify(salesContract, never()).findNightRates(anyLong());
 
-        // 미전기 2박(12/4·12/5, 박당 150,000) + 원장 −200,000 = 받을 금액 100,000
         doReturn(Map.of(reservationId, List.of(night("2026-12-02"), night("2026-12-03"),
                 nightOf("2026-12-04", 150000), nightOf("2026-12-05", 150000))))
                 .when(salesContract).findNightRates(anyCollection());

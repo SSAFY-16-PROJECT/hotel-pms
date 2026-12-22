@@ -78,7 +78,6 @@ class AiCallLogServiceTest {
         insertAt("2026-12-20T15:00:01+09:00", true, true);
         insertAt("2026-12-20T23:59:59+09:00", true, false);
         insertAt("2026-12-21T00:00:00+09:00", true, false);
-        // UTC로 12/20 15:30 = 서울 12/21 00:30 → 다음 날
         insertAt("2026-12-20T15:30:00Z", true, false);
 
         assertThat(aiCallLogService.countOn(DAY)).isEqualTo(3);

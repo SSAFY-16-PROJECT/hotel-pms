@@ -10,7 +10,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 
-// 테스트 데이터 구분: 호실 80~89층, 예약번호 R-ASG-…, 게스트 번호 +8210290…
 class AssignmentTestData {
 
     static final long STD = 1;
@@ -77,7 +76,6 @@ class AssignmentTestData {
                 """, Long.class, nameKo, "+8210290%05d".formatted(SEQUENCE.incrementAndGet()));
     }
 
-    // FK용 행. 화면 값은 계약 ⑭ 응답(view)으로 줌
     long reservation(long guestId, String status, long roomTypeId, String checkIn, String checkOut) {
         return jdbcTemplate.queryForObject("""
                 INSERT INTO reservation (reservation_no, guest_id, booked_guest_name, booked_room_type_id, room_type_id,

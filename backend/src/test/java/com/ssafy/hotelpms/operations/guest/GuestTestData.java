@@ -7,7 +7,6 @@ import java.time.LocalDate;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 
-// 테스트 데이터 구분: 게스트 번호 +8210271…, 예약번호 R-GST-…, 호실 88층
 class GuestTestData {
 
     private final JdbcTemplate jdbcTemplate;
