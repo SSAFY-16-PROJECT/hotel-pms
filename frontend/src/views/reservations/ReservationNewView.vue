@@ -186,13 +186,13 @@ async function submit() {
     created.value = { ...result, guestName: guestName.value }
     reset()
   } catch (error) {
-    onSubmitError(error)
+    await onSubmitError(error)
   } finally {
     saving.value = false
   }
 }
 
-function onSubmitError(error) {
+async function onSubmitError(error) {
   const code = error.response?.data?.code
   if (code === 'S003') {
     soldOutOpen.value = true
@@ -200,7 +200,9 @@ function onSubmitError(error) {
   }
   handle(error)
   if (code === 'S019') {
-    search()
+    const kept = banner.value
+    await search()
+    banner.value = kept
   }
 }
 
