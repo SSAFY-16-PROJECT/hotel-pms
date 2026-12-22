@@ -1,10 +1,9 @@
 <!-- SAL-02 객실 타입·요금제 -->
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import Button from 'primevue/button'
 import Column from 'primevue/column'
 import DataTable from 'primevue/datatable'
-import PageHeader from '@/common/components/PageHeader.vue'
 import StatusBadge from '@/common/components/StatusBadge.vue'
 import { formatPercent, formatRoomCount } from '@/common/format'
 import { fetchRatePlans } from '@/api/ratePlans'
@@ -15,6 +14,7 @@ import { cancelPolicyText } from './productFormat'
 
 const roomTypes = ref([])
 const ratePlans = ref([])
+const totalRooms = computed(() => roomTypes.value.reduce((sum, type) => sum + type.roomCount, 0))
 const loading = ref(true)
 const typeDialogVisible = ref(false)
 const editingType = ref(null)
@@ -59,12 +59,37 @@ onMounted(load)
 </script>
 
 <template>
-  <PageHeader title="객실 타입·요금제">
-    <template #actions>
-      <Button label="새 객실 타입" icon="pi pi-plus" severity="secondary" @click="openType(null)" />
-      <Button label="새 요금제" icon="pi pi-plus" severity="secondary" @click="openPlan(null)" />
-    </template>
-  </PageHeader>
+  <header class="product-header">
+    <h1 class="product-title">객실 타입·요금제</h1>
+    <div class="product-stat">
+      <span class="stat-label">객실 타입</span>
+      <span class="stat-value tabular-nums">{{ roomTypes.length }}</span>
+    </div>
+    <div class="product-stat">
+      <span class="stat-label">요금제</span>
+      <span class="stat-value tabular-nums">{{ ratePlans.length }}</span>
+    </div>
+    <div class="product-stat">
+      <span class="stat-label">호실</span>
+      <span class="stat-value tabular-nums">{{ formatRoomCount(totalRooms) }}</span>
+    </div>
+    <div class="product-actions">
+      <Button
+        label="새 객실 타입"
+        icon="pi pi-plus"
+        severity="secondary"
+        outlined
+        @click="openType(null)"
+      />
+      <Button
+        label="새 요금제"
+        icon="pi pi-plus"
+        severity="secondary"
+        outlined
+        @click="openPlan(null)"
+      />
+    </div>
+  </header>
 
   <section class="product-section">
     <h2 class="product-section-title">
@@ -80,25 +105,26 @@ onMounted(load)
       @row-click="openType($event.data)"
     >
       <template #empty>등록된 객실 타입이 없습니다</template>
-      <Column field="code" header="코드" />
+      <Column field="code" header="코드" class="col-code" />
       <Column header="이름">
         <template #body="{ data }">
-          {{ data.nameKo }} <span class="product-muted">/ {{ data.nameEn }}</span>
+          <span class="product-name">{{ data.nameKo }}</span>
+          <span class="product-sub">{{ data.nameEn }}</span>
         </template>
       </Column>
-      <Column header="순위" class="product-number">
+      <Column header="순위" class="product-number col-rank">
         <template #body="{ data }">{{ data.rank }}</template>
       </Column>
-      <Column header="인원(기준/최대)" class="product-number">
+      <Column header="인원(기준/최대)" class="product-number col-people">
         <template #body="{ data }">{{ data.baseOccupancy }} / {{ data.maxOccupancy }}</template>
       </Column>
-      <Column header="호실" class="product-number">
+      <Column header="호실" class="product-number col-rooms">
         <template #body="{ data }">{{ formatRoomCount(data.roomCount) }}</template>
       </Column>
-      <Column header="오버부킹 허용률" class="product-number">
+      <Column header="오버부킹 허용률" class="product-number col-rate">
         <template #body="{ data }">{{ formatPercent(data.overbookRate * 100) }}</template>
       </Column>
-      <Column header="판매">
+      <Column header="판매" class="col-sale">
         <template #body="{ data }">
           <StatusBadge type="sale" :code="data.onSale ? 'ON' : 'OFF'" />
         </template>
@@ -120,16 +146,17 @@ onMounted(load)
       @row-click="openPlan($event.data)"
     >
       <template #empty>등록된 요금제가 없습니다</template>
-      <Column field="code" header="코드" />
+      <Column field="code" header="코드" class="col-code" />
       <Column header="이름">
         <template #body="{ data }">
-          {{ data.nameKo }} <span class="product-muted">/ {{ data.nameEn }}</span>
+          <span class="product-name">{{ data.nameKo }}</span>
+          <span class="product-sub">{{ data.nameEn }}</span>
         </template>
       </Column>
-      <Column header="취소 정책">
+      <Column header="취소 정책" class="col-policy">
         <template #body="{ data }">{{ cancelPolicyText(data) }}</template>
       </Column>
-      <Column header="판매">
+      <Column header="판매" class="col-sale">
         <template #body="{ data }">
           <StatusBadge type="sale" :code="data.onSale ? 'ON' : 'OFF'" />
         </template>
@@ -153,12 +180,59 @@ onMounted(load)
 </template>
 
 <style scoped>
+.product-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 28px;
+  min-height: 36px;
+  margin-bottom: 14px;
+}
+
+.product-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--p-pms-strong);
+}
+
+.product-stat {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+}
+
+.stat-label {
+  font-size: 13px;
+  color: var(--p-pms-muted);
+}
+
+.stat-value {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--p-pms-strong);
+}
+
+.stat-note {
+  font-size: 12px;
+  color: var(--p-pms-muted);
+}
+
+.product-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
 .product-section {
-  margin-bottom: 24px;
+  margin-top: 22px;
 }
 
 .product-section-title {
-  margin: 0 0 8px;
+  margin: 0;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--p-pms-line-head);
   font-size: 15px;
   font-weight: 600;
   color: var(--p-pms-strong);
@@ -166,12 +240,29 @@ onMounted(load)
 
 .product-count {
   margin-left: 4px;
-  font-weight: 400;
+  font-size: 13px;
+  font-weight: 500;
   color: var(--p-pms-muted);
 }
 
-.product-muted {
+.product-name {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--p-pms-strong);
+}
+
+.product-sub {
+  margin-left: 4px;
+  font-size: 12px;
   color: var(--p-pms-muted);
+}
+
+.product-table :deep(table) {
+  table-layout: fixed;
+}
+
+.product-table :deep(tbody tr) {
+  height: 44px;
 }
 
 .product-table.is-clickable :deep(tbody tr) {
@@ -180,5 +271,45 @@ onMounted(load)
 
 .product-table :deep(.product-number) {
   text-align: right;
+}
+
+.product-table :deep(.col-code) {
+  width: 90px;
+}
+
+.product-table :deep(td.col-code) {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--p-pms-strong);
+}
+
+.product-table :deep(.col-rank) {
+  width: 70px;
+}
+
+.product-table :deep(.col-people) {
+  width: 130px;
+}
+
+.product-table :deep(.col-rooms) {
+  width: 90px;
+}
+
+.product-table :deep(td.col-rooms) {
+  font-weight: 600;
+  color: var(--p-pms-strong);
+}
+
+.product-table :deep(.col-rate) {
+  width: 140px;
+}
+
+.product-table :deep(.col-sale) {
+  width: 110px;
+  padding-left: 24px;
+}
+
+.product-table :deep(.col-policy) {
+  width: 45%;
 }
 </style>
