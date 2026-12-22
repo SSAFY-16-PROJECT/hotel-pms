@@ -103,6 +103,33 @@ class NightAuditRunApiTest {
     }
 
     @Test
+    @DisplayName("마감: 노쇼로 풀린 오버부킹은 해소, 남은 건은 결과에 보여 주고 만료. 다른 날짜는 그대로 둠")
+    void run_expiresOverbookings() throws Exception {
+        data.inHouse("투숙", data.room("7101", STD), "2026-12-03", "2026-12-06");
+        long noShow = data.arrival("노쇼", "2026-12-05");
+        data.syncInventory("2026-12-04", "2026-12-05");
+        jdbcTemplate.update("UPDATE inventory SET sold_count = 1 WHERE room_type_id = 3");
+        jdbcTemplate.update("""
+                INSERT INTO overbooking_case (room_type_id, stay_date, over_count, over_limit, status, created_at)
+                VALUES (1, '2026-12-04', 1, true, 'OPEN', now()), (3, '2026-12-04', 1, true, 'OPEN', now()),
+                       (3, '2026-12-05', 1, true, 'OPEN', now())
+                """);
+        mockMvc.perform(get("/api/night-audit/status").session(admin)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.plan.overbookingExpireCount").value(2));
+
+        run("2026-12-04", noShow).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.result.expiredOverbookings", hasSize(1)))
+                .andExpect(jsonPath("$.data.result.expiredOverbookings[0].roomTypeCode").value("DLX"))
+                .andExpect(jsonPath("$.data.result.expiredOverbookings[0].overCount").value(1));
+
+        assertThat(jdbcTemplate.queryForList("""
+                SELECT room_type_id || ' ' || stay_date || ' ' || status FROM overbooking_case
+                ORDER BY stay_date, room_type_id
+                """, String.class))
+                .containsExactly("1 2026-12-04 RESOLVED", "3 2026-12-04 EXPIRED", "3 2026-12-05 OPEN");
+    }
+
+    @Test
     @DisplayName("O066: 남은 출발이 있거나 노쇼 확인 목록이 지금 도착과 다르면 실행 기록 없이 거부")
     void run_precheckChanged() throws Exception {
         long arrival = data.arrival("박도착", "2026-12-05");

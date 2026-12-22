@@ -14,6 +14,7 @@ export function planRows(plan) {
     },
     { label: '객실료 전기', value: `투숙 중 ${plan.roomChargeCount}실` },
     { label: '연박 정비 생성', value: `${plan.stayoverTaskCount}실` },
+    { label: '오버부킹 만료', value: `${plan.overbookingExpireCount}건` },
     { label: '제안 만료', value: `${plan.proposalExpireCount}건` },
   ]
 }

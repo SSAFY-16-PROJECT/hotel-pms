@@ -1,8 +1,10 @@
 package com.ssafy.hotelpms.channel.overbooking.repository;
 
+import com.ssafy.hotelpms.contract.nightaudit.NightAuditSupportContract.ExpiredCase;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -48,6 +50,26 @@ public class OverbookingCaseJdbcRepository {
     public void recheckFrom(long roomTypeId, LocalDate from) {
         recheck("i.room_type_id = :roomTypeId AND i.stay_date >= :from",
                 new MapSqlParameterSource("roomTypeId", roomTypeId).addValue("from", from));
+    }
+
+    public void recheckAllTypes(LocalDate stayDate) {
+        recheck("i.stay_date = :stayDate", new MapSqlParameterSource("stayDate", stayDate));
+    }
+
+    public List<ExpiredCase> expireOpen(LocalDate stayDate) {
+        return jdbcTemplate.query("""
+                WITH expired AS (
+                    UPDATE overbooking_case SET status = 'EXPIRED', resolved_at = now()
+                    WHERE status = 'OPEN' AND stay_date = ?
+                    RETURNING id, room_type_id, stay_date, over_count
+                )
+                SELECT e.id, t.code, e.stay_date, e.over_count
+                FROM expired e
+                JOIN room_type t ON t.id = e.room_type_id
+                ORDER BY t.rank
+                """, (rs, rowNum) -> new ExpiredCase(rs.getLong("id"), rs.getString("code"),
+                        rs.getObject("stay_date", LocalDate.class), rs.getInt("over_count")),
+                stayDate);
     }
 
     private void recheck(String condition, MapSqlParameterSource params) {

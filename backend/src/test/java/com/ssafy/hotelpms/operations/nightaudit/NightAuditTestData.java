@@ -43,7 +43,7 @@ class NightAuditTestData {
                 ON CONFLICT (code) DO NOTHING
                 """);
         for (String table : List.of("night_audit_run", "ai_proposal", "housekeeping_task", "room_assignment",
-                "stay", "room_out_of_order", "room", "inventory", "outbox_message")) {
+                "stay", "room_out_of_order", "room", "inventory", "outbox_message", "overbooking_case")) {
             jdbcTemplate.update("DELETE FROM " + table);
         }
         jdbcTemplate.update("UPDATE reservation SET status = 'CANCELLED', cancelled_at = now()");
