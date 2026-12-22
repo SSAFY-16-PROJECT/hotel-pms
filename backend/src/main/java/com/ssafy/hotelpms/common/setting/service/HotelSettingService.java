@@ -10,7 +10,10 @@ import com.ssafy.hotelpms.common.setting.domain.HotelSetting;
 import com.ssafy.hotelpms.common.setting.dto.HotelSettingResponse;
 import com.ssafy.hotelpms.common.setting.dto.UpdateHotelSettingRequest;
 import com.ssafy.hotelpms.common.setting.repository.HotelSettingRepository;
+import java.time.LocalDate;
+import java.util.Map;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -44,6 +47,17 @@ public class HotelSettingService {
         auditLogService.record(new AuditEntry(
                 AuditActor.user(actorId), AuditAction.UPDATE, AUDIT_TARGET, HotelSetting.ID, before, after, null));
         return after;
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public LocalDate advanceBusinessDate(LocalDate closingDate, AuditActor actor) {
+        LocalDate nextDate = closingDate.plusDays(1);
+        if (hotelSettingRepository.advanceBusinessDate(closingDate, nextDate) == 0) {
+            throw new IllegalStateException("현재 영업일이 아닙니다: " + closingDate);
+        }
+        auditLogService.record(new AuditEntry(actor, AuditAction.UPDATE, AUDIT_TARGET, HotelSetting.ID,
+                Map.of("currentBusinessDate", closingDate), Map.of("currentBusinessDate", nextDate), null));
+        return nextDate;
     }
 
     private HotelSetting find() {
