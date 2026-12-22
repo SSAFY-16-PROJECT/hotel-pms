@@ -253,7 +253,7 @@
 | ID | 이름 | 메서드와 경로 | 화면 | 담당 | 상태 |
 | --- | --- | --- | --- | --- | --- |
 | [OP-65](4_운영_객실.md#op-65-일-마감-점검) | 일 마감 점검 | `GET /api/night-audit/status` | NA-01, NA-P01 | 이종규 | 구현됨 |
-| [OP-66](4_운영_객실.md#op-66-일-마감-실행) | 일 마감 실행 | `POST /api/night-audit/run` | NA-P01 | 이종규 | 계획 |
+| [OP-66](4_운영_객실.md#op-66-일-마감-실행) | 일 마감 실행 | `POST /api/night-audit/run` | NA-P01 | 이종규 | 구현됨 |
 | [OP-67](4_운영_객실.md#op-67-일-마감-기록-목록) | 일 마감 기록 목록 | `GET /api/night-audit/runs` | NA-01, NA-02 | 이종규 | 계획 |
 | [OP-68](4_운영_객실.md#op-68-일-마감-실행-결과) | 일 마감 실행 결과 | `GET /api/night-audit/runs/{id}` | NA-02 | 이종규 | 계획 |
 
