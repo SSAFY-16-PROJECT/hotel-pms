@@ -15,6 +15,7 @@ import HkTaskSheet from './HkTaskSheet.vue'
 import { arrivalText, isFinished, isNetworkError, isWaiting } from './hkFormat'
 
 const REFRESH_MS = 60_000
+const TAP_LOCK_MS = 1_000
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -23,12 +24,14 @@ const { confirmAction } = useConfirmAction()
 const result = ref(null)
 const now = ref(new Date())
 const busyId = ref(null)
+const locked = ref(false)
 const showFinished = ref(false)
 const sheetTask = ref(null)
 const sheetVisible = ref(false)
 const issueVisible = ref(false)
 const userMenu = ref(null)
 let refreshTimer = null
+let lockTimer = null
 
 const tasks = computed(() => result.value?.tasks ?? [])
 const current = computed(() => tasks.value.find((task) => task.status === 'IN_PROGRESS') ?? null)
@@ -70,6 +73,10 @@ async function load() {
 }
 
 async function run(task, action, doneText) {
+  if (locked.value) {
+    return
+  }
+  locked.value = true
   busyId.value = task.id
   try {
     await action()
@@ -88,6 +95,9 @@ async function run(task, action, doneText) {
     await load()
   } finally {
     busyId.value = null
+    lockTimer = setTimeout(() => {
+      locked.value = false
+    }, TAP_LOCK_MS)
   }
 }
 
@@ -140,6 +150,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   clearInterval(refreshTimer)
+  clearTimeout(lockTimer)
   document.removeEventListener('visibilitychange', reloadWhenVisible)
 })
 </script>
@@ -177,6 +188,7 @@ onBeforeUnmount(() => {
         fluid
         class="card-action"
         :loading="busyId === current.id"
+        :disabled="locked"
         @click="finish(current)"
       />
     </section>
@@ -205,7 +217,7 @@ onBeforeUnmount(() => {
         :severity="index === 0 ? undefined : 'secondary'"
         class="card-action"
         :loading="busyId === task.id"
-        :disabled="busyId !== null && busyId !== task.id"
+        :disabled="locked"
         @click="start(task)"
       />
     </section>
