@@ -11,7 +11,7 @@ import { useApiError } from '@/common/composables/useApiError'
 import { formatMoney } from '@/common/format'
 import { notifySuccess } from '@/common/notify'
 import { recordPayment } from '@/api/folios'
-import { PAYMENT_METHODS, methodLabel } from './folioLabels'
+import { PAYMENT_METHODS, amountError, methodLabel } from './folioLabels'
 import { isStale } from './folioErrors'
 
 const visible = defineModel('visible', { type: Boolean, default: false })
@@ -36,7 +36,10 @@ const subtitle = computed(() =>
 )
 // 받을 금액 초과: 저장은 가능, 차액은 환불로(OP-17)
 const overpaid = computed(() => amount.value > amountDue.value)
-const canSave = computed(() => method.value !== null && amount.value > 0)
+const amountMessage = computed(() => amountError(amount.value))
+const canSave = computed(
+  () => method.value !== null && amount.value !== null && !amountMessage.value,
+)
 
 watch(
   visible,
@@ -99,14 +102,19 @@ async function save() {
         </label>
       </div>
     </FormField>
-    <FormField label="금액" for-id="folio-payment-amount" required :error="fieldErrors.amount">
+    <FormField
+      label="금액"
+      for-id="folio-payment-amount"
+      required
+      :error="fieldErrors.amount || amountMessage"
+    >
       <InputNumber
         v-model="amount"
         input-id="folio-payment-amount"
         locale="ko-KR"
         suffix=" 원"
-        :min="0"
-        :invalid="!!fieldErrors.amount"
+        :max-fraction-digits="2"
+        :invalid="!!(fieldErrors.amount || amountMessage)"
         fluid
       />
     </FormField>

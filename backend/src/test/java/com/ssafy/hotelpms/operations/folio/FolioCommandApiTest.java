@@ -114,7 +114,7 @@ class FolioCommandApiTest {
     }
 
     @Test
-    @DisplayName("입력 오류: 보상 사유 없음, 부대 매출 코드 없음·틀림, 허용 안 된 종류, 0원, 200자 초과")
+    @DisplayName("입력 오류: 보상 사유 없음, 부대 매출 코드 없음·틀림, 허용 안 된 종류, 0원, 1억 원 초과, 200자 초과")
     void addItem_invalidInput_returns400() throws Exception {
         expectFieldError(addItem("""
                 { "itemType": "ADJUSTMENT", "amount": 20000, "description": "  " }
@@ -132,6 +132,10 @@ class FolioCommandApiTest {
                 { "itemType": "INCIDENTAL", "code": "MINIBAR", "amount": 0 }
                 """), "amount")
                 .andExpect(jsonPath("$.data[0].message").value("0원보다 큰 금액을 입력하십시오"));
+        expectFieldError(addItem("""
+                { "itemType": "INCIDENTAL", "code": "MINIBAR", "amount": 100000001 }
+                """), "amount")
+                .andExpect(jsonPath("$.data[0].message").value("1억 원 이하로 입력하십시오"));
         expectFieldError(addItem("""
                 { "itemType": "INCIDENTAL", "code": "MINIBAR", "amount": 1000, "description": "%s" }
                 """.formatted("가".repeat(201))), "description");

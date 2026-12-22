@@ -65,7 +65,7 @@ public final class FolioLedger {
         }
         return switch (item.getItemType()) {
             case INCIDENTAL, FEE -> true;
-            case PAYMENT -> item.getCode() == FolioItemCode.PAYMENT;
+            case PAYMENT -> item.getCode() == FolioItemCode.PAYMENT && refundedAmount(item.getId()) == 0;
             case ADJUSTMENT -> item.getRefItemId() == null;
             case ROOM_CHARGE, REFUND -> false;
         };

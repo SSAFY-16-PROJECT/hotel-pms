@@ -195,15 +195,18 @@ class FolioCorrectionApiTest {
     }
 
     @Test
-    @DisplayName("조정 대상 아님: 객실료, 선결제, 환불, 되돌리기 조정, 다른 폴리오 항목은 422 O014, 없는 항목 404")
+    @DisplayName("조정 대상 아님: 객실료, 선결제, 환불, 환불한 결제, 되돌리기 조정, 다른 폴리오 항목은 422 O014, 없는 항목 404")
     void adjust_notAdjustable_returns422() throws Exception {
         long refundId = item("REFUND", "REFUND", 10000, "CARD", null, prepaidId);
+        long refundedPaymentId = item("PAYMENT", "PAYMENT", -30000, "CARD", null, null);
+        item("REFUND", "REFUND", 30000, "CARD", null, refundedPaymentId);
         long reversalId = item("ADJUSTMENT", "ADJUSTMENT", -18000, null, null, minibarId);
         long otherFolioId = data.insertFolio(data.insertReservation("IN_HOUSE"), "OPEN");
         long otherItem = data.insertItem(otherFolioId, "INCIDENTAL", "MINIBAR", 5000, null, null, "2026-12-04",
                 null, null, adminId);
 
-        for (long itemId : List.of(roomChargeId, prepaidId, refundId, reversalId, otherItem)) {
+        for (long itemId : List.of(roomChargeId, prepaidId, refundId, refundedPaymentId, reversalId,
+                otherItem)) {
             adjust(itemId, "정정")
                     .andExpect(status().isUnprocessableContent())
                     .andExpect(jsonPath("$.code").value("O014"));

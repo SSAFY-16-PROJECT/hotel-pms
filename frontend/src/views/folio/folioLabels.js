@@ -34,6 +34,21 @@ export const ADD_ITEM_KINDS = [
   { value: COMPENSATION, label: '보상·할인' },
 ]
 
+const MAX_AMOUNT = 100_000_000
+
+export function amountError(amount) {
+  if (amount === null) {
+    return ''
+  }
+  if (amount <= 0) {
+    return '0원보다 큰 금액을 입력하십시오'
+  }
+  if (!Number.isInteger(amount)) {
+    return '소수점 없이 원 단위로 입력하십시오'
+  }
+  return amount > MAX_AMOUNT ? '1억 원 이하로 입력하십시오' : ''
+}
+
 export function methodLabel(method) {
   return PAYMENT_METHODS.find((item) => item.value === method)?.label ?? ''
 }

@@ -20,6 +20,7 @@ import com.ssafy.hotelpms.operations.folio.dto.FolioSummaryResponse;
 import com.ssafy.hotelpms.operations.folio.dto.UnpostedNight;
 import com.ssafy.hotelpms.operations.folio.repository.FolioItemRepository;
 import com.ssafy.hotelpms.operations.folio.repository.FolioRepository;
+import com.ssafy.hotelpms.operations.nightaudit.service.NightAuditGuard;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -41,6 +42,7 @@ public class FolioQueryService {
     private final AppUserRepository appUserRepository;
     private final ReservationQueryContract reservationQueryContract;
     private final NightRateContract nightRateContract;
+    private final NightAuditGuard nightAuditGuard;
 
     @Transactional(readOnly = true)
     public FolioResponse findFolio(long reservationId) {
@@ -64,7 +66,8 @@ public class FolioQueryService {
         return new FolioResponse(folio.getId(), reservationId, reservation.status(), folio.getStatus().name(),
                 amounts.balance(), unpostedNights, amounts.unpostedAmount(), amounts.projectedBalance(),
                 amounts.amountDue(), amounts.remainingPrepaid(), amounts.maxRefund(), folio.getPreauthAmount(),
-                summary.incidentals(), FolioSummaryResponse.from(summary), items);
+                summary.incidentals(), FolioSummaryResponse.from(summary), items,
+                nightAuditGuard.isRunning());
     }
 
     // 폴리오가 없으면 null

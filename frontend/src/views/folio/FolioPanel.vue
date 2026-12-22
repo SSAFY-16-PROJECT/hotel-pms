@@ -45,11 +45,17 @@ const inputBlocked = computed(() => {
   if (!inHouse.value) {
     return '투숙 중인 예약에만 기록할 수 있습니다'
   }
+  if (folio.value.nightAuditRunning) {
+    return '일 마감 중입니다'
+  }
   return ''
 })
 const refundBlocked = computed(() => {
   if (!isOpen.value) {
     return '폴리오가 닫혀 있습니다'
+  }
+  if (folio.value.nightAuditRunning) {
+    return '일 마감 중입니다'
   }
   if (folio.value.maxRefund <= 0) {
     return '돌려줄 초과 결제가 없습니다. 보상·할인은 항목 추가의 ‘보상·할인’으로 처리하십시오'
@@ -84,7 +90,13 @@ const summaryRows = computed(() => {
     { label: '보상·할인', amount: summary.otherAdjustments },
   ]
 })
-const menuItems = computed(() => [{ label: '조정', command: () => openAdjust(menuItem.value) }])
+const menuItems = computed(() => [
+  {
+    label: '조정',
+    disabled: folio.value?.nightAuditRunning,
+    command: () => openAdjust(menuItem.value),
+  },
+])
 
 watch(() => props.reservationId, load, { immediate: true })
 
