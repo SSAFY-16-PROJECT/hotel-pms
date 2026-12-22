@@ -9,8 +9,6 @@ import InputIcon from 'primevue/inputicon'
 import InputText from 'primevue/inputtext'
 import Select from 'primevue/select'
 import EmptyState from '@/common/components/EmptyState.vue'
-import PageHeader from '@/common/components/PageHeader.vue'
-import { formatBusinessDate } from '@/common/format'
 import { fetchArrivals, fetchDepartures, fetchFrontSummary, fetchInHouse } from '@/api/frontdesk'
 import FrontSummaryLine from './FrontSummaryLine.vue'
 import ArrivalTable from './ArrivalTable.vue'
@@ -27,6 +25,12 @@ const FETCHERS = {
   arrivals: fetchArrivals,
   departures: fetchDepartures,
   inhouse: fetchInHouse,
+}
+
+const TITLES = {
+  arrivals: '오늘 도착',
+  departures: '오늘 출발',
+  inhouse: '투숙 중',
 }
 
 const EMPTY_TEXT = {
@@ -59,12 +63,6 @@ const filter = computed(() => ({
   request: route.query.request === '1',
   late: route.query.late === '1',
 }))
-
-const tabs = computed(() => [
-  { key: 'arrivals', label: '도착', count: summary.value?.arrivals.total },
-  { key: 'departures', label: '출발', count: summary.value?.departures.total },
-  { key: 'inhouse', label: '투숙 중', count: summary.value?.inHouse },
-])
 
 const rows = computed(() => lists.value[tab.value].filter((row) => matches(row, filter.value)))
 const isFiltered = computed(() =>
@@ -131,11 +129,6 @@ function changeQuery(changes) {
   router.replace({ query: { ...route.query, ...changes } })
 }
 
-function selectTab(key) {
-  // 탭을 바꾸면 그 탭에만 있는 필터는 지운다
-  router.replace({ query: { tab: key === 'arrivals' ? undefined : key, q: route.query.q } })
-}
-
 function selectSummary({ tab: key, query = {} }) {
   router.replace({ query: { tab: key === 'arrivals' ? undefined : key, ...query } })
 }
@@ -173,143 +166,128 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <PageHeader title="프론트" :description="summary ? formatBusinessDate(summary.businessDate) : ''">
-    <template #actions>
-      <AutoAssignButton
-        :unassigned-count="summary?.unassignedArrivals ?? 0"
-        :pending-count="summary?.pendingRoomAssignProposals ?? 0"
-        @done="load({ quiet: true })"
-      />
-      <Button label="새 예약" icon="pi pi-plus" @click="router.push('/reservations/new')" />
-    </template>
-  </PageHeader>
-
-  <template v-if="summary">
-    <FrontSummaryLine :summary="summary" @select="selectSummary" />
-    <FrontWarningBands :summary="summary" />
-  </template>
-
-  <nav class="front-tabs">
-    <button
-      v-for="item in tabs"
-      :key="item.key"
-      type="button"
-      :class="['front-tab', { 'is-active': tab === item.key }]"
-      @click="selectTab(item.key)"
-    >
-      {{ item.label }}
-      <span v-if="item.count !== undefined" class="tabular-nums">{{ item.count }}</span>
-    </button>
-  </nav>
-
-  <div class="front-toolbar">
-    <IconField class="front-search">
-      <InputIcon class="pi pi-search" />
-      <InputText
-        v-model="keyword"
-        placeholder="이름, 예약번호, 연락처 뒤 4자리"
-        aria-label="예약 검색"
-        fluid
-        @update:model-value="search"
-      />
-    </IconField>
-    <template v-if="tab === 'arrivals'">
-      <Select
-        :model-value="filter.assign"
-        :options="ASSIGN_OPTIONS"
-        option-label="label"
-        option-value="value"
-        aria-label="배정 여부"
-        class="front-filter"
-        @update:model-value="changeQuery({ assign: $event === 'all' ? undefined : $event })"
-      />
-      <label class="front-check">
-        <Checkbox
-          :model-value="filter.request"
-          binary
-          @update:model-value="changeQuery({ request: $event ? '1' : undefined })"
+  <div class="front-page">
+    <header class="front-header">
+      <h1 class="front-title">{{ TITLES[tab] }}</h1>
+      <FrontSummaryLine v-if="summary" :summary="summary" @select="selectSummary" />
+      <div class="front-actions">
+        <AutoAssignButton
+          :unassigned-count="summary?.unassignedArrivals ?? 0"
+          :pending-count="summary?.pendingRoomAssignProposals ?? 0"
+          @done="load({ quiet: true })"
         />
-        요청 있음
-      </label>
-    </template>
-    <label v-if="tab === 'departures'" class="front-check">
-      <Checkbox
-        :model-value="filter.late"
-        binary
-        @update:model-value="changeQuery({ late: $event ? '1' : undefined })"
-      />
-      퇴실 지연
-    </label>
-  </div>
+        <Button label="새 예약" icon="pi pi-plus" @click="router.push('/reservations/new')" />
+      </div>
+    </header>
 
-  <EmptyState v-if="!loading && rows.length === 0 && isFiltered" text="검색 결과가 없습니다">
-    <Button label="검색어 지우기" text size="small" @click="clearFilters" />
-  </EmptyState>
-  <EmptyState v-else-if="!loading && rows.length === 0" :text="EMPTY_TEXT[tab]">
-    <Button
-      v-if="tab === 'arrivals'"
-      label="새 예약"
-      text
-      size="small"
-      @click="router.push('/reservations/new')"
+    <FrontWarningBands v-if="summary" :summary="summary" />
+
+    <div class="front-toolbar">
+      <IconField class="front-search">
+        <InputIcon class="pi pi-search" />
+        <InputText
+          v-model="keyword"
+          placeholder="이름, 예약번호, 연락처 뒤 4자리"
+          aria-label="예약 검색"
+          fluid
+          @update:model-value="search"
+        />
+      </IconField>
+      <template v-if="tab === 'arrivals'">
+        <Select
+          :model-value="filter.assign"
+          :options="ASSIGN_OPTIONS"
+          option-label="label"
+          option-value="value"
+          aria-label="배정 여부"
+          class="front-filter"
+          @update:model-value="changeQuery({ assign: $event === 'all' ? undefined : $event })"
+        />
+        <label class="front-check">
+          <Checkbox
+            :model-value="filter.request"
+            binary
+            @update:model-value="changeQuery({ request: $event ? '1' : undefined })"
+          />
+          요청 있음
+        </label>
+      </template>
+      <label v-if="tab === 'departures'" class="front-check">
+        <Checkbox
+          :model-value="filter.late"
+          binary
+          @update:model-value="changeQuery({ late: $event ? '1' : undefined })"
+        />
+        퇴실 지연
+      </label>
+    </div>
+
+    <EmptyState v-if="!loading && rows.length === 0 && isFiltered" text="검색 결과가 없습니다">
+      <Button label="검색어 지우기" text size="small" @click="clearFilters" />
+    </EmptyState>
+    <EmptyState v-else-if="!loading && rows.length === 0" :text="EMPTY_TEXT[tab]">
+      <Button
+        v-if="tab === 'arrivals'"
+        label="새 예약"
+        text
+        size="small"
+        @click="router.push('/reservations/new')"
+      />
+    </EmptyState>
+    <ArrivalTable
+      v-if="tab === 'arrivals' && summary"
+      :rows="rows"
+      :business-date="summary.businessDate"
+      :night-audit-running="summary.nightAuditRunning"
+      :loading="loading"
+      @changed="load({ quiet: true })"
     />
-  </EmptyState>
-  <ArrivalTable
-    v-if="tab === 'arrivals' && summary"
-    :rows="rows"
-    :business-date="summary.businessDate"
-    :night-audit-running="summary.nightAuditRunning"
-    :loading="loading"
-    @changed="load({ quiet: true })"
-  />
-  <DepartureTable
-    v-else-if="tab === 'departures' && summary"
-    :rows="rows"
-    :night-audit-running="summary.nightAuditRunning"
-    :loading="loading"
-    @changed="load({ quiet: true })"
-  />
-  <InHouseTable
-    v-else-if="tab === 'inhouse' && (loading || rows.length > 0)"
-    :rows="rows"
-    :loading="loading"
-    @changed="load({ quiet: true })"
-  />
+    <DepartureTable
+      v-else-if="tab === 'departures' && summary"
+      :rows="rows"
+      :night-audit-running="summary.nightAuditRunning"
+      :loading="loading"
+      @changed="load({ quiet: true })"
+    />
+    <InHouseTable
+      v-else-if="tab === 'inhouse' && (loading || rows.length > 0)"
+      :rows="rows"
+      :loading="loading"
+      @changed="load({ quiet: true })"
+    />
+  </div>
 </template>
 
 <style scoped>
-.front-tabs {
+.front-header {
   display: flex;
-  gap: 4px;
-  margin-bottom: 12px;
-  border-bottom: 1px solid var(--p-pms-line-section);
+  align-items: center;
+  gap: 28px;
+  min-height: 36px;
+  margin-bottom: 14px;
 }
 
-.front-tab {
-  display: flex;
-  gap: 6px;
-  padding: 8px 12px;
-  margin-bottom: -1px;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: none;
-  font: inherit;
-  font-size: 14px;
-  color: var(--p-pms-muted);
-  cursor: pointer;
-}
-
-.front-tab.is-active {
-  border-bottom-color: var(--p-primary-color);
-  color: var(--p-pms-strong);
+.front-title {
+  margin: 0;
+  font-size: 20px;
   font-weight: 600;
+  white-space: nowrap;
+  color: var(--p-pms-strong);
+}
+
+.front-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 8px;
+  margin-left: auto;
+  white-space: nowrap;
 }
 
 .front-toolbar {
   display: flex;
   align-items: center;
   gap: 16px;
-  margin-bottom: 12px;
+  margin-bottom: 8px;
 }
 
 .front-search {

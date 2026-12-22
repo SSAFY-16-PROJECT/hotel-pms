@@ -1,16 +1,14 @@
-<!-- FRT-01 투숙 중 탭: 호실 번호 순, 행 ⋯ 메뉴 -->
+<!-- FRT-01 투숙 중 탭: 호실 번호 순 -->
 <script setup>
-import { computed, ref } from 'vue'
+import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import Button from 'primevue/button'
 import Column from 'primevue/column'
 import DataTable from 'primevue/datatable'
-import Menu from 'primevue/menu'
 import DateRangeText from '@/common/components/DateRangeText.vue'
 import MoneyText from '@/common/components/MoneyText.vue'
 import StatusBadge from '@/common/components/StatusBadge.vue'
 import { EMPTY, formatMoney } from '@/common/format'
-import { PENDING_SCREENS } from './frontDeskLinks'
 import RoomAssignDialog from './RoomAssignDialog.vue'
 
 defineProps({
@@ -21,35 +19,24 @@ defineProps({
 const emit = defineEmits(['changed'])
 
 const router = useRouter()
-const rowMenu = ref(null)
-const menuRow = ref(null)
+const moveRow = ref(null)
 const moveVisible = ref(false)
 
-const menuItems = computed(() => {
-  const isDueOut = menuRow.value !== null && menuRow.value.nightsLeft < 1
-  return [
-    {
-      label: '객실 변경',
-      command: () => (moveVisible.value = true),
-      reason: isDueOut ? '오늘 퇴실 예정인 예약입니다' : null,
-      disabled: isDueOut,
-    },
-    { label: '연장·조기 퇴실', reason: PENDING_SCREENS.stayChange, disabled: true },
-    { label: '폴리오', command: () => openFolio() },
-  ]
-})
+function isDueOut(row) {
+  return row.nightsLeft < 1
+}
 
-function openMenu(event, row) {
-  menuRow.value = row
-  rowMenu.value.toggle(event)
+function openMove(row) {
+  moveRow.value = row
+  moveVisible.value = true
 }
 
 function openReservation(row) {
   router.push(`/reservations/${row.reservationNo}`)
 }
 
-function openFolio() {
-  router.push(`/reservations/${menuRow.value.reservationNo}?tab=folio`)
+function openFolio(row) {
+  router.push(`/reservations/${row.reservationNo}?tab=folio`)
 }
 </script>
 
@@ -65,7 +52,7 @@ function openFolio() {
   >
     <Column header="호실" class="col-room">
       <template #body="{ data }">
-        <div class="cell-main tabular-nums">{{ data.roomNo ?? EMPTY }}</div>
+        <div class="room-no tabular-nums">{{ data.roomNo ?? EMPTY }}</div>
         <div class="cell-sub">{{ data.roomTypeCode }}</div>
       </template>
     </Column>
@@ -75,7 +62,7 @@ function openFolio() {
         <div class="cell-sub tabular-nums">{{ data.reservationNo }}</div>
       </template>
     </Column>
-    <Column header="기간">
+    <Column header="기간" class="col-period">
       <template #body="{ data }">
         <DateRangeText :from="data.checkInDate" :to="data.checkOutDate" />
       </template>
@@ -101,30 +88,33 @@ function openFolio() {
     </Column>
     <Column header="" class="col-action">
       <template #body="{ data }">
-        <Button
-          icon="pi pi-ellipsis-h"
-          text
-          rounded
-          size="small"
-          severity="secondary"
-          aria-label="더 보기"
-          @click.stop="openMenu($event, data)"
-        />
+        <div class="row-actions" @click.stop>
+          <span v-tooltip.top="isDueOut(data) ? '오늘 퇴실 예정인 예약입니다' : null">
+            <Button
+              label="객실 변경"
+              outlined
+              size="small"
+              class="row-button"
+              :disabled="isDueOut(data)"
+              @click="openMove(data)"
+            />
+          </span>
+          <Button
+            label="폴리오"
+            outlined
+            size="small"
+            severity="secondary"
+            class="row-button"
+            @click="openFolio(data)"
+          />
+        </div>
       </template>
     </Column>
   </DataTable>
 
-  <Menu ref="rowMenu" :model="menuItems" popup>
-    <template #item="{ item }">
-      <div class="menu-item">
-        <span>{{ item.label }}</span>
-        <span v-if="item.reason" class="menu-reason">{{ item.reason }}</span>
-      </div>
-    </template>
-  </Menu>
   <RoomAssignDialog
     v-model:visible="moveVisible"
-    :reservation-id="menuRow?.reservationId"
+    :reservation-id="moveRow?.reservationId"
     @assigned="emit('changed')"
   />
 </template>
@@ -135,38 +125,65 @@ function openFolio() {
 }
 
 .inhouse-table :deep(tbody tr) {
-  height: 42px;
+  height: 50px;
   cursor: pointer;
 }
 
 .inhouse-table :deep(.col-room) {
-  width: 90px;
+  width: 84px;
 }
 
 .inhouse-table :deep(.col-guest) {
-  width: 200px;
+  width: 180px;
+}
+
+.inhouse-table :deep(.col-period) {
+  width: 205px;
 }
 
 .inhouse-table :deep(.col-nights) {
-  width: 90px;
+  width: 70px;
   text-align: right;
 }
 
 .inhouse-table :deep(.col-money) {
-  width: 150px;
+  width: 130px;
   text-align: right;
 }
 
-.inhouse-table :deep(.col-status) {
-  width: 180px;
+.inhouse-table :deep(tr > .col-status.col-status) {
+  padding-left: 32px;
+  white-space: nowrap;
 }
 
 .inhouse-table :deep(.col-action) {
-  width: 64px;
+  width: 176px;
   text-align: right;
 }
 
+.row-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.row-button {
+  min-width: 76px;
+}
+
+.room-no {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--p-pms-strong);
+}
+
 .cell-main {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 500;
   color: var(--p-pms-strong);
 }
 
@@ -175,14 +192,8 @@ function openFolio() {
   color: var(--p-pms-muted);
 }
 
-.menu-item {
-  display: flex;
-  flex-direction: column;
-  padding: 6px 12px;
-}
-
-.menu-reason {
-  font-size: 11px;
-  color: var(--p-pms-muted);
+.inhouse-table :deep(th.col-money .p-datatable-column-header-content),
+.inhouse-table :deep(th.col-nights .p-datatable-column-header-content) {
+  justify-content: flex-end;
 }
 </style>

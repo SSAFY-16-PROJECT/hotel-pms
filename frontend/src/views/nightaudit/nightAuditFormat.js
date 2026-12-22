@@ -23,6 +23,35 @@ export function occupancyText(plan) {
   return formatPercent(plan.expectedOccupancy * 100)
 }
 
+export function planSteps(status) {
+  const plan = status.plan
+  return [
+    {
+      label: '노쇼 처리',
+      value: `${plan.noShowCount}건`,
+      note: `위약금 ${formatMoney(plan.noShowPenaltyTotal)}`,
+    },
+    { label: '객실료 전기', value: `${plan.roomChargeCount}실`, note: '투숙 중' },
+    { label: '연박 정비 생성', value: `${plan.stayoverTaskCount}실` },
+    { label: '오버부킹 만료', value: `${plan.overbookingExpireCount}건` },
+    { label: '제안 만료', value: `${plan.proposalExpireCount}건` },
+    {
+      label: '영업일 넘김',
+      value: `${formatShortDate(status.businessDate)} → ${formatShortDate(status.nextBusinessDate)}`,
+      note: `예상 점유율 ${occupancyText(plan)}`,
+    },
+  ]
+}
+
+const HARD_BLOCKS = ['DEPARTURES_REMAIN', 'CLEANING_IN_PROGRESS', 'ROOM_RATE_MISSING']
+
+export function blockedSeverity(status) {
+  if (!status.blockReason) {
+    return 'warn'
+  }
+  return HARD_BLOCKS.includes(status.blockReason) ? 'error' : 'secondary'
+}
+
 export function arrivalText(arrival, businessDate) {
   if (!arrival.eta) {
     return '도착 예정 미정'

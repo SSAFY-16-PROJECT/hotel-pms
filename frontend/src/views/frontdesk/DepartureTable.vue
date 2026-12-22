@@ -107,7 +107,9 @@ const ACTION_LABEL = { checkOut: '체크아웃', payment: '결제', refund: '환
 
 <template>
   <template v-for="(group, index) in groups" :key="group.key">
-    <div v-if="group.key === 'done'" class="list-group">체크아웃 완료 {{ group.rows.length }}</div>
+    <h2 class="list-group">
+      {{ group.key === 'done' ? '체크아웃 완료' : '출발 예정' }} {{ group.rows.length }}
+    </h2>
     <DataTable
       :value="group.rows"
       :loading="loading"
@@ -120,29 +122,14 @@ const ACTION_LABEL = { checkOut: '체크아웃', payment: '결제', refund: '환
     >
       <Column header="호실" class="col-room">
         <template #body="{ data }">
-          <span class="cell-main tabular-nums">{{ data.roomNo ?? EMPTY }}</span>
+          <div class="room-no tabular-nums">{{ data.roomNo ?? EMPTY }}</div>
+          <div class="cell-sub">{{ data.roomTypeCode }}</div>
         </template>
       </Column>
       <Column header="게스트" class="col-guest">
         <template #body="{ data }">
           <div class="cell-main">{{ data.guestName ?? EMPTY }}</div>
           <div class="cell-sub tabular-nums">{{ data.guestPhone }}</div>
-        </template>
-      </Column>
-      <Column header="예약번호" class="col-no">
-        <template #body="{ data }">
-          <div class="tabular-nums">{{ data.reservationNo }}</div>
-          <div class="cell-sub">{{ data.roomTypeCode }}</div>
-        </template>
-      </Column>
-      <Column header="기간">
-        <template #body="{ data }">
-          <DateRangeText :from="data.checkInDate" :to="data.checkOutDate" />
-        </template>
-      </Column>
-      <Column header="잔액" class="col-money">
-        <template #body="{ data }">
-          <MoneyText :value="data.balance" />
         </template>
       </Column>
       <Column header="상태" class="col-status">
@@ -153,6 +140,21 @@ const ACTION_LABEL = { checkOut: '체크아웃', payment: '결제', refund: '환
           <StatusBadge v-else type="reservation" :code="data.status" />
         </template>
       </Column>
+      <Column header="잔액" class="col-money">
+        <template #body="{ data }">
+          <MoneyText :value="data.balance" />
+        </template>
+      </Column>
+      <Column header="기간" class="col-period">
+        <template #body="{ data }">
+          <DateRangeText :from="data.checkInDate" :to="data.checkOutDate" />
+        </template>
+      </Column>
+      <Column header="예약번호" class="col-no">
+        <template #body="{ data }">
+          <span class="reservation-no tabular-nums">{{ data.reservationNo }}</span>
+        </template>
+      </Column>
       <Column header="" class="col-action">
         <template #body="{ data }">
           <Button
@@ -161,14 +163,16 @@ const ACTION_LABEL = { checkOut: '체크아웃', payment: '결제', refund: '환
             text
             size="small"
             severity="secondary"
+            class="row-button"
             @click.stop="openCheckOut(data)"
           />
           <!-- 일 마감 중이면 체크아웃·결제·환불을 막음(D-36) -->
           <span v-else v-tooltip.top="nightAuditRunning ? '일 마감 중입니다' : null" @click.stop>
             <Button
               :label="ACTION_LABEL[actionOf(data)]"
-              text
+              :outlined="actionOf(data) !== 'checkOut'"
               size="small"
+              class="row-button"
               :loading="opening === data.reservationId"
               :disabled="nightAuditRunning"
               @click="runAction(data)"
@@ -209,50 +213,71 @@ const ACTION_LABEL = { checkOut: '체크아웃', payment: '결제', refund: '환
 }
 
 .departure-table :deep(tbody tr) {
-  height: 42px;
+  height: 50px;
   cursor: pointer;
 }
 
 .departure-table.is-done :deep(tbody tr) {
-  height: 40px;
+  height: 46px;
   color: var(--p-pms-muted);
 }
 
 .departure-table :deep(.col-room) {
-  width: 90px;
+  width: 84px;
 }
 
 .departure-table :deep(.col-guest) {
-  width: 200px;
-}
-
-.departure-table :deep(.col-no) {
-  width: 150px;
-}
-
-.departure-table :deep(.col-money) {
-  width: 130px;
-  text-align: right;
+  width: 180px;
 }
 
 .departure-table :deep(.col-status) {
+  width: 120px;
+}
+
+.departure-table :deep(.col-money) {
+  width: 100px;
+  text-align: right;
+}
+
+.departure-table :deep(tr > .col-period.col-period) {
+  padding-left: 24px;
+  white-space: nowrap;
+}
+
+.departure-table :deep(.col-no) {
   width: 140px;
 }
 
 .departure-table :deep(.col-action) {
-  width: 120px;
+  width: 110px;
   text-align: right;
 }
 
 .list-group {
-  padding: 10px 12px 6px;
+  display: flex;
+  align-items: center;
+  height: 32px;
+  margin: 0;
+  padding: 0 12px;
   border-bottom: 1px solid var(--p-pms-line-row);
+  background: var(--p-pms-subtle);
   font-size: 12px;
   font-weight: 600;
-  color: var(--p-pms-muted);
+  color: var(--p-pms-strong);
+}
+
+.room-no {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--p-pms-strong);
 }
 
 .cell-main {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 500;
   color: var(--p-pms-strong);
 }
 
@@ -261,9 +286,26 @@ const ACTION_LABEL = { checkOut: '체크아웃', payment: '결제', refund: '환
   color: var(--p-pms-muted);
 }
 
+.reservation-no {
+  color: var(--p-pms-muted);
+}
+
 .late-text {
   font-size: 13px;
   font-weight: 600;
   color: var(--p-pms-warn);
+}
+
+.row-button {
+  min-width: 76px;
+}
+
+.is-done .cell-main,
+.is-done .room-no {
+  color: var(--p-pms-muted);
+}
+
+.departure-table :deep(th.col-money .p-datatable-column-header-content) {
+  justify-content: flex-end;
 }
 </style>

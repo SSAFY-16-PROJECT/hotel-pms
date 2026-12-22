@@ -3,14 +3,11 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Button from 'primevue/button'
-import SelectButton from 'primevue/selectbutton'
-import PageHeader from '@/common/components/PageHeader.vue'
 import StatusBadge from '@/common/components/StatusBadge.vue'
 import { formatMonthDay, formatTime } from '@/common/format'
 import { fetchInventoryCalendar } from '@/api/inventory'
 import { fetchRoomTypes } from '@/api/roomTypes'
 import { useHotelStore } from '@/stores/hotel'
-import SalesTabs from '../products/SalesTabs.vue'
 import { addDays, formatSelection, isWeekend } from './inventoryDates'
 import MinStayDialog from './MinStayDialog.vue'
 import RateBulkDialog from './RateBulkDialog.vue'
@@ -64,7 +61,6 @@ const allStopped = computed(
   () => selectedDays.value.length > 0 && selectedDays.value.every((day) => day.stopSell),
 )
 const firstMinStay = computed(() => selectedDays.value[0]?.minStay ?? 1)
-const typeOptions = computed(() => roomTypes.value.map((type) => type.code))
 const lastSentText = computed(() =>
   calendar.value?.lastAriSentAt
     ? `OTA 전송 빈 칸 = ${formatTime(calendar.value.lastAriSentAt)} 완료`
@@ -220,41 +216,65 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <PageHeader title="요금·재고">
-    <template #actions>
+  <header class="inventory-header">
+    <h1 class="inventory-title">요금·재고</h1>
+    <template v-if="summary">
+      <div class="inventory-stat">
+        <span class="stat-label">{{ summary.code }}</span>
+        <span class="stat-value tabular-nums">{{ summary.roomCount }}</span>
+        <span class="stat-note">실</span>
+      </div>
+      <div class="inventory-stat">
+        <span class="stat-label">OTA 허용치</span>
+        <span class="stat-value tabular-nums">{{ summary.overbookAllowance }}</span>
+        <span class="stat-note">실</span>
+      </div>
+    </template>
+    <div class="inventory-actions">
+      <span class="inventory-selection tabular-nums">
+        {{
+          selection
+            ? `${formatSelection(selection.from, selection.to)} 선택`
+            : '날짜 머리를 눌러 고르십시오'
+        }}
+      </span>
       <Button
         label="판매 중지"
         severity="secondary"
+        outlined
         :disabled="!selection"
         @click="stopSellDialogVisible = true"
       />
       <Button
         label="최소 숙박"
         severity="secondary"
+        outlined
         :disabled="!selection"
         @click="minStayDialogVisible = true"
       />
       <Button label="요금 변경" :disabled="!selection" @click="rateDialogVisible = true" />
-    </template>
-  </PageHeader>
-  <SalesTabs />
+    </div>
+  </header>
 
   <div class="inventory-toolbar">
-    <SelectButton
-      :model-value="typeCode"
-      :options="typeOptions"
-      :allow-empty="false"
-      aria-label="객실 타입"
-      @update:model-value="changeType"
-    />
-    <span v-if="summary" class="inventory-summary tabular-nums">
-      {{ summary.code }} {{ summary.roomCount }}실, OTA 허용치 {{ summary.overbookAllowance }}실
-    </span>
+    <nav class="inventory-types" aria-label="객실 타입">
+      <button
+        v-for="type in roomTypes"
+        :key="type.code"
+        type="button"
+        :class="['inventory-type', { 'is-active': typeCode === type.code }]"
+        @click="changeType(type.code)"
+      >
+        {{ type.code }}
+        <span class="tabular-nums">{{ type.roomCount }}</span>
+      </button>
+    </nav>
     <div class="inventory-period">
       <Button
         icon="pi pi-chevron-left"
-        text
-        rounded
+        severity="secondary"
+        outlined
+        size="small"
         aria-label="이전 2주"
         :disabled="!canPrev || loading"
         @click="move(-1)"
@@ -264,20 +284,14 @@ onBeforeUnmount(() => {
       </span>
       <Button
         icon="pi pi-chevron-right"
-        text
-        rounded
+        severity="secondary"
+        outlined
+        size="small"
         aria-label="다음 2주"
         :disabled="!canNext || loading"
         @click="move(1)"
       />
     </div>
-    <span class="inventory-selection tabular-nums">
-      {{
-        selection
-          ? `${formatSelection(selection.from, selection.to)} 선택`
-          : '날짜 머리를 눌러 고르십시오'
-      }}
-    </span>
   </div>
 
   <div class="inventory-grid-wrap" :class="{ 'is-loading': loading }">
@@ -315,7 +329,7 @@ onBeforeUnmount(() => {
           <th class="inventory-label" scope="row">판매</th>
           <td v-for="day in days" :key="day.date" :class="columnClass(day)">{{ day.soldCount }}</td>
         </tr>
-        <tr>
+        <tr class="inventory-left-row">
           <th class="inventory-label" scope="row">남은 수</th>
           <td v-for="day in days" :key="day.date" :class="columnClass(day)">
             <span :class="{ 'inventory-over': day.frontAvailable < 0 }">{{
@@ -329,7 +343,11 @@ onBeforeUnmount(() => {
             {{ day.otaAvailable }}
           </td>
         </tr>
-        <tr v-for="plan in ratePlans" :key="plan.id" class="inventory-rate-row">
+        <tr
+          v-for="(plan, index) in ratePlans"
+          :key="plan.id"
+          :class="['inventory-rate-row', { 'is-group-start': index === 0 }]"
+        >
           <th class="inventory-label" scope="row">{{ plan.nameKo }}</th>
           <td
             v-for="day in days"
@@ -346,7 +364,7 @@ onBeforeUnmount(() => {
             {{ formatAmount(rateOf(day, plan.id)) }}
           </td>
         </tr>
-        <tr>
+        <tr class="is-group-start">
           <th class="inventory-label" scope="row">판매 중지</th>
           <td v-for="day in days" :key="day.date" :class="columnClass(day)">
             <span v-if="day.stopSell" class="inventory-strong">중지</span>
@@ -411,41 +429,118 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.inventory-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 28px;
+  min-height: 36px;
+  margin-bottom: 14px;
+}
+
+.inventory-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--p-pms-strong);
+}
+
+.inventory-stat {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+}
+
+.stat-label {
+  font-size: 13px;
+  color: var(--p-pms-muted);
+}
+
+.stat-value {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--p-pms-strong);
+}
+
+.stat-note {
+  font-size: 12px;
+  color: var(--p-pms-muted);
+}
+
+.inventory-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
 .inventory-toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 16px;
+  gap: 8px;
+  min-height: 34px;
   margin-bottom: 12px;
 }
 
-.inventory-summary {
+.inventory-types {
+  display: flex;
+  gap: 4px;
+  margin-right: auto;
+}
+
+.inventory-type {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--p-form-field-border-color);
+  border-radius: 6px;
+  background: var(--p-surface-0);
+  font: inherit;
   font-size: 13px;
   color: var(--p-pms-text);
+  cursor: pointer;
+}
+
+.inventory-type span {
+  font-weight: 600;
+  color: var(--p-pms-strong);
+}
+
+.inventory-type.is-active {
+  border-color: var(--p-primary-color);
+  background: var(--p-primary-color);
+  color: var(--p-primary-contrast-color);
+  font-weight: 600;
+}
+
+.inventory-type.is-active span {
+  color: inherit;
 }
 
 .inventory-period {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
 }
 
 .inventory-period-text {
+  padding: 0 8px;
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 600;
   color: var(--p-pms-strong);
 }
 
 .inventory-selection {
-  margin-left: auto;
-  font-size: 13px;
+  margin-right: 4px;
+  font-size: 12px;
   color: var(--p-pms-muted);
 }
 
 .inventory-grid-wrap {
   overflow-x: auto;
-  border: 1px solid var(--p-pms-line-head);
-  border-radius: 2px;
 }
 
 .inventory-grid-wrap.is-loading {
@@ -461,15 +556,25 @@ onBeforeUnmount(() => {
 
 .inventory-grid th,
 .inventory-grid td {
-  padding: 6px 8px;
+  height: 36px;
+  padding: 0 6px;
   border-bottom: 1px solid var(--p-pms-line-row);
   text-align: right;
   white-space: nowrap;
 }
 
-.inventory-grid tbody tr:last-child th,
-.inventory-grid tbody tr:last-child td {
-  border-bottom: none;
+.inventory-grid thead th {
+  height: 40px;
+}
+
+.inventory-grid tbody tr.is-group-start th,
+.inventory-grid tbody tr.is-group-start td {
+  border-top: 1px solid var(--p-pms-line-head);
+}
+
+.inventory-left-row td {
+  font-weight: 600;
+  color: var(--p-pms-strong);
 }
 
 .inventory-grid .inventory-label {
@@ -477,12 +582,17 @@ onBeforeUnmount(() => {
   left: 0;
   z-index: 1;
   background: var(--p-surface-0);
+  width: 92px;
   text-align: left;
+  font-size: 12px;
   font-weight: 500;
   color: var(--p-pms-head);
 }
 
-.inventory-date {
+.inventory-grid .inventory-date {
+  line-height: 15px;
+  white-space: normal;
+  font-size: 12px;
   font-weight: 500;
   color: var(--p-pms-head);
   border-bottom-color: var(--p-pms-line-head);
@@ -568,8 +678,8 @@ onBeforeUnmount(() => {
 .inventory-legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 16px;
-  margin: 8px 0 0;
+  gap: 20px;
+  margin: 10px 0 0;
   padding: 0;
   list-style: none;
   font-size: 12px;

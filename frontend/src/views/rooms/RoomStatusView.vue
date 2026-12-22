@@ -6,14 +6,12 @@ import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import Message from 'primevue/message'
 import Select from 'primevue/select'
-import PageHeader from '@/common/components/PageHeader.vue'
 import { formatTime } from '@/common/format'
 import { findStatus } from '@/common/status'
 import { fetchRoomStatus } from '@/api/rooms'
 import HkStatusDialog from './HkStatusDialog.vue'
 import RoomOutOfOrderDialog from './RoomOutOfOrderDialog.vue'
 import RoomStatusPanel from './RoomStatusPanel.vue'
-import RoomTabs from './RoomTabs.vue'
 import {
   FILTERS,
   LEGEND,
@@ -77,13 +75,23 @@ const floors = computed(() => {
   return [...byFloor.entries()].map(([floor, floorRooms]) => ({ floor, rooms: floorRooms }))
 })
 
-const headerText = computed(() => {
+const summary = computed(() => {
   if (!status.value) {
-    return ''
+    return []
   }
-  const { sellableRooms, totalRooms, asOf } = status.value
-  return `판매 가능 ${sellableRooms}/${totalRooms} · ${formatTime(asOf)} 기준`
+  const { sellableRooms, totalRooms, counts } = status.value
+  return [
+    { label: '판매 가능', value: sellableRooms, note: `/ ${totalRooms}실` },
+    { label: '준비됨', value: counts.VI },
+    { label: '청소 필요', value: counts.needsCleaning, tone: 'warn' },
+    { label: '퇴실 지연', value: counts.lateDeparture, tone: 'warn' },
+    { label: '고장', value: counts.outOfOrder, tone: 'danger' },
+  ]
 })
+
+function tileLines(room) {
+  return tileLabel(room).split(' · ')
+}
 
 function isDimmed(room) {
   return filterKey.value !== '' && !activeFilter.value.match(room)
@@ -173,12 +181,19 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <PageHeader title="객실 상태" :description="headerText">
-    <template #actions>
-      <Button label="청소 배정" @click="router.push('/housekeeping/tasks')" />
-    </template>
-  </PageHeader>
-  <RoomTabs />
+  <header class="status-header">
+    <h1 class="status-title">객실 상태</h1>
+    <div v-for="item in summary" :key="item.label" class="status-summary">
+      <span class="summary-label">{{ item.label }}</span>
+      <span
+        :class="['summary-value', 'tabular-nums', item.value > 0 && item.tone && `is-${item.tone}`]"
+        >{{ item.value }}</span
+      >
+      <span v-if="item.note" class="summary-note tabular-nums">{{ item.note }}</span>
+    </div>
+    <span v-if="status" class="status-as-of tabular-nums">{{ formatTime(status.asOf) }} 기준</span>
+    <Button label="청소 배정" class="status-action" @click="router.push('/housekeeping/tasks')" />
+  </header>
 
   <div class="status-toolbar">
     <nav class="status-filters">
@@ -240,9 +255,13 @@ onBeforeUnmount(() => {
               <span class="tile-type">{{ room.roomTypeCode }}</span>
               <i v-if="room.memo" class="pi pi-comment tile-memo" aria-label="메모 있음" />
             </span>
-            <span class="tile-status">
+            <span
+              v-for="(line, index) in tileLines(room)"
+              :key="line"
+              :class="['tile-status', { 'is-lead': index === 0 && tileLines(room).length > 1 }]"
+            >
               <span v-if="room.statusCode === 'VI'" class="tile-dot" />
-              {{ tileLabel(room) }}
+              {{ line }}
             </span>
             <span v-if="tileNote(room)" class="tile-note">{{ tileNote(room) }}</span>
             <span v-else-if="room.memo" class="tile-memo-line">{{ lastMemoLine(room.memo) }}</span>
@@ -293,12 +312,63 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.status-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 28px;
+  min-height: 36px;
+  margin-bottom: 14px;
+}
+
+.status-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--p-pms-strong);
+}
+
+.status-summary {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+}
+
+.summary-label {
+  font-size: 13px;
+  color: var(--p-pms-muted);
+}
+
+.summary-value {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--p-pms-strong);
+}
+
+.summary-value.is-warn {
+  color: var(--p-pms-warn);
+}
+
+.summary-value.is-danger {
+  color: var(--p-pms-danger);
+}
+
+.summary-note,
+.status-as-of {
+  font-size: 12px;
+  color: var(--p-pms-muted);
+}
+
+.status-action {
+  margin-left: auto;
+}
+
 .status-toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
-  margin-bottom: 12px;
+  gap: 8px;
+  margin-bottom: 14px;
 }
 
 .status-filters {
@@ -310,20 +380,32 @@ onBeforeUnmount(() => {
 
 .status-filter {
   display: inline-flex;
+  align-items: center;
   gap: 6px;
-  padding: 6px 10px;
-  border: 1px solid var(--p-pms-line-section);
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--p-form-field-border-color);
   border-radius: 6px;
   background: var(--p-surface-0);
   font-size: 13px;
-  color: var(--p-pms-muted);
+  color: var(--p-pms-text);
   cursor: pointer;
+}
+
+.status-filter span {
+  font-weight: 600;
+  color: var(--p-pms-strong);
 }
 
 .status-filter.is-active {
   border-color: var(--p-primary-color);
-  color: var(--p-pms-strong);
+  background: var(--p-primary-color);
+  color: var(--p-primary-contrast-color);
   font-weight: 600;
+}
+
+.status-filter.is-active span {
+  color: inherit;
 }
 
 .status-type {
@@ -341,27 +423,25 @@ onBeforeUnmount(() => {
 .status-body {
   display: flex;
   align-items: flex-start;
-  border-top: 1px solid var(--p-pms-line-section);
 }
 
 .status-main {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
-  padding: 12px 16px 12px 0;
 }
 
 .status-floor {
   display: flex;
-  align-items: stretch;
-  gap: 8px;
+  align-items: center;
+  gap: 10px;
 }
 
 .floor-label {
-  width: 36px;
-  padding-top: 8px;
+  width: 30px;
+  text-align: right;
   font-size: 12px;
   font-weight: 600;
   color: var(--p-pms-head);
@@ -370,18 +450,19 @@ onBeforeUnmount(() => {
 .floor-tiles {
   display: grid;
   flex: 1;
-  grid-template-columns: repeat(8, minmax(64px, 1fr));
+  grid-template-columns: repeat(8, minmax(0, 1fr));
   gap: 6px;
 }
 
 .room-tile {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  min-height: 64px;
+  gap: 1px;
+  height: 74px;
+  overflow: hidden;
   padding: 6px 8px;
   border: 1px solid var(--p-pms-line-section);
-  border-radius: 2px;
+  border-radius: 4px;
   background: var(--p-surface-0);
   text-align: left;
   cursor: pointer;
@@ -399,7 +480,8 @@ onBeforeUnmount(() => {
 
 .room-tile.is-selected {
   border-color: var(--p-primary-color);
-  outline: 1px solid var(--p-primary-color);
+  outline: 2px solid var(--p-primary-color);
+  outline-offset: -1px;
 }
 
 .room-tile.is-dimmed {
@@ -413,8 +495,9 @@ onBeforeUnmount(() => {
 }
 
 .tile-no {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
+  line-height: 18px;
   color: var(--p-pms-strong);
 }
 
@@ -434,6 +517,8 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 4px;
   font-size: 12px;
+  line-height: 15px;
+  white-space: nowrap;
   color: var(--p-pms-text);
 }
 
@@ -447,6 +532,10 @@ onBeforeUnmount(() => {
 
 .room-tile.is-dirty .tile-status {
   color: var(--p-pms-warn);
+}
+
+.room-tile.is-dirty .tile-status.is-lead {
+  color: var(--p-pms-text);
 }
 
 .room-tile.is-ooo .tile-status {
@@ -463,7 +552,9 @@ onBeforeUnmount(() => {
 
 .tile-note {
   font-size: 11px;
-  font-weight: 500;
+  font-weight: 600;
+  line-height: 14px;
+  white-space: nowrap;
   color: var(--p-pms-warn);
 }
 
@@ -479,7 +570,8 @@ onBeforeUnmount(() => {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  gap: 12px;
+  gap: 8px 16px;
+  margin: 8px 0 0 40px;
   padding-top: 12px;
   border-top: 1px solid var(--p-pms-line-row);
 }
@@ -523,5 +615,16 @@ onBeforeUnmount(() => {
 
 .staff-empty {
   color: var(--p-pms-muted);
+}
+
+@media (max-width: 1399px) {
+  .room-tile {
+    height: auto;
+    min-height: 74px;
+  }
+
+  .tile-note {
+    white-space: normal;
+  }
 }
 </style>

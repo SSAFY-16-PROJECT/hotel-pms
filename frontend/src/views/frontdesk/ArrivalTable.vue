@@ -59,6 +59,13 @@ function openReservation(row) {
   router.push(`/reservations/${row.reservationNo}`)
 }
 
+function typeText(row) {
+  if (row.bookedRoomTypeCode !== row.roomTypeCode) {
+    return `${row.roomTypeCode} · 예약 ${row.bookedRoomTypeCode}`
+  }
+  return row.roomTypeCode
+}
+
 function visitText(row) {
   return row.visitCount > 0 ? ` · 재방문 ${row.visitCount}회` : ''
 }
@@ -66,9 +73,9 @@ function visitText(row) {
 
 <template>
   <template v-for="(group, index) in groups" :key="group.key">
-    <div v-if="group.key === 'done'" class="arrival-group">
-      {{ checkedInGroupText(group.rows) }}
-    </div>
+    <h2 class="arrival-group">
+      {{ group.key === 'done' ? checkedInGroupText(group.rows) : `도착 예정 ${group.rows.length}` }}
+    </h2>
     <DataTable
       :value="group.rows"
       :loading="loading"
@@ -102,40 +109,28 @@ function visitText(row) {
           </div>
         </template>
       </Column>
-      <Column header="예약번호" class="col-no">
-        <template #body="{ data }">
-          <div class="tabular-nums">{{ data.reservationNo }}</div>
-          <div v-if="data.otaReservationNo" class="cell-sub tabular-nums">
-            {{ data.otaReservationNo }}
-          </div>
-        </template>
-      </Column>
-      <Column header="타입" class="col-type">
-        <template #body="{ data }">
-          <div>{{ data.roomTypeCode }}</div>
-          <div v-if="data.bookedRoomTypeCode !== data.roomTypeCode" class="cell-sub">
-            예약 {{ data.bookedRoomTypeCode }}
-          </div>
-        </template>
-      </Column>
       <Column header="호실" class="col-room">
         <template #body="{ data }">
           <template v-if="data.room">
             <div class="room-line">
-              <span class="cell-main tabular-nums">{{ data.room.roomNo }}</span>
+              <span class="room-no tabular-nums">{{ data.room.roomNo }}</span>
               <StatusBadge type="roomClean" :code="data.room.hkStatus" />
             </div>
-            <div v-if="data.room.housekeeping && !data.room.ready" class="cell-sub">
-              {{ housekeepingText(data.room.housekeeping) }}
+            <div class="cell-sub">
+              {{ typeText(data) }}
+              <template v-if="data.room.housekeeping && !data.room.ready">
+                · {{ housekeepingText(data.room.housekeeping) }}
+              </template>
             </div>
           </template>
           <template v-else>
             <div class="room-line">
-              <span class="cell-sub">미배정</span>
+              <span class="room-unassigned">미배정</span>
               <span v-if="data.overbookingAffected" v-tooltip.top="'오버부킹 영향'">
                 <StatusBadge type="overbooking" code="OPEN" />
               </span>
             </div>
+            <div class="cell-sub">{{ typeText(data) }}</div>
           </template>
         </template>
       </Column>
@@ -147,9 +142,13 @@ function visitText(row) {
           <span v-else class="cell-sub">{{ EMPTY }}</span>
         </template>
       </Column>
-      <Column header="채널" class="col-source">
+      <Column header="예약번호" class="col-no">
         <template #body="{ data }">
-          <StatusBadge type="reservationSource" :code="data.source" />
+          <div class="reservation-no tabular-nums">{{ data.reservationNo }}</div>
+          <div class="cell-sub source-line tabular-nums">
+            <StatusBadge type="reservationSource" :code="data.source" />
+            <span v-if="data.otaReservationNo">{{ data.otaReservationNo }}</span>
+          </div>
         </template>
       </Column>
       <Column header="" class="col-action">
@@ -162,6 +161,7 @@ function visitText(row) {
               text
               size="small"
               severity="secondary"
+              class="row-button"
               @click="router.push(`/reservations/${data.reservationNo}?tab=folio`)"
             />
             <!-- 미배정: 배정, 오버부킹 영향이면 처리도 -->
@@ -169,7 +169,13 @@ function visitText(row) {
               <span v-if="data.overbookingAffected" v-tooltip.top="PENDING_SCREENS.overbooking">
                 <Button label="처리" text size="small" severity="danger" disabled />
               </span>
-              <Button label="배정" text size="small" @click="openAssign(data)" />
+              <Button
+                label="배정"
+                outlined
+                size="small"
+                class="row-button"
+                @click="openAssign(data)"
+              />
             </template>
             <!-- 준비됨: 체크인. 일 마감 중이면 막음(D-36) -->
             <span
@@ -178,8 +184,8 @@ function visitText(row) {
             >
               <Button
                 label="체크인"
-                text
                 size="small"
+                class="row-button"
                 :disabled="nightAuditRunning"
                 @click="openCheckIn(data)"
               />
@@ -221,45 +227,42 @@ function visitText(row) {
 }
 
 .arrival-table :deep(tbody tr) {
-  height: 42px;
+  height: 50px;
   cursor: pointer;
 }
 
 .arrival-table.is-done :deep(tbody tr) {
-  height: 40px;
+  height: 46px;
   color: var(--p-pms-muted);
 }
 
 .arrival-group {
-  padding: 10px 12px 6px;
+  display: flex;
+  align-items: center;
+  height: 32px;
+  margin: 0;
+  padding: 0 12px;
   border-bottom: 1px solid var(--p-pms-line-row);
+  background: var(--p-pms-subtle);
   font-size: 12px;
   font-weight: 600;
-  color: var(--p-pms-muted);
+  color: var(--p-pms-strong);
 }
 
 .arrival-table :deep(.col-time) {
-  width: 84px;
+  width: 96px;
 }
 
 .arrival-table :deep(.col-guest) {
-  width: 170px;
-}
-
-.arrival-table :deep(.col-no) {
-  width: 130px;
-}
-
-.arrival-table :deep(.col-type) {
-  width: 56px;
+  width: 210px;
 }
 
 .arrival-table :deep(.col-room) {
-  width: 170px;
+  width: 180px;
 }
 
-.arrival-table :deep(.col-source) {
-  width: 60px;
+.arrival-table :deep(.col-no) {
+  width: 160px;
 }
 
 .arrival-table :deep(.col-action) {
@@ -280,6 +283,11 @@ function visitText(row) {
 }
 
 .cell-main {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 500;
   color: var(--p-pms-strong);
 }
 
@@ -299,11 +307,39 @@ function visitText(row) {
   gap: 8px;
 }
 
+.room-no {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--p-pms-strong);
+}
+
+.room-unassigned {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--p-pms-warn);
+}
+
+.reservation-no {
+  color: var(--p-pms-muted);
+}
+
+.source-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.source-line :deep(.status-text) {
+  font-size: 12px;
+}
+
 .request-text {
-  display: block;
+  display: -webkit-box;
+  max-width: 520px;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 18px;
 }
 
 .row-actions {
@@ -313,8 +349,18 @@ function visitText(row) {
   gap: 4px;
 }
 
+.row-button {
+  min-width: 76px;
+}
+
 .wait-text {
   font-size: 12px;
   color: var(--p-pms-warn);
+}
+
+.is-done .cell-main,
+.is-done .room-no,
+.is-done .arrival-time {
+  color: var(--p-pms-muted);
 }
 </style>

@@ -5,7 +5,6 @@ import { useRoute, useRouter } from 'vue-router'
 import Button from 'primevue/button'
 import Column from 'primevue/column'
 import DataTable from 'primevue/datatable'
-import Menu from 'primevue/menu'
 import Message from 'primevue/message'
 import EmptyState from '@/common/components/EmptyState.vue'
 import StatusBadge from '@/common/components/StatusBadge.vue'
@@ -44,7 +43,6 @@ const listPath = /^\/reservations(\?|$)/.test(window.history.state?.back ?? '')
 
 const reservation = ref(null)
 const missing = ref(false)
-const menu = ref(null)
 const changeOpen = ref(false)
 const cancelOpen = ref(false)
 const history = ref(null)
@@ -66,20 +64,7 @@ const lockedReason = computed(() => {
   }
   return ''
 })
-const menuItems = computed(() => [
-  { label: '게스트 프로필', command: openGuest, disabled: !reservation.value?.guest },
-  {
-    label: '변경',
-    command: () => (changeOpen.value = true),
-    disabled: !isConfirmed.value || isOta.value,
-  },
-  {
-    label: '예약 취소',
-    class: 'menu-danger',
-    command: () => (cancelOpen.value = true),
-    disabled: !isConfirmed.value || isOta.value,
-  },
-])
+const editBlocked = computed(() => !isConfirmed.value || isOta.value)
 const guestName = computed(() => {
   const value = reservation.value
   return value.guest?.nameKo || value.guest?.nameEn || value.bookedGuestName
@@ -157,10 +142,6 @@ function openGuest() {
   router.push(`/guests/${reservation.value.guest.id}`)
 }
 
-function openMenu(event) {
-  menu.value.toggle(event)
-}
-
 watch(
   () => route.params.key,
   (key, previous) => {
@@ -186,29 +167,42 @@ watch(
 
   <template v-else-if="reservation">
     <header class="detail-header">
-      <div>
-        <div class="detail-title-row">
-          <h1 class="detail-title">
-            <a v-if="reservation.guest" href="#" @click.prevent="openGuest">{{ guestName }}</a>
-            <span v-else>{{ guestName }}</span>
-          </h1>
-          <StatusBadge type="reservation" :code="reservation.status" />
-          <span v-if="reservation.nameCheckNeeded" class="detail-name-check">
-            이름 확인 필요 · 예약 이름 {{ reservation.bookedGuestName }}
-          </span>
-        </div>
-        <p class="detail-sub tabular-nums">{{ reservation.reservationNo }} · {{ source }}</p>
-      </div>
+      <h1 class="detail-title">
+        <a v-if="reservation.guest" href="#" @click.prevent="openGuest">{{ guestName }}</a>
+        <span v-else>{{ guestName }}</span>
+      </h1>
+      <StatusBadge type="reservation" :code="reservation.status" />
+      <span class="detail-sub tabular-nums">{{ reservation.reservationNo }} · {{ source }}</span>
+      <span v-if="reservation.nameCheckNeeded" class="detail-name-check">
+        이름 확인 필요 · 예약 이름 {{ reservation.bookedGuestName }}
+      </span>
       <div class="detail-actions">
         <Button
-          icon="pi pi-ellipsis-h"
+          label="게스트 프로필"
           severity="secondary"
           outlined
-          aria-label="더보기"
-          aria-haspopup="true"
-          @click="openMenu"
+          size="small"
+          :disabled="!reservation.guest"
+          @click="openGuest"
         />
-        <Menu ref="menu" :model="menuItems" popup />
+        <Button
+          label="변경"
+          severity="secondary"
+          outlined
+          size="small"
+          class="detail-button"
+          :disabled="editBlocked"
+          @click="changeOpen = true"
+        />
+        <Button
+          label="예약 취소"
+          severity="danger"
+          outlined
+          size="small"
+          class="detail-button"
+          :disabled="editBlocked"
+          @click="cancelOpen = true"
+        />
       </div>
     </header>
     <p v-if="lockedReason" class="detail-locked">{{ lockedReason }}</p>
@@ -340,22 +334,18 @@ watch(
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  margin-bottom: 8px;
-  font-size: 13px;
+  margin-bottom: 6px;
+  font-size: 12px;
   color: var(--p-pms-muted);
   text-decoration: none;
 }
 
 .detail-header {
   display: flex;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.detail-title-row {
-  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 4px 14px;
+  min-height: 36px;
 }
 
 .detail-title {
@@ -380,15 +370,25 @@ watch(
 }
 
 .detail-sub {
-  margin: 4px 0 0;
   font-size: 13px;
   color: var(--p-pms-muted);
 }
 
+.detail-actions {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.detail-button {
+  min-width: 76px;
+}
+
 .detail-locked {
-  margin: 8px 0 0;
-  font-size: 13px;
+  margin: 4px 0 0;
+  font-size: 12px;
   color: var(--p-pms-muted);
+  text-align: right;
 }
 
 .detail-band {
@@ -398,11 +398,25 @@ watch(
 .detail-summary {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px 24px;
-  margin: 20px 0;
-  padding: 16px;
-  background: var(--p-pms-subtle);
-  border-radius: 6px;
+  margin: 12px 0 0;
+  border: 1px solid var(--p-pms-line-section);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.detail-summary > div {
+  min-width: 0;
+  padding: 10px 14px;
+  border-right: 1px solid var(--p-pms-line-row);
+  border-bottom: 1px solid var(--p-pms-line-row);
+}
+
+.detail-summary > div:nth-child(4n) {
+  border-right: 0;
+}
+
+.detail-summary > div:nth-last-child(-n + 4) {
+  border-bottom: 0;
 }
 
 .detail-summary dt,
@@ -412,24 +426,26 @@ watch(
 }
 
 .detail-summary dd {
-  margin: 2px 0 0;
+  margin: 3px 0 0;
   font-size: 14px;
-  color: var(--p-pms-text);
+  color: var(--p-pms-strong);
 }
 
 .detail-tabs {
   display: flex;
   gap: 4px;
-  margin-bottom: 16px;
-  border-bottom: 1px solid var(--p-pms-line-section);
+  margin: 20px 0 16px;
+  border-bottom: 1px solid var(--p-pms-line-head);
 }
 
 .detail-tab {
-  padding: 8px 12px;
+  height: 36px;
+  padding: 0 14px;
   margin-bottom: -1px;
   border: none;
   border-bottom: 2px solid transparent;
   background: none;
+  font: inherit;
   font-size: 14px;
   color: var(--p-pms-muted);
   cursor: pointer;
@@ -444,30 +460,44 @@ watch(
 .detail-columns {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 320px;
-  gap: 32px;
+  gap: 28px;
 }
 
 .detail-list {
   display: grid;
   grid-template-columns: 120px 1fr;
-  gap: 8px 12px;
+  align-content: start;
   margin: 0;
 }
 
+.detail-list dt,
 .detail-list dd {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
   margin: 0;
+  border-bottom: 1px solid var(--p-pms-line-row);
+}
+
+.detail-list dd {
   font-size: 14px;
+  color: var(--p-pms-strong);
+}
+
+.detail-nights :deep(tbody tr) {
+  height: 36px;
 }
 
 .detail-nights :deep(.detail-amount) {
   text-align: right;
 }
 
-.detail-nights :deep(.detail-amount .p-datatable-column-header-content) {
-  justify-content: flex-end;
+.detail-nights :deep(td.detail-amount) {
+  font-weight: 600;
+  color: var(--p-pms-strong);
 }
 
-:deep(.menu-danger .p-menu-item-label) {
-  color: var(--p-pms-danger);
+.detail-nights :deep(.detail-amount .p-datatable-column-header-content) {
+  justify-content: flex-end;
 }
 </style>

@@ -159,7 +159,7 @@ async function approve() {
         <StatusBadge type="aiProposal" :code="detail.status" />
       </header>
 
-      <Message v-if="banner" :severity="banner.severity" size="small">{{ banner.text }}</Message>
+      <Message v-if="banner" :severity="banner.severity" size="small" class="panel-banner">{{ banner.text }}</Message>
 
       <section v-if="detail.kind === 'ROOM_ASSIGN'" class="panel-section">
         <h3 class="panel-label">요청 사항</h3>
@@ -246,29 +246,36 @@ async function approve() {
       </section>
 
       <footer v-if="isProposed" class="panel-actions">
-        <Button label="거절" severity="secondary" text :disabled="saving" @click="emit('reject', detail)" />
         <Button
-          label="이 제안 승인"
+          label="거절"
           severity="secondary"
           outlined
+          class="panel-reject"
+          :disabled="saving"
+          @click="emit('reject', detail)"
+        />
+        <Button
+          label="이 제안 승인"
+          class="panel-approve"
           :loading="saving"
           :disabled="loading || (isRoomKind && !value)"
           @click="approve"
         />
       </footer>
     </template>
-    <p v-else-if="banner" class="panel-text">{{ banner.text }}</p>
+    <p v-else-if="banner" class="panel-text panel-empty">{{ banner.text }}</p>
   </aside>
 </template>
 
 <style scoped>
 .proposal-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
+  position: sticky;
+  top: 16px;
   width: 320px;
-  padding: 16px;
-  border-left: 1px solid var(--p-pms-line-section);
+  flex-shrink: 0;
+  border: 1px solid var(--p-pms-line-section);
+  border-radius: 8px;
+  background: var(--p-surface-0);
 }
 
 .panel-header {
@@ -276,32 +283,45 @@ async function approve() {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--p-pms-line-row);
 }
 
 .panel-title {
   margin: 0;
-  font-size: 16px;
+  font-size: 18px;
   font-weight: 600;
   color: var(--p-pms-strong);
+}
+
+.panel-banner {
+  margin: 12px 16px 0;
 }
 
 .panel-section {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--p-pms-line-row);
 }
 
 .panel-label {
   margin: 0;
   font-size: 12px;
   font-weight: 600;
-  color: var(--p-pms-muted);
+  color: var(--p-pms-head);
 }
 
 .panel-text {
   margin: 0;
   font-size: 13px;
+  line-height: 19px;
   color: var(--p-pms-text);
+}
+
+.panel-empty {
+  padding: 16px;
 }
 
 .is-muted {
@@ -330,27 +350,53 @@ async function approve() {
 
 .panel-candidates {
   width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
+  border-collapse: separate;
+  border-spacing: 0 2px;
+  font-size: 12px;
 }
 
 .panel-candidates td {
-  padding: 6px 4px;
-  border-bottom: 1px solid var(--p-pms-line-row);
+  height: 32px;
+  padding: 0 8px;
+}
+
+.panel-candidates td:first-child {
+  width: 52px;
+  border-radius: 5px 0 0 5px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--p-pms-strong);
+}
+
+.panel-candidates td:last-child {
+  border-radius: 0 5px 5px 0;
+  text-align: right;
+  white-space: nowrap;
 }
 
 .panel-candidates tr {
   cursor: pointer;
 }
 
-.panel-candidates tr.is-picked {
-  background: var(--p-pms-line-row);
-  font-weight: 600;
+.panel-candidates tr:hover td,
+.panel-candidates tr.is-picked td {
+  background: var(--p-pms-subtle);
 }
 
-.panel-candidates tr.is-unavailable {
+.panel-candidates tr.is-picked {
+  outline: 1px solid var(--p-primary-color);
+  outline-offset: -1px;
+  border-radius: 5px;
+}
+
+.panel-candidates tr.is-unavailable,
+.panel-candidates tr.is-unavailable td:first-child {
   color: var(--p-pms-muted);
   cursor: default;
+}
+
+.panel-candidates tr.is-unavailable:hover td {
+  background: none;
 }
 
 .panel-batch {
@@ -362,7 +408,15 @@ async function approve() {
 
 .panel-actions {
   display: flex;
-  justify-content: flex-end;
   gap: 8px;
+  padding: 14px 16px;
+}
+
+.panel-reject {
+  flex: 1;
+}
+
+.panel-approve {
+  flex: 2;
 }
 </style>

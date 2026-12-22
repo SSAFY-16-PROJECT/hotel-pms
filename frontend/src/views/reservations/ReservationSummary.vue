@@ -102,16 +102,25 @@ const notice = computed(() => cancelNotice(props.result))
 
 .summary-title {
   margin: 0;
-  font-size: 15px;
+  font-size: 13px;
   font-weight: 600;
+  color: var(--p-pms-strong);
 }
 
 .summary-grid {
   display: grid;
   grid-template-columns: 56px 1fr;
-  gap: 6px 12px;
-  margin: 0;
+  margin: -6px 0 0;
   font-size: 13px;
+}
+
+.summary-grid dt,
+.summary-grid dd {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  margin: 0;
+  border-bottom: 1px solid var(--p-pms-line-row);
 }
 
 .summary-grid dt {
@@ -119,7 +128,9 @@ const notice = computed(() => cancelNotice(props.result))
 }
 
 .summary-grid dd {
-  margin: 0;
+  justify-content: flex-end;
+  color: var(--p-pms-strong);
+  text-align: right;
 }
 
 .summary-nights {
@@ -127,8 +138,7 @@ const notice = computed(() => cancelNotice(props.result))
   flex-direction: column;
   gap: 4px;
   margin: 0;
-  padding: 8px 0 0;
-  border-top: 1px solid var(--p-pms-line-section);
+  padding: 0;
   list-style: none;
   font-size: 13px;
 }
@@ -140,13 +150,15 @@ const notice = computed(() => cancelNotice(props.result))
 }
 
 .summary-total {
-  padding-top: 8px;
-  border-top: 1px solid var(--p-pms-line-section);
-  font-size: 14px;
+  align-items: baseline;
+  font-size: 13px;
+  color: var(--p-pms-muted);
 }
 
 .summary-total strong {
-  font-size: 16px;
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--p-pms-strong);
 }
 
 .summary-notice {
@@ -166,7 +178,9 @@ const notice = computed(() => cancelNotice(props.result))
 
 .summary-payment legend {
   margin-bottom: 6px;
-  font-weight: 500;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--p-pms-head);
 }
 
 .summary-radio,
@@ -180,12 +194,18 @@ const notice = computed(() => cancelNotice(props.result))
 
 .summary-actions {
   display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 12px;
+  flex-direction: column-reverse;
+  gap: 8px;
+}
+
+.summary-actions :deep(.p-button) {
+  width: 100%;
+  height: 40px;
 }
 
 .summary-blocked {
+  font-size: 12px;
   color: var(--p-pms-muted);
+  text-align: center;
 }
 </style>

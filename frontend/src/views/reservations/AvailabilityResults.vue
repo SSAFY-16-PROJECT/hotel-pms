@@ -80,6 +80,7 @@ function amountOn(result, date) {
 
 <style scoped>
 :deep(.result-row) {
+  height: 50px;
   cursor: pointer;
 }
 
@@ -103,7 +104,9 @@ function amountOn(result, date) {
 }
 
 .result-type {
-  font-weight: 500;
+  font-weight: 600;
+  line-height: 17px;
+  color: var(--p-pms-strong);
 }
 
 .result-sub {

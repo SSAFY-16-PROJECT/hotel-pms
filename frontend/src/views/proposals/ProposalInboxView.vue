@@ -5,7 +5,6 @@ import { useRoute, useRouter } from 'vue-router'
 import Button from 'primevue/button'
 import Message from 'primevue/message'
 import EmptyState from '@/common/components/EmptyState.vue'
-import PageHeader from '@/common/components/PageHeader.vue'
 import { notifySuccess, notifyWarn } from '@/common/notify'
 import { approveProposals, fetchProposals } from '@/api/proposals'
 import { useHotelStore } from '@/stores/hotel'
@@ -58,14 +57,13 @@ const donePage = computed(() => {
 })
 const businessDate = computed(() => hotel.setting?.currentBusinessDate ?? null)
 
-const tabs = computed(() => [
-  ...PROPOSAL_KINDS.map((item) => ({
+const tabs = computed(() =>
+  PROPOSAL_KINDS.map((item) => ({
     key: item.kind,
     label: item.label,
     count: proposals.kindSummary(item.kind)?.proposedCount ?? 0,
   })),
-  { key: DONE_TAB, label: '처리 완료' },
-])
+)
 
 const latestBatch = computed(() =>
   tab.value === DONE_TAB ? null : (proposals.kindSummary(tab.value)?.latestBatch ?? null),
@@ -199,23 +197,55 @@ onBeforeUnmount(() => clearInterval(refreshTimer))
 </script>
 
 <template>
-  <PageHeader title="승인함" :description="`승인 대기 ${proposals.proposedCount}건`" />
+  <header class="proposal-header">
+    <h1 class="proposal-title">승인함</h1>
+    <div class="proposal-summary">
+      <span class="summary-label">승인 대기</span>
+      <span class="summary-value tabular-nums">{{ proposals.proposedCount }}</span>
+      <span class="summary-note">건</span>
+    </div>
+    <div v-if="tab !== DONE_TAB" class="proposal-actions">
+      <span v-if="selected.length > 0" class="proposal-selected tabular-nums">
+        <b>{{ selected.length }}건</b> 선택
+      </span>
+      <Button
+        label="선택 거절"
+        severity="secondary"
+        outlined
+        :disabled="selected.length === 0 || approving"
+        @click="openReject([...selected])"
+      />
+      <Button
+        :label="`선택 ${selected.length}건 승인`"
+        :disabled="selected.length === 0"
+        :loading="approving"
+        @click="approveSelected"
+      />
+    </div>
+  </header>
 
-  <nav class="proposal-tabs">
-    <button
-      v-for="item in tabs"
-      :key="item.key"
-      type="button"
-      :class="['proposal-tab', { 'is-active': tab === item.key }]"
-      @click="selectTab(item.key)"
-    >
-      {{ item.label }}
-      <span v-if="item.count !== undefined" class="tabular-nums">{{ item.count }}</span>
-    </button>
-  </nav>
-
-  <template v-if="tab !== DONE_TAB">
-    <div class="proposal-toolbar">
+  <div class="proposal-toolbar">
+    <nav class="proposal-tabs">
+      <button
+        v-for="item in tabs"
+        :key="item.key"
+        type="button"
+        :class="['proposal-tab', { 'is-active': tab === item.key }]"
+        @click="selectTab(item.key)"
+      >
+        {{ item.label }}
+        <span class="tabular-nums">{{ item.count }}</span>
+      </button>
+      <span class="proposal-divider" aria-hidden="true" />
+      <button
+        type="button"
+        :class="['proposal-tab', { 'is-active': tab === DONE_TAB }]"
+        @click="selectTab(DONE_TAB)"
+      >
+        처리 완료
+      </button>
+    </nav>
+    <template v-if="tab !== DONE_TAB">
       <span class="proposal-context">{{ context }}</span>
       <Button
         v-if="batchId"
@@ -225,22 +255,10 @@ onBeforeUnmount(() => clearInterval(refreshTimer))
         size="small"
         @click="clearBatch"
       />
-      <div class="proposal-actions">
-        <Button
-          label="선택 거절"
-          severity="secondary"
-          outlined
-          :disabled="selected.length === 0 || approving"
-          @click="openReject([...selected])"
-        />
-        <Button
-          :label="`선택 ${selected.length}건 승인`"
-          :disabled="selected.length === 0"
-          :loading="approving"
-          @click="approveSelected"
-        />
-      </div>
-    </div>
+    </template>
+  </div>
+
+  <template v-if="tab !== DONE_TAB">
     <Message v-if="contextStale && rows.length > 0" severity="warn" size="small" class="proposal-stale">
       객실 상태가 바뀌었을 수 있습니다. 승인 시 다시 확인합니다.
     </Message>
@@ -289,64 +307,131 @@ onBeforeUnmount(() => clearInterval(refreshTimer))
 </template>
 
 <style scoped>
-.proposal-tabs {
+.proposal-header {
   display: flex;
-  gap: 4px;
-  margin-bottom: 12px;
-  border-bottom: 1px solid var(--p-pms-line-section);
-}
-
-.proposal-tab {
-  display: flex;
-  gap: 6px;
-  padding: 8px 12px;
-  margin-bottom: -1px;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: none;
-  font: inherit;
-  font-size: 14px;
-  color: var(--p-pms-muted);
-  cursor: pointer;
-}
-
-.proposal-tab.is-active {
-  border-bottom-color: var(--p-primary-color);
-  color: var(--p-pms-strong);
-  font-weight: 600;
-}
-
-.proposal-toolbar {
-  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
-  min-height: 32px;
-  margin-bottom: 12px;
+  gap: 4px 28px;
+  min-height: 36px;
+  margin-bottom: 14px;
+}
+
+.proposal-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--p-pms-strong);
+}
+
+.proposal-summary {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+}
+
+.summary-label {
+  font-size: 13px;
+  color: var(--p-pms-muted);
+}
+
+.summary-value {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--p-pms-strong);
+}
+
+.summary-note {
+  font-size: 12px;
+  color: var(--p-pms-muted);
 }
 
 .proposal-actions {
   display: flex;
+  align-items: center;
   gap: 8px;
   margin-left: auto;
 }
 
-.proposal-body {
-  display: grid;
-  grid-template-columns: 1fr;
-  align-items: start;
+.proposal-selected {
+  margin-right: 4px;
+  font-size: 13px;
+  color: var(--p-pms-muted);
 }
 
-.proposal-body.has-panel {
-  grid-template-columns: minmax(0, 1fr) 320px;
+.proposal-selected b {
+  font-weight: 600;
+  color: var(--p-pms-strong);
 }
 
-.proposal-list {
-  min-width: 0;
+.proposal-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  margin-bottom: 12px;
+}
+
+.proposal-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-right: auto;
+}
+
+.proposal-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--p-form-field-border-color);
+  border-radius: 6px;
+  background: var(--p-surface-0);
+  font: inherit;
+  font-size: 13px;
+  color: var(--p-pms-text);
+  cursor: pointer;
+}
+
+.proposal-tab span {
+  font-weight: 600;
+  color: var(--p-pms-strong);
+}
+
+.proposal-tab.is-active {
+  border-color: var(--p-primary-color);
+  background: var(--p-primary-color);
+  color: var(--p-primary-contrast-color);
+  font-weight: 600;
+}
+
+.proposal-tab.is-active span {
+  color: inherit;
+}
+
+.proposal-divider {
+  width: 1px;
+  height: 20px;
+  margin: 0 6px;
+  background: var(--p-pms-line-head);
 }
 
 .proposal-context {
-  font-size: 13px;
+  font-size: 12px;
   color: var(--p-pms-muted);
+}
+
+.proposal-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.proposal-list {
+  flex: 1;
+  min-width: 0;
 }
 
 .proposal-stale {

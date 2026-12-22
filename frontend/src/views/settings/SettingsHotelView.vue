@@ -212,36 +212,43 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', warnUnload))
 .hotel-form {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 22px;
   max-width: 560px;
 }
 
 .hotel-section {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
 }
 
 .hotel-section-title {
   margin: 0;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--p-pms-line-head);
   font-size: 15px;
   font-weight: 600;
   color: var(--p-pms-strong);
 }
 
 .hotel-row {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 16px;
+  display: flex;
+  gap: 24px;
 }
 
 .hotel-time {
-  width: 120px;
+  width: 110px;
 }
 
 .hotel-actions {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
+  padding-top: 14px;
+  border-top: 1px solid var(--p-pms-line-row);
+}
+
+.hotel-actions :deep(.p-button) {
+  min-width: 76px;
 }
 </style>

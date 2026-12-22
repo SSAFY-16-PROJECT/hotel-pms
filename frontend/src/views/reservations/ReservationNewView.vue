@@ -409,8 +409,8 @@ onBeforeRouteLeave(() => {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  margin-bottom: 8px;
-  font-size: 13px;
+  margin-bottom: 6px;
+  font-size: 12px;
   color: var(--p-pms-muted);
   text-decoration: none;
 }
@@ -427,15 +427,15 @@ onBeforeRouteLeave(() => {
 
 .rsv-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
-  gap: 24px;
+  grid-template-columns: minmax(0, 880px) 320px;
+  gap: 28px;
   align-items: start;
 }
 
 .rsv-main {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 22px;
   min-width: 0;
 }
 
@@ -447,6 +447,8 @@ onBeforeRouteLeave(() => {
 
 .rsv-section-title {
   margin: 0;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--p-pms-line-head);
   font-size: 15px;
   font-weight: 600;
   color: var(--p-pms-strong);
@@ -454,8 +456,8 @@ onBeforeRouteLeave(() => {
 
 .rsv-condition {
   display: grid;
-  grid-template-columns: minmax(220px, 1fr) 40px 150px 150px auto;
-  gap: 12px;
+  grid-template-columns: minmax(220px, 1fr) 30px 124px 124px auto;
+  gap: 10px;
   align-items: end;
 }
 
@@ -466,13 +468,13 @@ onBeforeRouteLeave(() => {
 }
 
 .rsv-condition :deep(.p-inputnumber-input) {
-  width: 56px;
+  width: 44px;
   text-align: center;
 }
 
 .rsv-extra {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 12px 16px;
+  gap: 14px 12px;
 }
 </style>

@@ -70,7 +70,10 @@ async function submit() {
 <template>
   <main class="login-page">
     <form class="login-card" novalidate @submit.prevent="submit">
-      <h1 class="login-title">호텔 싸피 PMS</h1>
+      <header class="login-head">
+        <h1 class="login-title">호텔 싸피 PMS</h1>
+        <p class="login-guide">아이디와 비밀번호를 입력하십시오</p>
+      </header>
       <FormField label="아이디" for-id="login-id" required :error="fieldErrors.loginId">
         <InputText
           id="login-id"
@@ -112,7 +115,7 @@ async function submit() {
 .login-card {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
   width: 360px;
   padding: 28px;
   background: var(--p-surface-0);
@@ -120,12 +123,32 @@ async function submit() {
   border-radius: 8px;
 }
 
+.login-head {
+  margin-bottom: 4px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--p-pms-line-row);
+}
+
 .login-title {
-  margin: 0 0 8px;
+  margin: 0;
   font-size: 20px;
   font-weight: 600;
   color: var(--p-pms-strong);
-  text-align: center;
+}
+
+.login-guide {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--p-pms-muted);
+}
+
+.login-card :deep(.p-inputtext),
+.login-card :deep(.p-button) {
+  height: 40px;
+}
+
+.login-card :deep(.p-button) {
+  margin-top: 6px;
 }
 
 @media (max-width: 480px) {

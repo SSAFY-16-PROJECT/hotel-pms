@@ -99,8 +99,8 @@ const items = computed(() => {
 .summary-line {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 28px;
-  margin: 0 0 16px;
+  gap: 4px 24px;
+  margin: 0;
 }
 
 .summary-item {
