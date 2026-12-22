@@ -48,6 +48,7 @@ public record NightAuditStatusResponse(
             String roomTypeCode,
             String roomNo,
             @JsonFormat(pattern = "HH:mm") LocalTime eta,
+            OffsetDateTime arrivalAt,
             long noShowPenalty,
             long noShowRefund) {
     }

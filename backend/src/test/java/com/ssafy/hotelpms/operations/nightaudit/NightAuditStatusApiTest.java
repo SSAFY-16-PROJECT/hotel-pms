@@ -122,12 +122,17 @@ class NightAuditStatusApiTest {
         data.assign(assigned, data.room("7101", STD), "2026-12-04", "2026-12-06");
         data.folioItem(assigned, "PAYMENT", "PREPAID", -2 * NIGHT_AMOUNT, "CARD", null);
         long unassigned = data.arrival("박도착", "2026-12-05");
+        jdbcTemplate.update("UPDATE reservation SET eta = '01:00' WHERE id = ?", unassigned);
         data.reservation("내일 도착", "CONFIRMED", "2026-12-05", "2026-12-06");
 
         find().andExpect(jsonPath("$.data.arrivals", hasSize(2)))
                 .andExpect(jsonPath("$.data.arrivals[?(@.reservationId == %d)].roomNo", assigned).value("7101"))
                 .andExpect(jsonPath("$.data.arrivals[?(@.reservationId == %d)].roomTypeCode", assigned).value("STD"))
                 .andExpect(jsonPath("$.data.arrivals[?(@.reservationId == %d)].eta", assigned).value("20:00"))
+                .andExpect(jsonPath("$.data.arrivals[?(@.reservationId == %d)].arrivalAt", assigned)
+                        .value("2026-12-04T20:00:00+09:00"))
+                .andExpect(jsonPath("$.data.arrivals[?(@.reservationId == %d)].arrivalAt", unassigned)
+                        .value("2026-12-05T01:00:00+09:00"))
                 .andExpect(jsonPath("$.data.arrivals[?(@.reservationId == %d)].roomNo", unassigned)
                         .value(contains(nullValue())))
                 .andExpect(jsonPath("$.data.arrivals[?(@.reservationId == %d)].noShowPenalty", assigned)

@@ -130,6 +130,7 @@ public class NightAuditCheckService {
                     return new Arrival(reservation.reservationId(), reservation.reservationNo(),
                             guestNames.get(reservation.guestId()), typeCodes.get(reservation.roomTypeId()),
                             roomNos.get(reservation.reservationId()), reservation.eta(),
+                            StayTimes.arrivalAt(reservation.checkInDate(), reservation.eta()),
                             preview.penaltyAmount(), preview.refundAmount());
                 })
                 .toList();
