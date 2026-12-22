@@ -37,7 +37,7 @@ public class ProposalTools {
 
     @Tool(description = """
             호실 고장 처리(판매 중지)를 승인함에 제안한다. 그 기간에 배정된 예약의 객실 변경도 함께 제안한다. \
-            호실이나 기간을 모르면 부르지 말고 되묻는다""")
+            호실이나 마지막 날을 말하지 않으면 부르지 말고 되묻는다""")
     public OutOfOrderResult proposeOutOfOrder(
             @ToolParam(description = "호실 번호(예: 903)") String roomNo,
             @ToolParam(description = "고장 첫날 yyyy-MM-dd. 시작일을 말하지 않으면 오늘") String startDate,

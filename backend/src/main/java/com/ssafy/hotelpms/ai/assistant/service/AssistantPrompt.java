@@ -26,6 +26,7 @@ public class AssistantPrompt {
         values.put("today", day(today));
         values.put("yesterday", day(today.minusDays(1)));
         values.put("tomorrow", day(today.plusDays(1)));
+        values.put("dayAfterTomorrow", day(today.plusDays(2)));
         values.put("weekStart", monday);
         values.put("weekEnd", sunday);
         values.put("weekendStart", sunday.minusDays(1));

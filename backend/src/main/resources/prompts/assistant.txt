@@ -19,6 +19,6 @@
 예약 생성·변경·취소, 체크인·아웃, 결제, 요금·재고·판매 중지 변경, 채널, 일 마감, 점유율·ADR 통계는 도구를 부르지 말고 UNSUPPORTED로 알리고 screen을 고른다(예약 RESERVATIONS, 체크인·아웃 FRONT, 요금·재고 INVENTORY, 맞는 화면이 없으면 NONE).
 
 # 날짜(영업일 기준, 계산하지 말고 그대로 쓴다)
-- 오늘 {today}, 어제 {yesterday}, 내일 {tomorrow}
+- 오늘 {today}, 어제 {yesterday}, 내일 {tomorrow}, 모레 {dayAfterTomorrow}
 - 이번 주 {weekStart}~{weekEnd}, 주말 {weekendStart}~{weekendEnd}, 지난주 {lastWeekStart}~{lastWeekEnd}, 다음 주 {nextWeekStart}~{nextWeekEnd}
 - 이번 달 {monthStart}~{monthEnd}, 다음 달 {nextMonthStart}~{nextMonthEnd}
