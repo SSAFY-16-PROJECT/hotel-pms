@@ -293,19 +293,7 @@ async function release() {
                           : `${formatShortDate(item.checkInDate ?? item.assignmentStartDate)} 도착`
                       }}
                     </span>
-                    <span
-                      v-tooltip.top="
-                        item.status === 'IN_HOUSE' ? '객실 변경 화면을 준비하고 있습니다' : null
-                      "
-                    >
-                      <Button
-                        label="재배정"
-                        text
-                        size="small"
-                        :disabled="item.status === 'IN_HOUSE'"
-                        @click="openAssign(item)"
-                      />
-                    </span>
+                    <Button label="재배정" text size="small" @click="openAssign(item)" />
                   </li>
                 </ul>
               </dd>
@@ -338,6 +326,7 @@ async function release() {
     <RoomAssignDialog
       v-model:visible="assignVisible"
       :reservation-id="assignTargetId"
+      default-reason="OUT_OF_ORDER"
       @assigned="onReassigned"
     />
   </Dialog>

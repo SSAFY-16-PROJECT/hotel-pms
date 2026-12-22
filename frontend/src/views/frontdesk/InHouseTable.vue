@@ -1,6 +1,6 @@
 <!-- FRT-01 투숙 중 탭: 호실 번호 순, 행 ⋯ 메뉴 -->
 <script setup>
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import Button from 'primevue/button'
 import Column from 'primevue/column'
@@ -11,22 +11,33 @@ import MoneyText from '@/common/components/MoneyText.vue'
 import StatusBadge from '@/common/components/StatusBadge.vue'
 import { EMPTY, formatMoney } from '@/common/format'
 import { PENDING_SCREENS } from './frontDeskLinks'
+import RoomAssignDialog from './RoomAssignDialog.vue'
 
 defineProps({
   rows: { type: Array, required: true },
   loading: { type: Boolean, default: false },
 })
 
-// 객실 변경(RSV-P04), 연장·조기 퇴실(RSV-P03), 폴리오(RSV-03 폴리오 탭). 화면이 생기면 command를 붙임
-const MENU_ITEMS = [
-  { label: '객실 변경', reason: PENDING_SCREENS.roomMove, disabled: true },
-  { label: '연장·조기 퇴실', reason: PENDING_SCREENS.stayChange, disabled: true },
-  { label: '폴리오', command: () => openFolio() },
-]
+const emit = defineEmits(['changed'])
 
 const router = useRouter()
 const rowMenu = ref(null)
 const menuRow = ref(null)
+const moveVisible = ref(false)
+
+const menuItems = computed(() => {
+  const isDueOut = menuRow.value !== null && menuRow.value.nightsLeft < 1
+  return [
+    {
+      label: '객실 변경',
+      command: () => (moveVisible.value = true),
+      reason: isDueOut ? '오늘 퇴실 예정인 예약입니다' : null,
+      disabled: isDueOut,
+    },
+    { label: '연장·조기 퇴실', reason: PENDING_SCREENS.stayChange, disabled: true },
+    { label: '폴리오', command: () => openFolio() },
+  ]
+})
 
 function openMenu(event, row) {
   menuRow.value = row
@@ -103,7 +114,7 @@ function openFolio() {
     </Column>
   </DataTable>
 
-  <Menu ref="rowMenu" :model="MENU_ITEMS" popup>
+  <Menu ref="rowMenu" :model="menuItems" popup>
     <template #item="{ item }">
       <div class="menu-item">
         <span>{{ item.label }}</span>
@@ -111,6 +122,11 @@ function openFolio() {
       </div>
     </template>
   </Menu>
+  <RoomAssignDialog
+    v-model:visible="moveVisible"
+    :reservation-id="menuRow?.reservationId"
+    @assigned="emit('changed')"
+  />
 </template>
 
 <style scoped>

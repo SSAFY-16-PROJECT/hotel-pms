@@ -273,6 +273,7 @@ onBeforeUnmount(() => {
     v-else-if="tab === 'inhouse' && (loading || rows.length > 0)"
     :rows="rows"
     :loading="loading"
+    @changed="load({ quiet: true })"
   />
 </template>
 
