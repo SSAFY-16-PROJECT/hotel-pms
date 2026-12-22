@@ -76,6 +76,9 @@ router.beforeEach(async (to) => {
   await auth.load()
 
   if (to.meta.public) {
+    if (auth.user && auth.leaving) {
+      await auth.logout().catch(() => {})
+    }
     return auth.user ? auth.firstPage : true
   }
   if (!auth.user) {

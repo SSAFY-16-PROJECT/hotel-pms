@@ -10,6 +10,7 @@ export const ROLE_LABEL = { ADMIN: '관리자', HOUSEKEEPING: '하우스키핑',
 export const useAuthStore = defineStore('auth', () => {
   const user = ref(null)
   const loaded = ref(false)
+  const leaving = ref(false)
   const firstPage = computed(() => FIRST_PAGE[user.value?.role] ?? '/login')
 
   async function load() {
@@ -43,5 +44,5 @@ export const useAuthStore = defineStore('auth', () => {
     useAssistantStore().reset(null)
   }
 
-  return { user, firstPage, load, login, logout, clear }
+  return { user, leaving, firstPage, load, login, logout, clear }
 })

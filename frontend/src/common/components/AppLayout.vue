@@ -80,8 +80,12 @@ onMounted(() => {
 onBeforeUnmount(() => clearInterval(badgeTimer))
 
 async function logout() {
-  await auth.logout()
-  router.replace('/login')
+  auth.leaving = true
+  try {
+    await router.replace('/login')
+  } finally {
+    auth.leaving = false
+  }
 }
 </script>
 
