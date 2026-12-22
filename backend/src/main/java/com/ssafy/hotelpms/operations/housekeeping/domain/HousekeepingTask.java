@@ -65,6 +65,15 @@ public class HousekeepingTask {
         this.status = assigneeId == null ? HousekeepingTaskStatus.UNASSIGNED : HousekeepingTaskStatus.ASSIGNED;
     }
 
+    public void assignByProposal(long assigneeId, short seq, long aiProposalId) {
+        assign(assigneeId, seq);
+        this.aiProposalId = aiProposalId;
+    }
+
+    public void changeSeq(short seq) {
+        this.seq = seq;
+    }
+
     public boolean isOpen() {
         return status == HousekeepingTaskStatus.UNASSIGNED || status == HousekeepingTaskStatus.ASSIGNED;
     }

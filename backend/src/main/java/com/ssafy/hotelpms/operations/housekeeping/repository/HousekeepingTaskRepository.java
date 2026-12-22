@@ -49,6 +49,15 @@ public interface HousekeepingTaskRepository extends JpaRepository<HousekeepingTa
     @Query("SELECT t FROM HousekeepingTask t WHERE t.id IN :ids ORDER BY t.id")
     List<HousekeepingTask> findAllByIdForUpdate(@Param("ids") Collection<Long> ids);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            SELECT t FROM HousekeepingTask t
+            WHERE t.id = :taskId OR (t.businessDate = :businessDate AND t.assigneeId = :assigneeId)
+            ORDER BY t.id
+            """)
+    List<HousekeepingTask> findWithAssigneeTasksForUpdate(@Param("taskId") long taskId,
+            @Param("businessDate") LocalDate businessDate, @Param("assigneeId") long assigneeId);
+
     boolean existsByAssigneeIdAndStatus(long assigneeId, HousekeepingTaskStatus status);
 
     boolean existsByRoomIdAndStatus(long roomId, HousekeepingTaskStatus status);
