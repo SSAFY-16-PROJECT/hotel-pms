@@ -36,6 +36,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
@@ -161,6 +162,7 @@ public class RoomCandidateService {
         private final Map<Long, String> guestNames;
         private final Map<Long, HousekeepingProgress> housekeeping;
         private final List<ProposedRoom> proposals;
+        private final Set<Long> leavingRoomIds;
 
         private Candidates(long reservationId, boolean isMove, LocalDate fromDate, LocalDate toDate,
                 Long currentRoomId, LocalDate businessDate) {
@@ -183,6 +185,7 @@ public class RoomCandidateService {
                             proposals.stream().map(ProposedRoom::getGuestId).filter(Objects::nonNull))
                     .distinct().toList());
             this.housekeeping = housekeepingQueue.findOpenByRoom(businessDate);
+            this.leavingRoomIds = Set.copyOf(roomAssignmentRepository.findRoomIdsWithGuestLeaving(businessDate));
         }
 
         private List<Room> roomsOf(long roomTypeId) {
@@ -255,8 +258,9 @@ public class RoomCandidateService {
                     reason == UnavailableReason.NOT_READY ? room.getHkStatus().name() : null);
         }
 
-        private static boolean isReady(Room room) {
-            return room.getHkStatus() == HkStatus.CLEAN || room.getHkStatus() == HkStatus.INSPECTED;
+        private boolean isReady(Room room) {
+            boolean isClean = room.getHkStatus() == HkStatus.CLEAN || room.getHkStatus() == HkStatus.INSPECTED;
+            return isClean && !leavingRoomIds.contains(room.getId());
         }
     }
 }

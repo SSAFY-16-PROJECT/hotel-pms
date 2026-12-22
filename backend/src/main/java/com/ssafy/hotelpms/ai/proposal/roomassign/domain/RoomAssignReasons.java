@@ -42,6 +42,7 @@ public final class RoomAssignReasons {
             case READY -> "청소 완료";
             case DONE_BY_ARRIVAL -> "도착 전 청소 완료 예정";
             case UNKNOWN -> "청소 확인 필요";
+            case GUEST_STAYING -> "이전 손님 퇴실 전";
         };
     }
 

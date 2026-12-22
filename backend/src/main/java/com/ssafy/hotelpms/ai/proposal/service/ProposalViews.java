@@ -10,10 +10,12 @@ import com.ssafy.hotelpms.ai.proposal.dto.ProposalDetail.RoomRef;
 import com.ssafy.hotelpms.ai.proposal.dto.ProposalItem;
 import com.ssafy.hotelpms.common.auth.domain.AppUser;
 import com.ssafy.hotelpms.common.auth.repository.AppUserRepository;
+import com.ssafy.hotelpms.common.setting.service.HotelSettingService;
 import com.ssafy.hotelpms.contract.query.RoomTypeQueryContract;
 import com.ssafy.hotelpms.contract.query.RoomTypeQueryContract.RoomTypeItem;
 import com.ssafy.hotelpms.contract.reservation.ReservationQueryContract;
 import com.ssafy.hotelpms.contract.reservation.ReservationQueryContract.ReservationView;
+import com.ssafy.hotelpms.operations.assignment.repository.RoomAssignmentRepository;
 import com.ssafy.hotelpms.operations.frontdesk.domain.StayTimes;
 import com.ssafy.hotelpms.operations.guest.domain.Guest;
 import com.ssafy.hotelpms.operations.guest.domain.GuestNames;
@@ -51,6 +53,8 @@ public class ProposalViews {
     private final RoomRepository roomRepository;
     private final RoomTypeQueryContract roomTypeQueryContract;
     private final ReservationQueryContract reservationQueryContract;
+    private final RoomAssignmentRepository roomAssignmentRepository;
+    private final HotelSettingService hotelSettingService;
 
     public List<ProposalItem> toItems(List<AiProposal> proposals) {
         if (proposals.isEmpty()) {
@@ -182,10 +186,15 @@ public class ProposalViews {
             return UPGRADE;
         }
         Room room = roomId == null ? null : lookups.rooms().get(roomId);
-        if (room != null && !isReady(room.getHkStatus())) {
+        if (room != null && (!isReady(room.getHkStatus()) || lookups.leavingRoomIds().contains(roomId))) {
             return CLEANING_NEEDED;
         }
         return PASS;
+    }
+
+    Set<Long> leavingRoomIds() {
+        return Set.copyOf(roomAssignmentRepository.findRoomIdsWithGuestLeaving(
+                hotelSettingService.get().currentBusinessDate()));
     }
 
     static boolean isReady(HkStatus hkStatus) {
@@ -230,7 +239,8 @@ public class ProposalViews {
                 roomRepository.findAllById(nonNull(roomIds)).stream()
                         .collect(Collectors.toMap(Room::getId, Function.identity())),
                 roomTypeQueryContract.findRoomTypes().stream()
-                        .collect(Collectors.toMap(RoomTypeItem::id, Function.identity())));
+                        .collect(Collectors.toMap(RoomTypeItem::id, Function.identity())),
+                leavingRoomIds());
     }
 
     private Map<Long, Long> guestOfReservation(List<Long> reservationIds) {
@@ -253,7 +263,8 @@ public class ProposalViews {
             Map<Long, String> guestNames,
             Map<Long, Long> guestOfReservation,
             Map<Long, Room> rooms,
-            Map<Long, RoomTypeItem> roomTypes) {
+            Map<Long, RoomTypeItem> roomTypes,
+            Set<Long> leavingRoomIds) {
 
         String userName(Long userId) {
             return userId == null ? null : userNames.get(userId);

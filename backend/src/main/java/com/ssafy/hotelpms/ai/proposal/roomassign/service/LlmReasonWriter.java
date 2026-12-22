@@ -8,6 +8,7 @@ import com.ssafy.hotelpms.ai.proposal.roomassign.domain.ArrivalRequest;
 import com.ssafy.hotelpms.ai.proposal.roomassign.domain.RoomAllocator.Allocation;
 import com.ssafy.hotelpms.ai.proposal.roomassign.domain.RoomAssignReasons;
 import com.ssafy.hotelpms.ai.proposal.roomassign.domain.RoomOption;
+import com.ssafy.hotelpms.ai.proposal.roomassign.domain.RoomScore.Readiness;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -73,7 +74,8 @@ class LlmReasonWriter implements ReasonWriter {
             for (Item item : result.value().items()) {
                 Allocation allocation = byId.get(item.reservationId());
                 String sentence = clean(item.reason());
-                if (isAcceptable(sentence, allocation.room().room())) {
+                if (allocation.room().readiness() != Readiness.GUEST_STAYING
+                        && isAcceptable(sentence, allocation.room().room())) {
                     reasons.put(item.reservationId(), RoomAssignReasons.withParseNote(allocation, sentence));
                 }
             }
