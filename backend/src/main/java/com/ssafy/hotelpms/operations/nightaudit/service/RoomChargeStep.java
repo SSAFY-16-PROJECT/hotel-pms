@@ -1,15 +1,17 @@
 package com.ssafy.hotelpms.operations.nightaudit.service;
 
+import com.ssafy.hotelpms.common.exception.CustomException;
 import com.ssafy.hotelpms.contract.reservation.NightRateContract;
 import com.ssafy.hotelpms.contract.reservation.NightRateContract.NightRate;
 import com.ssafy.hotelpms.contract.reservation.ReservationQueryContract.ReservationView;
+import com.ssafy.hotelpms.operations.exception.OperationsErrorCode;
 import com.ssafy.hotelpms.operations.folio.domain.Folio;
 import com.ssafy.hotelpms.operations.folio.domain.FolioItem;
 import com.ssafy.hotelpms.operations.folio.domain.FolioLedger;
 import com.ssafy.hotelpms.operations.folio.repository.FolioItemRepository;
 import com.ssafy.hotelpms.operations.folio.repository.FolioRepository;
-import com.ssafy.hotelpms.operations.nightaudit.domain.ClosingFailedException;
 import com.ssafy.hotelpms.operations.nightaudit.domain.ClosingReservations;
+import com.ssafy.hotelpms.operations.nightaudit.domain.ClosingResult.Failure;
 import com.ssafy.hotelpms.operations.nightaudit.domain.ClosingResult.PostingError;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -49,7 +51,7 @@ public class RoomChargeStep {
         for (ReservationView reservation : closing.staying()) {
             Folio folio = folios.get(reservation.reservationId());
             if (folio == null || !folio.isOpen()) {
-                throw new ClosingFailedException("열린 폴리오 없음", reservation);
+                throw failed("열린 폴리오 없음", reservation);
             }
             if (FolioLedger.of(items.getOrDefault(folio.getId(), List.of())).isRoomChargePosted(businessDate)) {
                 errors.add(new PostingError(reservation.reservationId(), reservation.reservationNo(),
@@ -68,6 +70,10 @@ public class RoomChargeStep {
                 .filter(night -> night.stayDate().equals(businessDate))
                 .findFirst()
                 .map(NightRate::roomAmount)
-                .orElseThrow(() -> new ClosingFailedException("객실료 요금 없음", reservation));
+                .orElseThrow(() -> failed("객실료 요금 없음", reservation));
+    }
+
+    private static CustomException failed(String message, ReservationView reservation) {
+        return new CustomException(OperationsErrorCode.NA_FAILED, message, Failure.of(message, reservation));
     }
 }

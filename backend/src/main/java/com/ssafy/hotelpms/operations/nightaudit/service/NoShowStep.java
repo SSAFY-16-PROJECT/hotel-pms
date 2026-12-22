@@ -5,13 +5,16 @@ import com.ssafy.hotelpms.contract.reservation.ReservationQueryContract.Reservat
 import com.ssafy.hotelpms.contract.reservation.ReservationStatusContract;
 import com.ssafy.hotelpms.contract.reservation.ReservationStatusContract.NoShowCommand;
 import com.ssafy.hotelpms.contract.reservation.ReservationStatusContract.NoShowResult;
-import com.ssafy.hotelpms.operations.nightaudit.domain.ClosingFailedException;
+import com.ssafy.hotelpms.operations.exception.OperationsErrorCode;
 import com.ssafy.hotelpms.operations.nightaudit.domain.ClosingReservations;
+import com.ssafy.hotelpms.operations.nightaudit.domain.ClosingResult.Failure;
 import com.ssafy.hotelpms.operations.nightaudit.domain.ClosingResult.NoShow;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,6 +22,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 @RequiredArgsConstructor
 public class NoShowStep {
+
+    private static final Logger log = LoggerFactory.getLogger(NoShowStep.class);
 
     private final ReservationStatusContract reservationStatusContract;
     private final NightAuditCheckService nightAuditCheckService;
@@ -41,7 +46,9 @@ public class NoShowStep {
             return reservationStatusContract.markNoShow(
                     new NoShowCommand(reservation.reservationId(), closing.businessDate(), actorId));
         } catch (CustomException e) {
-            throw new ClosingFailedException(e.getMessage(), reservation, e);
+            log.warn("노쇼 처리 실패 reservationNo={}", reservation.reservationNo(), e);
+            throw new CustomException(OperationsErrorCode.NA_FAILED, e.getMessage(),
+                    Failure.of(e.getMessage(), reservation));
         }
     }
 }

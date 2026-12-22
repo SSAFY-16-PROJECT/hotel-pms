@@ -12,8 +12,8 @@ import com.ssafy.hotelpms.common.auth.domain.Role;
 import com.ssafy.hotelpms.common.exception.CustomException;
 import com.ssafy.hotelpms.contract.reservation.ReservationQueryContract;
 import com.ssafy.hotelpms.operations.exception.OperationsErrorCode;
-import com.ssafy.hotelpms.operations.nightaudit.domain.ClosingFailedException;
 import com.ssafy.hotelpms.operations.nightaudit.domain.ClosingReservations;
+import com.ssafy.hotelpms.operations.nightaudit.domain.ClosingResult.Failure;
 import com.ssafy.hotelpms.operations.nightaudit.domain.ClosingResult.NoShow;
 import com.ssafy.hotelpms.operations.nightaudit.domain.ClosingResult.PostingError;
 import com.ssafy.hotelpms.operations.nightaudit.domain.ClosingResult.ReconcileWarning;
@@ -139,9 +139,12 @@ class NightAuditStepsTest {
                 missing);
 
         assertThatThrownBy(() -> inClosing(closing -> roomChargeStep.apply(closing, actorId)))
-                .isInstanceOfSatisfying(ClosingFailedException.class, e -> {
-                    assertThat(e.getFailure().message()).isEqualTo("객실료 요금 없음");
-                    assertThat(e.getFailure().reservationId()).isEqualTo(missing);
+                .isInstanceOfSatisfying(CustomException.class, e -> {
+                    assertThat(e.getErrorCode()).isEqualTo(OperationsErrorCode.NA_FAILED);
+                    assertThat(e.getDetail()).isInstanceOfSatisfying(Failure.class, failure -> {
+                        assertThat(failure.message()).isEqualTo("객실료 요금 없음");
+                        assertThat(failure.reservationId()).isEqualTo(missing);
+                    });
                 });
         assertThat(roomCharges(charged)).isEmpty();
     }

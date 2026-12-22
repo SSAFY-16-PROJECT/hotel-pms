@@ -8,7 +8,6 @@ import com.ssafy.hotelpms.common.exception.CustomException;
 import com.ssafy.hotelpms.common.setting.service.HotelSettingService;
 import com.ssafy.hotelpms.contract.reservation.ReservationQueryContract.ReservationView;
 import com.ssafy.hotelpms.operations.exception.OperationsErrorCode;
-import com.ssafy.hotelpms.operations.nightaudit.domain.ClosingFailedException;
 import com.ssafy.hotelpms.operations.nightaudit.domain.ClosingReservations;
 import com.ssafy.hotelpms.operations.nightaudit.domain.ClosingResult;
 import com.ssafy.hotelpms.operations.nightaudit.domain.ClosingResult.Failure;
@@ -65,10 +64,11 @@ public class NightAuditRunService {
         try {
             transactionTemplate.executeWithoutResult(status ->
                     close(attempt, request.noShowReservationIds(), actorId));
-        } catch (ClosingFailedException e) {
-            log.warn("일 마감 실패 businessDate={}", businessDate, e);
-            throw failed(attempt, e.getFailure());
         } catch (CustomException e) {
+            if (e.getDetail() instanceof Failure failure) {
+                log.warn("일 마감 실패 businessDate={} reservationNo={}", businessDate, failure.reservationNo(), e);
+                throw failed(attempt, failure);
+            }
             if (e.getErrorCode() != OperationsErrorCode.NA_RUNNING) {
                 nightAuditRunRecorder.fail(attempt, new Failure(e.getMessage(), null, null));
             }

@@ -1,5 +1,6 @@
 package com.ssafy.hotelpms.operations.nightaudit.domain;
 
+import com.ssafy.hotelpms.contract.reservation.ReservationQueryContract.ReservationView;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -33,5 +34,9 @@ public record ClosingResult(
     }
 
     public record Failure(String message, Long reservationId, String reservationNo) {
+
+        public static Failure of(String message, ReservationView reservation) {
+            return new Failure(message, reservation.reservationId(), reservation.reservationNo());
+        }
     }
 }
