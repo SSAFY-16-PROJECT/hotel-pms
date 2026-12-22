@@ -17,9 +17,8 @@ import com.ssafy.hotelpms.operations.nightaudit.service.NightAuditRunRecorder.At
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
-import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -82,66 +81,41 @@ class NightAuditRunRecorderTest {
         start();
 
         assertThat(guard.isRunning()).isFalse();
-        assertThat(start().attemptCount()).isEqualTo(2);
+        start();
+        assertThat(run()).containsEntry("status", "RUNNING").containsEntry("attempt_count", 2);
     }
 
     @Test
-    @DisplayName("잠금: 마감 중에는 실행 중으로 보이고 두 번째 시작은 O065")
-    void lock_blocksSecondRun() {
+    @DisplayName("잠금: 마감 중에는 실행 중으로 보이고, 겹친 시작은 끝날 때까지 기다린 뒤 O064")
+    void lock_secondStartWaits() {
         Attempt attempt = start();
 
-        whileLocked(attempt, () -> {
-            assertThat(guard.isRunning()).isTrue();
-            assertRejected(this::start, OperationsErrorCode.NA_RUNNING);
-        });
-        assertThat(guard.isRunning()).isFalse();
-        assertThat(run()).containsEntry("attempt_count", 1);
-    }
-
-    @Test
-    @DisplayName("잠금: 다른 실행이 뒤에 시작했으면 먼저 시작한 쪽은 O065, 실패 기록도 남기지 않음")
-    void lock_overtaken() {
-        Attempt overtaken = start();
-        Attempt current = start();
-
-        assertRejected(() -> complete(overtaken), OperationsErrorCode.NA_RUNNING);
-        recorder.fail(overtaken, new Failure("늦은 실패", null, null));
-
-        assertThat(run()).containsEntry("status", "RUNNING").containsEntry("last_error", null);
-        complete(current);
-        assertThat(run()).containsEntry("status", "DONE");
-    }
-
-    @Test
-    @DisplayName("잠금: 실행 중 확인이 잠깐 잡은 잠금은 기다렸다가 진행")
-    void lock_waitsForGuard() throws Exception {
-        Attempt attempt = start();
-        CountDownLatch shared = new CountDownLatch(1);
-        CompletableFuture<Void> guardLike = CompletableFuture.runAsync(() ->
-                transactionTemplate.executeWithoutResult(status -> {
-                    jdbcTemplate.queryForList("SELECT 1 FROM night_audit_run FOR KEY SHARE");
-                    shared.countDown();
-                    jdbcTemplate.queryForList("SELECT pg_sleep(0.3)");
-                }));
-        assertThat(shared.await(5, TimeUnit.SECONDS)).isTrue();
-
-        complete(attempt);
-
-        guardLike.join();
-        assertThat(run()).containsEntry("status", "DONE");
-    }
-
-    @Test
-    @DisplayName("잠금: 짧은 대기 시간은 실행 기록에만 쓰고 뒤 잠금에는 남기지 않음")
-    void lock_resetsTimeout() {
-        Attempt attempt = start();
-
-        String timeout = transactionTemplate.execute(status -> {
+        CompletableFuture<Attempt> second = transactionTemplate.execute(status -> {
             recorder.lock(attempt);
-            return jdbcTemplate.queryForObject("SHOW lock_timeout", String.class);
+            assertThat(guard.isRunning()).isTrue();
+            CompletableFuture<Attempt> waiting = CompletableFuture.supplyAsync(this::start);
+            assertThatThrownBy(() -> waiting.get(300, TimeUnit.MILLISECONDS)).isInstanceOf(TimeoutException.class);
+            recorder.complete(attempt, emptyResult());
+            return waiting;
         });
 
-        assertThat(timeout).isEqualTo("0");
+        assertThatThrownBy(second::join).cause().isInstanceOfSatisfying(CustomException.class,
+                e -> assertThat(e.getErrorCode()).isEqualTo(OperationsErrorCode.NA_ALREADY_DONE));
+        assertThat(guard.isRunning()).isFalse();
+        assertThat(run()).containsEntry("status", "DONE").containsEntry("attempt_count", 1);
+    }
+
+    @Test
+    @DisplayName("잠금: 두 실행이 함께 시작했으면 하나만 마감하고 나머지는 O065, 완료 기록을 실패로 덮지 않음")
+    void lock_onlyOneCompletes() {
+        Attempt first = start();
+        Attempt second = start();
+        complete(first);
+
+        assertRejected(() -> complete(second), OperationsErrorCode.NA_RUNNING);
+        recorder.fail(second, new Failure("늦은 실패", null, null));
+
+        assertThat(run()).containsEntry("status", "DONE").containsEntry("last_error", null);
     }
 
     private Attempt start() {
@@ -151,19 +125,12 @@ class NightAuditRunRecorderTest {
     private void complete(Attempt attempt) {
         transactionTemplate.executeWithoutResult(status -> {
             recorder.lock(attempt);
-            recorder.complete(attempt, new ClosingResult(List.of(), List.of(), List.of(), List.of(), null));
+            recorder.complete(attempt, emptyResult());
         });
     }
 
-    private void whileLocked(Attempt attempt, Runnable check) {
-        transactionTemplate.executeWithoutResult(status -> {
-            recorder.lock(attempt);
-            try {
-                CompletableFuture.runAsync(check).join();
-            } catch (CompletionException e) {
-                throw e.getCause() instanceof AssertionError error ? error : new AssertionError(e);
-            }
-        });
+    private static ClosingResult emptyResult() {
+        return new ClosingResult(List.of(), List.of(), List.of(), List.of(), null);
     }
 
     private Map<String, Object> run() {

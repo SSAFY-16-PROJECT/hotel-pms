@@ -8,9 +8,7 @@ import com.ssafy.hotelpms.operations.nightaudit.domain.NightAuditStatus;
 import com.ssafy.hotelpms.operations.nightaudit.domain.NightAuditTrigger;
 import com.ssafy.hotelpms.operations.nightaudit.repository.NightAuditRunRepository;
 import java.time.LocalDate;
-import java.util.function.Supplier;
 import lombok.RequiredArgsConstructor;
-import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,22 +23,20 @@ public class NightAuditRunRecorder {
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Attempt start(LocalDate businessDate, NightAuditTrigger trigger, long actorId) {
-        NightAuditRun run = withShortWait(() -> {
-            nightAuditRunRepository.insertIfAbsent(businessDate, trigger.name(), actorId);
-            return nightAuditRunRepository.findByBusinessDateForUpdate(businessDate).orElseThrow();
-        });
+        nightAuditRunRepository.insertIfAbsent(businessDate, trigger.name(), actorId);
+        NightAuditRun run = nightAuditRunRepository.findByBusinessDateForUpdate(businessDate).orElseThrow();
         if (run.getStatus() == NightAuditStatus.DONE) {
             throw new CustomException(OperationsErrorCode.NA_ALREADY_DONE);
         }
         run.start(trigger, actorId);
-        return new Attempt(run.getId(), businessDate, run.getAttemptCount());
+        return new Attempt(run.getId(), businessDate);
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
     public void lock(Attempt attempt) {
-        NightAuditRun run = withShortWait(() ->
-                nightAuditRunRepository.findByBusinessDateForUpdate(attempt.businessDate()).orElseThrow());
-        if (!isCurrent(run, attempt)) {
+        NightAuditRun run = nightAuditRunRepository.findByBusinessDateForUpdate(attempt.businessDate())
+                .orElseThrow();
+        if (run.getStatus() != NightAuditStatus.RUNNING) {
             throw new CustomException(OperationsErrorCode.NA_RUNNING);
         }
     }
@@ -54,26 +50,11 @@ public class NightAuditRunRecorder {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void fail(Attempt attempt, ClosingResult.Failure failure) {
         nightAuditRunRepository.findByBusinessDateForUpdate(attempt.businessDate())
-                .filter(run -> isCurrent(run, attempt))
+                .filter(run -> run.getStatus() == NightAuditStatus.RUNNING)
                 .ifPresent(run -> run.fail(failure.message(),
                         jsonMapper.writeValueAsString(ClosingResult.failed(failure))));
     }
 
-    private static boolean isCurrent(NightAuditRun run, Attempt attempt) {
-        return run.getStatus() == NightAuditStatus.RUNNING && run.getAttemptCount() == attempt.attemptCount();
-    }
-
-    private <T> T withShortWait(Supplier<T> work) {
-        try {
-            nightAuditRunRepository.setLockTimeout("1s");
-            T found = work.get();
-            nightAuditRunRepository.setLockTimeout("0");
-            return found;
-        } catch (PessimisticLockingFailureException e) {
-            throw new CustomException(OperationsErrorCode.NA_RUNNING);
-        }
-    }
-
-    public record Attempt(long runId, LocalDate businessDate, int attemptCount) {
+    public record Attempt(long runId, LocalDate businessDate) {
     }
 }

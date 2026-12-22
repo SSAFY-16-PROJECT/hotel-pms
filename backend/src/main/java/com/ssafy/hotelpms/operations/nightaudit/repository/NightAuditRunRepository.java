@@ -24,9 +24,6 @@ public interface NightAuditRunRepository extends JpaRepository<NightAuditRun, Lo
     int insertIfAbsent(@Param("businessDate") LocalDate businessDate, @Param("triggerType") String triggerType,
             @Param("runBy") long runBy);
 
-    @Query(value = "SELECT set_config('lock_timeout', :timeout, true)", nativeQuery = true)
-    String setLockTimeout(@Param("timeout") String timeout);
-
     // 실행 중 판단: 실행 기록 행이 있고 다른 트랜잭션이 잠근 상태(D-36)
     @Query(value = """
             SELECT EXISTS (SELECT 1 FROM night_audit_run WHERE business_date = :businessDate)
