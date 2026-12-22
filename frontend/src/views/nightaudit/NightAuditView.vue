@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import Button from 'primevue/button'
 import Checkbox from 'primevue/checkbox'
@@ -23,8 +23,6 @@ import ReservationCancelDialog from '@/views/reservations/ReservationCancelDialo
 import NightAuditRunDialog from './NightAuditRunDialog.vue'
 import { blockedText, occupancyText, planRows, reconcileText } from './nightAuditFormat'
 
-const RUNNING_REFRESH_MS = 3_000
-
 const router = useRouter()
 const hotel = useHotelStore()
 
@@ -38,7 +36,6 @@ const assignVisible = ref(false)
 const cancelVisible = ref(false)
 const targetId = ref(null)
 const cancelTarget = ref(null)
-let refreshTimer = null
 
 const everyConfirmed = computed(() =>
   status.value.arrivals.every((arrival) => confirmedIds.value.includes(arrival.reservationId)),
@@ -54,15 +51,11 @@ function seoulDate(value) {
 }
 
 async function load() {
-  clearTimeout(refreshTimer)
   loading.value = true
   try {
     status.value = await fetchNightAuditStatus()
     const arrivalIds = status.value.arrivals.map((arrival) => arrival.reservationId)
     confirmedIds.value = confirmedIds.value.filter((id) => arrivalIds.includes(id))
-    if (status.value.running) {
-      refreshTimer = setTimeout(load, RUNNING_REFRESH_MS)
-    }
   } finally {
     loading.value = false
   }
@@ -104,7 +97,6 @@ async function onDone(result) {
 }
 
 onMounted(load)
-onBeforeUnmount(() => clearTimeout(refreshTimer))
 </script>
 
 <template>
