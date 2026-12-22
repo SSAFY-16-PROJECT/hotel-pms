@@ -13,6 +13,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.jayway.jsonpath.JsonPath;
 import com.ssafy.hotelpms.TestcontainersConfiguration;
 import com.ssafy.hotelpms.common.auth.domain.Role;
+import com.ssafy.hotelpms.operations.frontdesk.domain.StayTimes;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -147,12 +149,35 @@ class NightAuditRunApiTest {
     }
 
     @Test
-    @DisplayName("O067: 중간에 실패하면 전부 되돌리고 사유를 남김. 고친 뒤 같은 기록으로 다시 실행")
-    void run_failsAndRetries() throws Exception {
-        long noShow = data.arrival("이서준", "2026-12-05");
+    @DisplayName("이른 마감: 영업일이 오늘이거나 오늘보다 앞서도 마감")
+    void run_early() throws Exception {
+        LocalDate today = StayTimes.now().toLocalDate();
+        data.businessDate(today);
+        run(today.toString()).andExpect(status().isOk());
+
+        run(today.plusDays(1).toString()).andExpect(status().isOk());
+        assertThat(businessDate()).isEqualTo(today.plusDays(2).toString());
+    }
+
+    @Test
+    @DisplayName("O066: 요금 없는 투숙이 있으면 예약을 알려 주며 실행 기록 없이 거부")
+    void run_missingRate() throws Exception {
         long staying = data.inHouse("요금 없음", data.room("7101", STD), "2026-12-03", "2026-12-06");
         jdbcTemplate.update("DELETE FROM reservation_night WHERE reservation_id = ? AND stay_date = '2026-12-04'",
                 staying);
+
+        run("2026-12-04").andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("O066"))
+                .andExpect(jsonPath("$.data.missingRates[0].reservationId").value(staying));
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM night_audit_run", Integer.class)).isZero();
+    }
+
+    @Test
+    @DisplayName("O067: 중간에 실패하면 전부 되돌리고 사유를 남김. 고친 뒤 같은 기록으로 다시 실행")
+    void run_failsAndRetries() throws Exception {
+        long noShow = data.arrival("이서준", "2026-12-05");
+        long staying = data.inHouse("폴리오 닫힘", data.room("7101", STD), "2026-12-03", "2026-12-06");
+        jdbcTemplate.update("UPDATE folio SET status = 'CLOSED', closed_at = now() WHERE reservation_id = ?", staying);
         data.syncInventory("2026-12-04", "2026-12-08");
 
         String body = run("2026-12-04", noShow).andExpect(status().isInternalServerError())
@@ -166,16 +191,14 @@ class NightAuditRunApiTest {
         mockMvc.perform(get("/api/night-audit/status").session(admin))
                 .andExpect(jsonPath("$.data.run.id").value(runId))
                 .andExpect(jsonPath("$.data.run.status").value("FAILED"))
-                .andExpect(jsonPath("$.data.run.lastError").value("객실료 요금 없음"))
+                .andExpect(jsonPath("$.data.run.lastError").value("열린 폴리오 없음"))
                 .andExpect(jsonPath("$.data.canRun").value(true));
 
-        jdbcTemplate.update("""
-                INSERT INTO reservation_night (reservation_id, stay_date, room_amount) VALUES (?, '2026-12-04', 100000)
-                """, staying);
+        jdbcTemplate.update("UPDATE folio SET status = 'OPEN', closed_at = NULL WHERE reservation_id = ?", staying);
         run("2026-12-04", noShow).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.id").value(runId))
                 .andExpect(jsonPath("$.data.attemptCount").value(2))
-                .andExpect(jsonPath("$.data.lastError").value("객실료 요금 없음"));
+                .andExpect(jsonPath("$.data.lastError").value("열린 폴리오 없음"));
         assertThat(roomCharges(staying)).isEqualTo(1);
     }
 

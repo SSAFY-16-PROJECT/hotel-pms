@@ -18,6 +18,7 @@ import com.ssafy.hotelpms.operations.nightaudit.domain.NightAuditStatus;
 import com.ssafy.hotelpms.operations.nightaudit.domain.NightAuditTrigger;
 import com.ssafy.hotelpms.operations.nightaudit.dto.NightAuditRunResponse;
 import com.ssafy.hotelpms.operations.nightaudit.dto.NightAuditStatusResponse.Cleaning;
+import com.ssafy.hotelpms.operations.nightaudit.dto.NightAuditStatusResponse.MissingRate;
 import com.ssafy.hotelpms.operations.nightaudit.dto.PrecheckChangedDetail;
 import com.ssafy.hotelpms.operations.nightaudit.dto.RunNightAuditRequest;
 import com.ssafy.hotelpms.operations.nightaudit.repository.NightAuditRunRepository;
@@ -110,11 +111,13 @@ public class NightAuditRunService {
                 .map(ReservationView::reservationId)
                 .collect(Collectors.toSet());
         List<Cleaning> cleanings = nightAuditCheckService.cleaningsInProgress(businessDate);
-        if (!closing.departures().isEmpty() || !cleanings.isEmpty() || !arrivalIds.equals(noShowReservationIds)) {
+        List<MissingRate> missingRates = nightAuditCheckService.missingRatesOf(closing);
+        if (!closing.departures().isEmpty() || !cleanings.isEmpty() || !missingRates.isEmpty()
+                || !arrivalIds.equals(noShowReservationIds)) {
             throw new CustomException(OperationsErrorCode.NA_PRECHECK_CHANGED,
                     OperationsErrorCode.NA_PRECHECK_CHANGED.getMessage(),
                     new PrecheckChangedDetail(nightAuditCheckService.departuresOf(closing),
-                            nightAuditCheckService.arrivalsOf(closing), cleanings));
+                            nightAuditCheckService.arrivalsOf(closing), cleanings, missingRates));
         }
         return closing;
     }
