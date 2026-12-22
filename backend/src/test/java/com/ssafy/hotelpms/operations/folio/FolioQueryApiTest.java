@@ -14,6 +14,8 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -130,6 +132,22 @@ class FolioQueryApiTest {
                 .andExpect(jsonPath("$.data.unpostedNights.length()").value(0))
                 .andExpect(jsonPath("$.data.amountDue").value(210000))
                 .andExpect(jsonPath("$.data.preauthAmount").value(nullValue()));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"CANCELLED", "NO_SHOW"})
+    @DisplayName("취소, 노쇼 예약은 미전기 박과 받을 금액이 없다")
+    void findFolio_notStayed_hasNoAmountDue(String reservationStatus) throws Exception {
+        data.insertFolio(reservationId, "CLOSED");
+        doReturn(List.of(FolioTestData.view(reservationId, reservationStatus, "2026-12-04", "2026-12-05")))
+                .when(salesContract).findReservations(List.of(reservationId));
+        doReturn(List.of(night("2026-12-04"))).when(salesContract).findNightRates(reservationId);
+
+        mockMvc.perform(get("/api/reservations/{id}/folio", reservationId).session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.balance").value(0))
+                .andExpect(jsonPath("$.data.unpostedNights.length()").value(0))
+                .andExpect(jsonPath("$.data.amountDue").value(0));
     }
 
     @Test
