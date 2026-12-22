@@ -8,6 +8,7 @@ import com.ssafy.hotelpms.contract.query.RoomTypeQueryContract.RoomTypeItem;
 import com.ssafy.hotelpms.contract.reservation.NightRateContract;
 import com.ssafy.hotelpms.contract.reservation.NightRateContract.NightRate;
 import com.ssafy.hotelpms.contract.reservation.ReservationQueryContract;
+import com.ssafy.hotelpms.contract.reservation.ReservationQueryContract.NoShowPreview;
 import com.ssafy.hotelpms.contract.reservation.ReservationQueryContract.ReservationView;
 import com.ssafy.hotelpms.operations.assignment.repository.RoomAssignmentRepository;
 import com.ssafy.hotelpms.operations.assignment.repository.RoomAssignmentRepository.LastRoom;
@@ -80,7 +81,7 @@ public class NightAuditCheckService {
                 isRunning, runOf(run, isRunning), departuresOf(closing), arrivals,
                 new Passed((int) arrivals.stream().filter(arrival -> arrival.roomNo() == null).count(),
                         countMissingRates(closing)),
-                List.of(), planOf(closing), blockReason == null, blockReason);
+                List.of(), planOf(closing, arrivals), blockReason == null, blockReason);
     }
 
     ClosingReservations findReservations(LocalDate businessDate) {
@@ -109,9 +110,14 @@ public class NightAuditCheckService {
         Map<Long, String> typeCodes = roomTypeQueryContract.findRoomTypes().stream()
                 .collect(Collectors.toMap(RoomTypeItem::id, RoomTypeItem::code));
         return arrivals.stream()
-                .map(reservation -> new Arrival(reservation.reservationId(), reservation.reservationNo(),
-                        guestNames.get(reservation.guestId()), typeCodes.get(reservation.roomTypeId()),
-                        roomNos.get(reservation.reservationId()), reservation.eta(), null, null))
+                .map(reservation -> {
+                    NoShowPreview preview = reservationQueryContract.previewNoShow(reservation.reservationId(),
+                            closing.businessDate());
+                    return new Arrival(reservation.reservationId(), reservation.reservationNo(),
+                            guestNames.get(reservation.guestId()), typeCodes.get(reservation.roomTypeId()),
+                            roomNos.get(reservation.reservationId()), reservation.eta(),
+                            preview.penaltyAmount(), preview.refundAmount());
+                })
                 .toList();
     }
 
@@ -145,12 +151,13 @@ public class NightAuditCheckService {
                 .count();
     }
 
-    private Plan planOf(ClosingReservations closing) {
+    private Plan planOf(ClosingReservations closing, List<Arrival> arrivals) {
         int roomCharges = closing.staying().size();
         int available = countAvailableRooms(closing.businessDate());
         BigDecimal occupancy = available <= 0 ? BigDecimal.ZERO
                 : BigDecimal.valueOf(roomCharges).divide(BigDecimal.valueOf(available), 4, RoundingMode.HALF_UP);
-        return new Plan(closing.arrivals().size(), null, roomCharges, closing.stayingOver().size(), 0,
+        long penaltyTotal = arrivals.stream().mapToLong(Arrival::noShowPenalty).sum();
+        return new Plan(arrivals.size(), penaltyTotal, roomCharges, closing.stayingOver().size(), 0,
                 proposalExpiryService.countForNightAudit(closing.businessDate()), occupancy);
     }
 

@@ -1,5 +1,6 @@
 package com.ssafy.hotelpms.operations.nightaudit;
 
+import static com.ssafy.hotelpms.operations.nightaudit.NightAuditTestData.NIGHT_AMOUNT;
 import static com.ssafy.hotelpms.operations.nightaudit.NightAuditTestData.STD;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasSize;
@@ -87,6 +88,7 @@ class NightAuditStatusApiTest {
     void status_arrivals() throws Exception {
         long assigned = data.arrival("이서준", "2026-12-06");
         data.assign(assigned, data.room("7101", STD), "2026-12-04", "2026-12-06");
+        data.folioItem(assigned, "PAYMENT", "PREPAID", -2 * NIGHT_AMOUNT, "CARD", null);
         long unassigned = data.arrival("박도착", "2026-12-05");
         data.reservation("내일 도착", "CONFIRMED", "2026-12-05", "2026-12-06");
 
@@ -96,6 +98,12 @@ class NightAuditStatusApiTest {
                 .andExpect(jsonPath("$.data.arrivals[?(@.reservationId == %d)].eta", assigned).value("20:00"))
                 .andExpect(jsonPath("$.data.arrivals[?(@.reservationId == %d)].roomNo", unassigned)
                         .value(contains(nullValue())))
+                .andExpect(jsonPath("$.data.arrivals[?(@.reservationId == %d)].noShowPenalty", assigned)
+                        .value((int) NIGHT_AMOUNT))
+                .andExpect(jsonPath("$.data.arrivals[?(@.reservationId == %d)].noShowRefund", assigned)
+                        .value((int) NIGHT_AMOUNT))
+                .andExpect(jsonPath("$.data.arrivals[?(@.reservationId == %d)].noShowPenalty", unassigned).value(0))
+                .andExpect(jsonPath("$.data.plan.noShowPenaltyTotal").value(NIGHT_AMOUNT))
                 .andExpect(jsonPath("$.data.passed.unassignedArrivals").value(1))
                 .andExpect(jsonPath("$.data.plan.noShowCount").value(2))
                 .andExpect(jsonPath("$.data.canRun").value(true));

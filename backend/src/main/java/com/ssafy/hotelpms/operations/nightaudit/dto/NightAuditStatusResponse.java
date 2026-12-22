@@ -44,8 +44,8 @@ public record NightAuditStatusResponse(
             String roomTypeCode,
             String roomNo,
             @JsonFormat(pattern = "HH:mm") LocalTime eta,
-            Long noShowPenalty,
-            Long noShowRefund) {
+            long noShowPenalty,
+            long noShowRefund) {
     }
 
     public record Passed(int unassignedArrivals, int missingRoomCharges) {
@@ -56,7 +56,7 @@ public record NightAuditStatusResponse(
 
     public record Plan(
             int noShowCount,
-            Long noShowPenaltyTotal,
+            long noShowPenaltyTotal,
             int roomChargeCount,
             int stayoverTaskCount,
             int overbookingExpireCount,

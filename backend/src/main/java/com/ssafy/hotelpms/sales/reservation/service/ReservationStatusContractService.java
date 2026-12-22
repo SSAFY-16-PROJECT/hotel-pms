@@ -1,6 +1,7 @@
 package com.ssafy.hotelpms.sales.reservation.service;
 
 import com.ssafy.hotelpms.common.audit.domain.AuditAction;
+import com.ssafy.hotelpms.common.exception.CommonErrorCode;
 import com.ssafy.hotelpms.common.exception.CustomException;
 import com.ssafy.hotelpms.contract.folio.FolioContract;
 import com.ssafy.hotelpms.contract.folio.FolioContract.FolioSummary;
@@ -8,6 +9,7 @@ import com.ssafy.hotelpms.contract.folio.FolioContract.SettleCommand;
 import com.ssafy.hotelpms.contract.reservation.ReservationEventContract;
 import com.ssafy.hotelpms.contract.reservation.ReservationEventContract.EventType;
 import com.ssafy.hotelpms.contract.reservation.ReservationEventContract.ReservationEvent;
+import com.ssafy.hotelpms.contract.reservation.ReservationQueryContract.NoShowPreview;
 import com.ssafy.hotelpms.contract.reservation.ReservationStatusContract.CheckInCommand;
 import com.ssafy.hotelpms.contract.reservation.ReservationStatusContract.CheckOutCommand;
 import com.ssafy.hotelpms.contract.reservation.ReservationStatusContract.NoShowCommand;
@@ -20,6 +22,7 @@ import com.ssafy.hotelpms.sales.reservation.domain.Reservation;
 import com.ssafy.hotelpms.sales.reservation.domain.ReservationNight;
 import com.ssafy.hotelpms.sales.reservation.domain.ReservationStatus;
 import com.ssafy.hotelpms.sales.reservation.repository.ReservationNightRepository;
+import com.ssafy.hotelpms.sales.reservation.repository.ReservationRepository;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.LinkedHashMap;
@@ -36,6 +39,7 @@ public class ReservationStatusContractService {
     private static final String NO_SHOW_FEE = "NO_SHOW_FEE";
 
     private final ReservationContractSupport support;
+    private final ReservationRepository reservationRepository;
     private final ReservationNightRepository reservationNightRepository;
     private final FolioContract folioContract;
     private final ReservationEventContract reservationEventContract;
@@ -83,12 +87,8 @@ public class ReservationStatusContractService {
                 reservation.getRoomTypeId(), reservation.getCheckInDate(), reservation.getCheckOutDate(),
                 command.businessDate(), command.actorId()));
 
-        FolioSummary folio = folioContract.findFolioSummary(reservation.getId())
-                .orElseThrow(() -> new IllegalStateException("폴리오가 없습니다: reservationId=" + reservation.getId()));
-        long firstNight = reservationNightRepository.findByIdReservationIdOrderByIdStayDate(reservation.getId())
-                .stream().findFirst().map(ReservationNight::getRoomAmount).orElse(0L);
-        CancelSettlement settlement = CancelSettlement.of(reservation.getCancelPolicy(), true, false,
-                -folio.balance(), firstNight);
+        FolioSummary folio = folioOf(reservation);
+        CancelSettlement settlement = noShowSettlement(reservation, folio);
         folioContract.settleAndClose(new SettleCommand(reservation.getId(), NO_SHOW_FEE,
                 settlement.penaltyAmount(), settlement.refundAmount(), folio.prepaidMethod(),
                 command.businessDate(), command.actorId()));
@@ -100,6 +100,26 @@ public class ReservationStatusContractService {
         support.audit(command.actorId(), AuditAction.STATUS_CHANGE, reservation.getId(),
                 Map.of("status", ReservationStatus.CONFIRMED.name()), after, null);
         return new NoShowResult(summary, settlement.penaltyAmount(), settlement.refundAmount());
+    }
+
+    @Transactional(readOnly = true)
+    public NoShowPreview previewNoShow(long reservationId, LocalDate businessDate) {
+        Reservation reservation = reservationRepository.findById(reservationId)
+                .orElseThrow(() -> new CustomException(CommonErrorCode.NOT_FOUND));
+        checkDate(reservation.getCheckInDate(), businessDate);
+        CancelSettlement settlement = noShowSettlement(reservation, folioOf(reservation));
+        return new NoShowPreview(reservationId, settlement.penaltyAmount(), settlement.refundAmount());
+    }
+
+    private FolioSummary folioOf(Reservation reservation) {
+        return folioContract.findFolioSummary(reservation.getId())
+                .orElseThrow(() -> new IllegalStateException("폴리오가 없습니다: reservationId=" + reservation.getId()));
+    }
+
+    private CancelSettlement noShowSettlement(Reservation reservation, FolioSummary folio) {
+        long firstNight = reservationNightRepository.findByIdReservationIdOrderByIdStayDate(reservation.getId())
+                .stream().findFirst().map(ReservationNight::getRoomAmount).orElse(0L);
+        return CancelSettlement.of(reservation.getCancelPolicy(), true, false, -folio.balance(), firstNight);
     }
 
     private static void checkDate(LocalDate date, LocalDate businessDate) {

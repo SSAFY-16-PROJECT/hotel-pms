@@ -123,6 +123,11 @@ public class SalesContractService implements
     }
 
     @Override
+    public NoShowPreview previewNoShow(long reservationId, LocalDate businessDate) {
+        return statusService.previewNoShow(reservationId, businessDate);
+    }
+
+    @Override
     public List<NightRate> findNightRates(long reservationId) {
         return queryService.findNightRates(reservationId);
     }
