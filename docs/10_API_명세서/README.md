@@ -146,7 +146,7 @@
 | ID | 이름 | 메서드와 경로 | 화면 | 담당 | 상태 |
 | --- | --- | --- | --- | --- | --- |
 | [CH-21](3_채널.md#ch-21-예약-통보-받기-reservation_notif) | 예약 통보 받기 (RESERVATION_NOTIF) | `POST /api/ota/reservation-notifs` | SET-01 | 정기주 | 구현됨 |
-| [CH-22](3_채널.md#ch-22-재고요금-보내기-ari_update) | 재고·요금 보내기 (ARI_UPDATE) | `POST /api/channel/ari-updates` (모의 OTA) | 서버끼리 | 정기주 | 계획 |
+| [CH-22](3_채널.md#ch-22-재고요금-보내기-ari_update) | 재고·요금 보내기 (ARI_UPDATE) | `POST /api/channel/ari-updates` (모의 OTA) | 서버끼리 | 정기주 | 구현됨 |
 | [CH-23](3_채널.md#ch-23-상품-정보-보내기-content_upsert) | 상품 정보 보내기 (CONTENT_UPSERT) | `POST /api/channel/content-upserts` (모의 OTA) | 서버끼리 | 정기주 | 2차 |
 
 **4.1 프론트 목록**
@@ -317,9 +317,10 @@
 | [OT-13](6_모의OTA.md#ot-13-같은-메시지-다시-보내기) | 같은 메시지 다시 보내기 | `POST /api/console/messages/{messageId}/resend` | OTA-04 | 정기주 | 구현됨 |
 | [OT-14](6_모의OTA.md#ot-14-잡아-둔-메시지-보내기) | 잡아 둔 메시지 보내기 | `POST /api/console/messages/{messageId}/release` | OTA-04 | 정기주 | 2차 |
 | [OT-15](6_모의OTA.md#ot-15-동시-예약) | 동시 예약 | `POST /api/console/concurrent-bookings` | OTA-04 | 정기주 | 구현됨 |
-| [OT-16](6_모의OTA.md#ot-16-받은-재고요금-로그) | 받은 재고·요금 로그 | `GET /api/console/ari-log` | OTA-04 | 정기주 | 계획 |
+| [OT-16](6_모의OTA.md#ot-16-받은-재고요금-로그) | 받은 재고·요금 로그 | `GET /api/console/ari-log` | OTA-04 | 정기주 | 2차 |
 | [OT-17](6_모의OTA.md#ot-17-상품-목록) | 상품 목록 | `GET /api/console/products` | OTA-04 | 정기주 | 구현됨 |
 | [OT-18](6_모의OTA.md#ot-18-강제-활성) | 강제 활성 | `POST /api/console/products/{productCode}/force-activate` | OTA-04 | 정기주 | 2차 |
+| [OT-19](6_모의OTA.md#ot-19-상품별-남은-방) | 상품별 남은 방 | `GET /api/console/ari` | OTA-04 | 정기주 | 구현됨 |
 
 ---
 
@@ -386,7 +387,7 @@
 | OTA-01 | StayLink — 숙소 검색·예약 | OT-01, OT-02 |
 | OTA-02 | StayLink — 예약 완료 | OT-03 |
 | OTA-03 | StayLink — 예약 내역 | OT-04 |
-| OTA-04 | StayLink — 데모 콘솔 | OT-09, OT-10, OT-11, OT-12, OT-13, OT-14, OT-15, OT-16, OT-17, OT-18 |
+| OTA-04 | StayLink — 데모 콘솔 | OT-09, OT-10, OT-11, OT-12, OT-13, OT-14, OT-15, OT-16, OT-17, OT-18, OT-19 |
 | OTA-P01 | StayLink — 예약 변경 | OT-03, OT-05, OT-06 |
 | OTA-P02 | StayLink — 예약 취소 | OT-03, OT-07, OT-08 |
 
