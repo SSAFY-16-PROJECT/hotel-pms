@@ -65,7 +65,7 @@ function openFolio() {
   >
     <Column header="호실" class="col-room">
       <template #body="{ data }">
-        <div class="cell-main tabular-nums">{{ data.roomNo ?? EMPTY }}</div>
+        <div class="room-no tabular-nums">{{ data.roomNo ?? EMPTY }}</div>
         <div class="cell-sub">{{ data.roomTypeCode }}</div>
       </template>
     </Column>
@@ -75,7 +75,7 @@ function openFolio() {
         <div class="cell-sub tabular-nums">{{ data.reservationNo }}</div>
       </template>
     </Column>
-    <Column header="기간">
+    <Column header="기간" class="col-period">
       <template #body="{ data }">
         <DateRangeText :from="data.checkInDate" :to="data.checkOutDate" />
       </template>
@@ -135,38 +135,53 @@ function openFolio() {
 }
 
 .inhouse-table :deep(tbody tr) {
-  height: 42px;
+  height: 50px;
   cursor: pointer;
 }
 
 .inhouse-table :deep(.col-room) {
-  width: 90px;
+  width: 84px;
 }
 
 .inhouse-table :deep(.col-guest) {
   width: 200px;
 }
 
+.inhouse-table :deep(.col-period) {
+  width: 220px;
+}
+
 .inhouse-table :deep(.col-nights) {
-  width: 90px;
+  width: 70px;
   text-align: right;
 }
 
 .inhouse-table :deep(.col-money) {
-  width: 150px;
+  width: 130px;
   text-align: right;
 }
 
-.inhouse-table :deep(.col-status) {
-  width: 180px;
+.inhouse-table :deep(tr > .col-status.col-status) {
+  padding-left: 32px;
 }
 
 .inhouse-table :deep(.col-action) {
-  width: 64px;
+  width: 56px;
   text-align: right;
 }
 
+.room-no {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--p-pms-strong);
+}
+
 .cell-main {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 500;
   color: var(--p-pms-strong);
 }
 
@@ -184,5 +199,10 @@ function openFolio() {
 .menu-reason {
   font-size: 11px;
   color: var(--p-pms-muted);
+}
+
+.inhouse-table :deep(th.col-money .p-datatable-column-header-content),
+.inhouse-table :deep(th.col-nights .p-datatable-column-header-content) {
+  justify-content: flex-end;
 }
 </style>
