@@ -14,12 +14,13 @@ public record AiProperties(
         Duration lightTimeout,
         Models models,
         String reasoningEffort,
+        String assistantReasoningEffort,
         Duration assistantTimeout,
         Duration proposalTtl) {
 
     private static final Pattern GPT_VERSION = Pattern.compile("^gpt-(\\d+)");
 
-    public record Models(String light, String assistant) {
+    public record Models(String light, String assistant, String assistantFallback) {
     }
 
     public static boolean isReasoningModel(String model) {

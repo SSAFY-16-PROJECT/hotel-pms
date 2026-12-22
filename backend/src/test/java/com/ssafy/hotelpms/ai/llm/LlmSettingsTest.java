@@ -37,7 +37,9 @@ class LlmSettingsTest {
         assertThat(properties.lightTimeout()).isEqualTo(Duration.ofSeconds(12));
         assertThat(properties.models().light()).isEqualTo("gpt-6.1-sol");
         assertThat(properties.models().assistant()).isEqualTo("gpt-6.1-sol");
+        assertThat(properties.models().assistantFallback()).isEqualTo("gpt-6.1-sol");
         assertThat(properties.reasoningEffort()).isEqualTo("low");
+        assertThat(properties.assistantReasoningEffort()).isEqualTo("low");
         assertThat(properties.assistantTimeout()).isEqualTo(Duration.ofSeconds(30));
         assertThat(properties.proposalTtl()).isEqualTo(Duration.ofHours(2));
     }
