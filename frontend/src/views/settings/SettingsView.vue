@@ -1,6 +1,5 @@
 <script setup>
 import { useRoute } from 'vue-router'
-import PageHeader from '@/common/components/PageHeader.vue'
 
 const TABS = [
   { label: '호텔', to: '/settings/hotel' },
@@ -11,7 +10,9 @@ const route = useRoute()
 </script>
 
 <template>
-  <PageHeader title="설정" />
+  <header class="settings-header">
+    <h1 class="settings-title">설정</h1>
+  </header>
   <nav class="settings-tabs">
     <RouterLink
       v-for="tab in TABS"
@@ -26,18 +27,33 @@ const route = useRoute()
 </template>
 
 <style scoped>
+.settings-header {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+}
+
+.settings-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--p-pms-strong);
+}
+
 .settings-tabs {
   display: flex;
   gap: 4px;
-  margin-bottom: 20px;
-  border-bottom: 1px solid var(--p-pms-line-section);
+  margin: 14px 0 20px;
+  border-bottom: 1px solid var(--p-pms-line-head);
 }
 
 .settings-tab {
-  padding: 8px 12px;
+  height: 36px;
+  padding: 0 14px;
   margin-bottom: -1px;
   border-bottom: 2px solid transparent;
   font-size: 14px;
+  line-height: 36px;
   color: var(--p-pms-muted);
   text-decoration: none;
 }
