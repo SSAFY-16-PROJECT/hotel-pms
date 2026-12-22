@@ -1,10 +1,4 @@
-import {
-  formatMoney,
-  formatMonthDay,
-  formatPercent,
-  formatShortDate,
-  formatTime,
-} from '@/common/format'
+import { formatMoney, formatPercent, formatShortDate, formatTime } from '@/common/format'
 import { isNextDayArrival } from '@/views/frontdesk/frontdeskFormat'
 
 const RECONCILE_LABELS = { SOLD_COUNT: '판매 수', OUT_OF_ORDER_COUNT: '고장 수' }
@@ -46,9 +40,6 @@ export function blockedText(status, isEveryNoShowConfirmed) {
   }
   if (status.blockReason === 'ALREADY_DONE') {
     return '이미 마감한 영업일입니다'
-  }
-  if (status.blockReason === 'BUSINESS_DATE_AHEAD') {
-    return `${formatMonthDay(status.businessDate)}부터 실행 가능`
   }
   if (status.blockReason === 'DEPARTURES_REMAIN') {
     const [first] = status.departures

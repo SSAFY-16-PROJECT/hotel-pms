@@ -57,8 +57,8 @@ async function run() {
     <p class="run-warning">마감하면 되돌릴 수 없습니다.</p>
     <Message v-if="needsConfirm" severity="warn" :closable="false" class="run-early">
       <p v-if="status.closingEarly">
-        아직 {{ formatMonthDay(status.businessDate) }}입니다. 지금 마감하면 오늘 늦게 오는 손님과
-        당일 예약을 받을 수 없습니다.
+        실제 날짜는 아직 {{ formatMonthDay(status.now) }}입니다. 지금 마감하면 영업일
+        {{ formatMonthDay(status.businessDate) }}에 도착하는 손님과 당일 예약을 더 받을 수 없습니다.
       </p>
       <template v-if="waiting.length > 0">
         <p>도착 예정 시각이 지나지 않은 예약이 노쇼로 처리됩니다.</p>
