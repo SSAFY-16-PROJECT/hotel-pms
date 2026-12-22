@@ -20,10 +20,7 @@ const MENU = [
   },
   {
     group: '판매',
-    items: [
-      { label: '요금·재고', to: '/inventory', match: ['/inventory', '/products'] },
-      { label: '채널', to: '/channel', badge: 'channel' },
-    ],
+    items: [{ label: '요금·재고', to: '/inventory', match: ['/inventory', '/products'] }],
   },
   {
     group: '제안·비서',
