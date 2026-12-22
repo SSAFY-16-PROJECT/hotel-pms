@@ -147,7 +147,7 @@ class NightAuditStatusApiTest {
     }
 
     @Test
-    @DisplayName("점검: 마감 때 하는 일. 새 영업일 퇴실은 연박 정비에서 빠지고, 예상 점유율은 고장 호실을 뺌")
+    @DisplayName("점검: 마감 때 하는 일. 요금 없는 박이 있으면 실행 불가. 새 영업일 퇴실은 연박 정비에서 빠지고, 예상 점유율은 고장 호실을 뺌")
     void status_plan() throws Exception {
         data.inHouse("연박", data.room("7101", STD), "2026-12-03", "2026-12-06");
         long noRate = data.inHouse("내일 퇴실", data.room("7102", STD), "2026-12-03", "2026-12-05");
@@ -164,7 +164,13 @@ class NightAuditStatusApiTest {
                 .andExpect(jsonPath("$.data.plan.stayoverTaskCount").value(1))
                 .andExpect(jsonPath("$.data.plan.proposalExpireCount").value(1))
                 .andExpect(jsonPath("$.data.plan.expectedOccupancy").value(0.5))
-                .andExpect(jsonPath("$.data.passed.missingRoomCharges").value(1));
+                .andExpect(jsonPath("$.data.passed.missingRoomCharges").value(1))
+                .andExpect(jsonPath("$.data.missingRates", hasSize(1)))
+                .andExpect(jsonPath("$.data.missingRates[0].reservationId").value(noRate))
+                .andExpect(jsonPath("$.data.missingRates[0].guestName").value("내일 퇴실"))
+                .andExpect(jsonPath("$.data.missingRates[0].roomNo").value("7102"))
+                .andExpect(jsonPath("$.data.canRun").value(false))
+                .andExpect(jsonPath("$.data.blockReason").value("ROOM_RATE_MISSING"));
     }
 
     @Test

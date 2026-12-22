@@ -20,6 +20,7 @@ public record NightAuditStatusResponse(
         List<Departure> departures,
         List<Arrival> arrivals,
         List<Cleaning> cleanings,
+        List<MissingRate> missingRates,
         Passed passed,
         List<ResolvedOverbooking> resolvedOverbookings,
         Plan plan,
@@ -30,6 +31,7 @@ public record NightAuditStatusResponse(
         BUSINESS_DATE_AHEAD,
         DEPARTURES_REMAIN,
         CLEANING_IN_PROGRESS,
+        ROOM_RATE_MISSING,
         RUNNING,
         ALREADY_DONE
     }
@@ -54,6 +56,9 @@ public record NightAuditStatusResponse(
     }
 
     public record Cleaning(long taskId, String roomNo, String assigneeName) {
+    }
+
+    public record MissingRate(long reservationId, String reservationNo, String guestName, String roomNo) {
     }
 
     public record Passed(int unassignedArrivals, int missingRoomCharges) {

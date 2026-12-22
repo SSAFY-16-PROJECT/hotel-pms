@@ -32,6 +32,7 @@ import com.ssafy.hotelpms.operations.nightaudit.dto.NightAuditStatusResponse.Arr
 import com.ssafy.hotelpms.operations.nightaudit.dto.NightAuditStatusResponse.BlockReason;
 import com.ssafy.hotelpms.operations.nightaudit.dto.NightAuditStatusResponse.Cleaning;
 import com.ssafy.hotelpms.operations.nightaudit.dto.NightAuditStatusResponse.Departure;
+import com.ssafy.hotelpms.operations.nightaudit.dto.NightAuditStatusResponse.MissingRate;
 import com.ssafy.hotelpms.operations.nightaudit.dto.NightAuditStatusResponse.Passed;
 import com.ssafy.hotelpms.operations.nightaudit.dto.NightAuditStatusResponse.Plan;
 import com.ssafy.hotelpms.operations.nightaudit.dto.NightAuditStatusResponse.Run;
@@ -83,14 +84,16 @@ public class NightAuditCheckService {
         ClosingReservations closing = findReservations(businessDate);
         List<Arrival> arrivals = arrivalsOf(closing);
         List<Cleaning> cleanings = cleaningsInProgress(businessDate);
+        List<MissingRate> missingRates = missingRatesOf(closing);
         BlockReason blockReason = blockReason(run, isRunning, isAheadOfToday(businessDate), closing,
-                cleanings);
+                cleanings, missingRates);
         return new NightAuditStatusResponse(businessDate, businessDate.plusDays(1), now, setting.nightAuditTime(),
                 !isRunning && FrontDeskSummaryService.isBusinessDateBehind(businessDate, setting.nightAuditTime(),
                         now),
-                businessDate.equals(now.toLocalDate()), isRunning, runOf(run, isRunning), departuresOf(closing), arrivals, cleanings,
+                businessDate.equals(now.toLocalDate()), isRunning, runOf(run, isRunning), departuresOf(closing),
+                arrivals, cleanings, missingRates,
                 new Passed((int) arrivals.stream().filter(arrival -> arrival.roomNo() == null).count(),
-                        countMissingRates(closing)),
+                        missingRates.size()),
                 List.of(), planOf(closing, arrivals), blockReason == null, blockReason);
     }
 
@@ -151,6 +154,23 @@ public class NightAuditCheckService {
                 .toList();
     }
 
+    List<MissingRate> missingRatesOf(ClosingReservations closing) {
+        if (closing.staying().isEmpty()) {
+            return List.of();
+        }
+        Map<Long, List<NightRate>> rates = nightRateContract.findNightRates(idsOf(closing.staying()));
+        List<ReservationView> missing = closing.staying().stream()
+                .filter(reservation -> rates.getOrDefault(reservation.reservationId(), List.of()).stream()
+                        .noneMatch(night -> night.stayDate().equals(closing.businessDate())))
+                .toList();
+        Map<Long, String> guestNames = guestNames(missing);
+        Map<Long, String> roomNos = roomNos(missing);
+        return missing.stream()
+                .map(reservation -> new MissingRate(reservation.reservationId(), reservation.reservationNo(),
+                        guestNames.get(reservation.guestId()), roomNos.get(reservation.reservationId())))
+                .toList();
+    }
+
     private static Run runOf(NightAuditRun run, boolean isRunning) {
         if (run == null) {
             return null;
@@ -161,7 +181,7 @@ public class NightAuditCheckService {
     }
 
     private static BlockReason blockReason(NightAuditRun run, boolean isRunning, boolean isAheadOfToday,
-            ClosingReservations closing, List<Cleaning> cleanings) {
+            ClosingReservations closing, List<Cleaning> cleanings, List<MissingRate> missingRates) {
         if (isRunning) {
             return BlockReason.RUNNING;
         }
@@ -174,18 +194,10 @@ public class NightAuditCheckService {
         if (!closing.departures().isEmpty()) {
             return BlockReason.DEPARTURES_REMAIN;
         }
-        return cleanings.isEmpty() ? null : BlockReason.CLEANING_IN_PROGRESS;
-    }
-
-    private int countMissingRates(ClosingReservations closing) {
-        if (closing.staying().isEmpty()) {
-            return 0;
+        if (!cleanings.isEmpty()) {
+            return BlockReason.CLEANING_IN_PROGRESS;
         }
-        Map<Long, List<NightRate>> rates = nightRateContract.findNightRates(idsOf(closing.staying()));
-        return (int) closing.staying().stream()
-                .filter(reservation -> rates.getOrDefault(reservation.reservationId(), List.of()).stream()
-                        .noneMatch(night -> night.stayDate().equals(closing.businessDate())))
-                .count();
+        return missingRates.isEmpty() ? null : BlockReason.ROOM_RATE_MISSING;
     }
 
     private Plan planOf(ClosingReservations closing, List<Arrival> arrivals) {
