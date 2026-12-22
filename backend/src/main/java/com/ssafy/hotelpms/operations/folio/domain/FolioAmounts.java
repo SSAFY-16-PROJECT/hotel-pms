@@ -1,6 +1,5 @@
 package com.ssafy.hotelpms.operations.folio.domain;
 
-// 화면 금액: 원장 잔액 + 미전기 객실료(OP-15, OP-04·05 공용)
 public record FolioAmounts(
         long balance,
         long unpostedAmount,

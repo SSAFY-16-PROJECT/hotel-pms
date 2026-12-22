@@ -8,7 +8,6 @@ import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.util.List;
 
-// OP-05 응답
 public record ReservationStayResponse(
         LocalDate businessDate,
         StayReservation reservation,

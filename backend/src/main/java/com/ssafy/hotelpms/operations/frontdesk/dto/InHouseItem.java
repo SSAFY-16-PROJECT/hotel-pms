@@ -2,7 +2,6 @@ package com.ssafy.hotelpms.operations.frontdesk.dto;
 
 import java.time.LocalDate;
 
-// OP-04 행
 public record InHouseItem(
         long reservationId,
         String reservationNo,

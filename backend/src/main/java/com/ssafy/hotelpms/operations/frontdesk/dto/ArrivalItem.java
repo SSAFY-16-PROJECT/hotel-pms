@@ -5,7 +5,6 @@ import com.ssafy.hotelpms.operations.housekeeping.dto.HousekeepingProgress;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 
-// OP-02 행
 public record ArrivalItem(
         long reservationId,
         String reservationNo,

@@ -4,7 +4,6 @@ import com.ssafy.hotelpms.operations.frontdesk.domain.IdentityCheck;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 
-// OP-08 요청. phone은 고칠 때만, nameFix는 SAME, actualGuest는 OTHER일 때
 public record CheckInRequest(
         @NotNull Integer version,
         Boolean idChecked,

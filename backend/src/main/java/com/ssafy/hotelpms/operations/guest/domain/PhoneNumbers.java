@@ -1,6 +1,5 @@
 package com.ssafy.hotelpms.operations.guest.domain;
 
-// 전화번호 정규화 단일 지점(BR-20)
 public final class PhoneNumbers {
 
     private static final String KOREA_PREFIX = "+82";

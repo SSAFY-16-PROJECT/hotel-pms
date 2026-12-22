@@ -28,7 +28,6 @@ public class GuestContractService implements GuestContract {
 
     private final GuestRepository guestRepository;
 
-    // 예약 저장 트랜잭션 안에서 호출(D-20)
     @Override
     @Transactional
     public long findOrCreate(GuestInput input) {

@@ -65,7 +65,6 @@ public class FolioItem {
         return create(folioId, FolioItemCode.ROOM, amount, null, businessDate, businessDate, null, null, createdBy);
     }
 
-    // 예약 선결제: 받은 금액을 음수로 저장(FR-B7-05)
     public static FolioItem prepaid(long folioId, long amount, PaymentMethod method, LocalDate businessDate,
             long createdBy) {
         requirePositive(amount);
@@ -81,7 +80,6 @@ public class FolioItem {
         return create(folioId, code, amount, null, null, businessDate, null, null, createdBy);
     }
 
-    // 부대 매출: INCIDENTAL 코드만(FR-B7-02)
     public static FolioItem incidental(long folioId, FolioItemCode code, long amount, String description,
             LocalDate businessDate, long createdBy) {
         if (code.getItemType() != FolioItemType.INCIDENTAL) {
@@ -91,7 +89,6 @@ public class FolioItem {
         return create(folioId, code, amount, null, null, businessDate, null, description, createdBy);
     }
 
-    // 보상·할인: 원 항목 없는 음수 조정(D-46)
     public static FolioItem compensation(long folioId, long amount, String description, LocalDate businessDate,
             long createdBy) {
         requirePositive(amount);
@@ -99,7 +96,6 @@ public class FolioItem {
                 createdBy);
     }
 
-    // 직접 받은 결제: 음수로 저장(FR-B7-04)
     public static FolioItem payment(long folioId, long amount, PaymentMethod method, String description,
             LocalDate businessDate, long createdBy) {
         requirePositive(amount);
@@ -107,14 +103,12 @@ public class FolioItem {
                 createdBy);
     }
 
-    // 되돌리기 조정: 원 항목의 반대 부호 전액, 부분 조정 없음(D-46)
     public static FolioItem reversal(long folioId, FolioItem original, String description, LocalDate businessDate,
             long createdBy) {
         return create(folioId, FolioItemCode.ADJUSTMENT, -original.amount, null, null, businessDate, original.id,
                 description, createdBy);
     }
 
-    // 환불: refItemId는 원 결제 항목, 없으면 null
     public static FolioItem refund(long folioId, long amount, PaymentMethod method, Long refItemId,
             String description, LocalDate businessDate, long createdBy) {
         requirePositive(amount);
@@ -143,7 +137,6 @@ public class FolioItem {
         return item;
     }
 
-    // 0 이하 금액: 호출 쪽 계산 오류
     private static void requirePositive(long amount) {
         if (amount <= 0) {
             throw new IllegalArgumentException("금액은 0보다 커야 합니다: " + amount);

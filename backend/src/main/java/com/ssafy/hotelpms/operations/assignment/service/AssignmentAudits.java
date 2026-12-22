@@ -9,7 +9,6 @@ import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-// 배정 감사 로그 모양 한 곳: reservationId로 예약 변경 이력 검색(SA-21)
 final class AssignmentAudits {
 
     private static final String AUDIT_TARGET = "ROOM_ASSIGNMENT";

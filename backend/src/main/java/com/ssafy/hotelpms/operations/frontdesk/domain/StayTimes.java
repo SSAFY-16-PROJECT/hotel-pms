@@ -6,7 +6,6 @@ import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 
-// 투숙 날짜·시각 계산 단일 지점(BR-16, D-29)
 public final class StayTimes {
 
     public static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
@@ -20,7 +19,6 @@ public final class StayTimes {
         return OffsetDateTime.now(SEOUL);
     }
 
-    // ETA가 06:00 전이면 다음 날 새벽
     public static OffsetDateTime arrivalAt(LocalDate checkInDate, LocalTime eta) {
         if (eta == null) {
             return null;
@@ -29,7 +27,6 @@ public final class StayTimes {
         return at(arrivalDate, eta);
     }
 
-    // 시각만이 아니라 날짜·시각으로 비교: 자정 넘은 새벽 도착은 얼리 체크인이 아님(FR-B4-04)
     public static boolean isEarlyCheckIn(LocalDate checkInDate, LocalTime checkInTime, OffsetDateTime checkedInAt) {
         return checkedInAt.isBefore(at(checkInDate, checkInTime));
     }

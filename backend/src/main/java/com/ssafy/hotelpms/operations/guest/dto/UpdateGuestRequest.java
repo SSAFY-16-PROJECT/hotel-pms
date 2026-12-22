@@ -5,7 +5,6 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
-// phone·email: null 유지, email 빈 문자열은 삭제(OP-23)
 public record UpdateGuestRequest(
         @Size(max = 50, message = "한글 이름은 50자 이내로 입력하십시오") String nameKo,
         @Size(max = 100, message = "영문 이름은 100자 이내로 입력하십시오") String nameEn,

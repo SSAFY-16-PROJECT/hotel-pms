@@ -30,7 +30,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-// ROM-02 청소 작업 목록(OP-58)
 @Service
 @RequiredArgsConstructor
 public class HousekeepingTaskQueryService {
@@ -58,7 +57,6 @@ public class HousekeepingTaskQueryService {
                 rows, staffOf(roster, rows));
     }
 
-    // 정렬: 우선순위 → 도착 일시 → 호실 번호
     @Transactional(readOnly = true)
     public List<HousekeepingTaskRow> rowsOf(List<HousekeepingTask> tasks, LocalDate date,
             HotelSettingResponse setting, Roster roster) {

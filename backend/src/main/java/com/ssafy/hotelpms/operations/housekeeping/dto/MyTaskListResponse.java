@@ -26,7 +26,6 @@ public record MyTaskListResponse(
             String roomMemo) {
     }
 
-    // 게스트는 이름만(권한 표)
     public record Arrival(String guestName, OffsetDateTime arrivalAt) {
     }
 }

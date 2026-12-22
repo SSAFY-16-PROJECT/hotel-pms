@@ -50,7 +50,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-// FRT-01 목록(OP-02~04). 읽기 전용, 버튼 조건의 최종 판단은 OP-07~09가 다시 함
 @Service
 @RequiredArgsConstructor
 public class FrontDeskQueryService {
@@ -59,18 +58,15 @@ public class FrontDeskQueryService {
     private static final String IN_HOUSE = "IN_HOUSE";
     private static final String CHECKED_OUT = "CHECKED_OUT";
 
-    // 호실 번호 순: 층 → 호실 번호, 호실 없으면 맨 아래
     private static final Comparator<Room> ROOM_ORDER = Comparator.nullsLast(
             Comparator.comparing(Room::getFloor).thenComparing(Room::getRoomNo));
 
-    // 체크인 전: 도착 일시 순(미정은 맨 아래), 이어서 체크인 완료: 체크인 시각 순
     private static final Comparator<ArrivalItem> ARRIVAL_ORDER = Comparator
             .comparing((ArrivalItem item) -> !CONFIRMED.equals(item.status()))
             .thenComparing((ArrivalItem item) -> CONFIRMED.equals(item.status()) ? item.arrivalAt()
                     : item.checkedInAt(), Comparator.nullsLast(Comparator.naturalOrder()))
             .thenComparing(ArrivalItem::reservationNo);
 
-    // 추천 호실은 도착이 이른 예약부터 고름
     private static final Comparator<ReservationView> SUGGESTION_ORDER = Comparator
             .comparing((ReservationView reservation) -> !CONFIRMED.equals(reservation.status()))
             .thenComparing((ReservationView reservation) -> StayTimes.arrivalAt(reservation.checkInDate(),
@@ -89,7 +85,6 @@ public class FrontDeskQueryService {
     private final FolioQueryService folioQueryService;
     private final HotelSettingService hotelSettingService;
 
-    // OP-02: 체크인일 = 영업일인 CONFIRMED·IN_HOUSE
     @Transactional(readOnly = true)
     public List<ArrivalItem> findArrivals() {
         LocalDate businessDate = hotelSettingService.get().currentBusinessDate();
@@ -128,8 +123,6 @@ public class FrontDeskQueryService {
                 .toList();
     }
 
-    // OP-03: 체크아웃일 = 영업일인 IN_HOUSE·CHECKED_OUT(조기 퇴실 포함)
-    // IN_HOUSE는 호실 번호 순, 이어서 CHECKED_OUT은 체크아웃 시각 순
     @Transactional(readOnly = true)
     public List<DepartureItem> findDepartures() {
         HotelSettingResponse setting = hotelSettingService.get();
@@ -155,7 +148,6 @@ public class FrontDeskQueryService {
                 .thenComparing(row -> row.item().reservationNo());
         return reservations.stream()
                 .map(reservation -> {
-                    // 마지막 유효 배정 호실
                     Room room = Optional.ofNullable(coverages.get(reservation.reservationId()))
                             .flatMap(AssignmentCoverage::last)
                             .map(assignment -> rooms.get(assignment.getRoomId()))
@@ -181,7 +173,6 @@ public class FrontDeskQueryService {
                 .toList();
     }
 
-    // OP-04: IN_HOUSE 전부, 호실 번호 순
     @Transactional(readOnly = true)
     public List<InHouseItem> findInHouse() {
         LocalDate businessDate = hotelSettingService.get().currentBusinessDate();
@@ -235,7 +226,6 @@ public class FrontDeskQueryService {
         return frontDesk.stream().filter(reservation -> IN_HOUSE.equals(reservation.status())).toList();
     }
 
-    // 영업일 밤의 호실. 퇴실일이면 마지막 밤 호실(OP-05와 같은 기준)
     private static Optional<RoomAssignment> stayingRoom(AssignmentCoverage coverage, ReservationView reservation,
             LocalDate businessDate) {
         LocalDate lastNight = reservation.checkOutDate().minusDays(1);
@@ -247,12 +237,10 @@ public class FrontDeskQueryService {
         Guest guest = context.guests().get(reservation.guestId());
         String nameKo = guest == null ? null : guest.getNameKo();
         String nameEn = guest == null ? null : guest.getNameEn();
-        // 이름 확인 필요: 체크인 전 예약만(FR-B2-05, D-30)
         boolean isNameCheckNeeded = isConfirmed && guest != null
                 && !GuestNames.isSameName(reservation.bookedGuestName(), nameKo, nameEn);
         OffsetDateTime arrivalAt = StayTimes.arrivalAt(reservation.checkInDate(), reservation.eta());
 
-        // 호실: 체크인일 밤의 유효 배정
         Room room = Optional.ofNullable(context.coverages().get(reservation.reservationId()))
                 .flatMap(coverage -> coverage.on(reservation.checkInDate()))
                 .map(assignment -> context.rooms().get(assignment.getRoomId()))
@@ -289,7 +277,6 @@ public class FrontDeskQueryService {
                 context.housekeeping().get(room.getId()));
     }
 
-    // "204로 변경": 배정 호실이 청소 필요·중이고, 완료 예상이 없거나 도착 일시보다 늦음. 도착 미정이면 판단하지 않음
     private static boolean needsOtherRoom(ArrivalRoom room, OffsetDateTime arrivalAt) {
         if (!HkStatus.DIRTY.name().equals(room.hkStatus()) && !HkStatus.CLEANING.name().equals(room.hkStatus())) {
             return false;
@@ -303,7 +290,6 @@ public class FrontDeskQueryService {
         return arrivalAt != null && expectedDoneAt.isAfter(arrivalAt);
     }
 
-    // 미배정이고 머무는 날짜·타입에 OPEN 오버부킹 건(FR-A8-04). 여러 건이면 가장 이른 날짜
     private static Optional<OverbookingCase> overbookingOf(ReservationView reservation, ArrivalContext context) {
         String roomTypeCode = codeOf(context.roomTypes(), reservation.roomTypeId());
         return context.openOverbookings().stream()
@@ -340,7 +326,6 @@ public class FrontDeskQueryService {
                 .collect(Collectors.toMap(Guest::getId, Function.identity()));
     }
 
-    // 재방문: 그 게스트의 CHECKED_OUT 예약 수
     private Map<Long, Integer> visitCounts(List<ReservationView> reservations) {
         return reservationQueryContract.countStays(reservations.stream().map(ReservationView::guestId).distinct()
                         .toList()).stream()
@@ -356,7 +341,6 @@ public class FrontDeskQueryService {
         return guest == null ? null : GuestNames.displayName(guest.getNameKo(), guest.getNameEn());
     }
 
-    // 가린 연락처(0.5). 뒤 4자리는 보임
     private static String phoneOf(Guest guest) {
         return guest == null ? null : PersonalInfoMasker.maskPhone(guest.getPhone());
     }
@@ -374,7 +358,6 @@ public class FrontDeskQueryService {
         return type == null ? null : type.code();
     }
 
-    // 정렬용: 행과 그 행의 호실
     private record Row<T>(T item, Room roomOrder) {
     }
 
@@ -391,8 +374,6 @@ public class FrontDeskQueryService {
             Map<Long, Stay> stays) {
     }
 
-    // 추천 호실: 같은 타입, 사용 중, 준비됨(CLEAN·INSPECTED, 이전 손님 없음), 숙박 기간에 고장·다른 배정 없음
-    // 층·호실 번호가 가장 낮은 호실. 한 호실을 두 행에 추천하지 않음
     private final class FreeRooms {
 
         private final ArrivalContext context;
@@ -423,7 +404,6 @@ public class FrontDeskQueryService {
             return picked.map(room -> new SuggestedRoom(room.getId(), room.getRoomNo()));
         }
 
-        // 배정은 끝 날짜 제외, 고장은 포함
         private boolean isFree(Room room, ReservationView reservation) {
             LocalDate checkIn = reservation.checkInDate();
             LocalDate checkOut = reservation.checkOutDate();

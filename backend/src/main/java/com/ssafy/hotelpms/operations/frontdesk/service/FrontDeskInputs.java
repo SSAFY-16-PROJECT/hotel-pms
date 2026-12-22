@@ -14,7 +14,6 @@ final class FrontDeskInputs {
         return value == null || value.isBlank();
     }
 
-    // 필드 오류 응답: Bean Validation과 같은 형식
     static CustomException invalidField(String field, String message) {
         CommonErrorCode errorCode = CommonErrorCode.INVALID_INPUT;
         return new CustomException(errorCode, errorCode.getMessage(), List.of(new FieldErrorResponse(field, message)));

@@ -29,7 +29,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-// ROM-02 청소 배정 저장(OP-59). 전부 아니면 전부
 @Service
 @RequiredArgsConstructor
 public class HousekeepingAssignmentService {
@@ -77,7 +76,6 @@ public class HousekeepingAssignmentService {
                 housekeepingTaskQueryService.rowsOf(saved, businessDate, setting, roster));
     }
 
-    // 시작한 작업은 버전보다 먼저 알려야 누가 시작했는지 보임
     private void check(HousekeepingTask task, TaskAssignmentRequest request, LocalDate businessDate, Roster roster) {
         if (!task.getBusinessDate().equals(businessDate)) {
             throw new CustomException(OperationsErrorCode.HK_TASK_CHANGED);
@@ -96,7 +94,6 @@ public class HousekeepingAssignmentService {
         }
     }
 
-    // 받침이 있으면 '이', 없으면 '가'
     private static String subjectParticle(String name) {
         if (name == null || name.isEmpty()) {
             return "이";

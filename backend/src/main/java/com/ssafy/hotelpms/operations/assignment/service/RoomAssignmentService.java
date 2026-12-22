@@ -29,7 +29,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-// OP-07. AI 배정 제안 승인도 이 메서드로 적용(계약 ⑨)
 @Service
 @RequiredArgsConstructor
 public class RoomAssignmentService {
@@ -45,7 +44,6 @@ public class RoomAssignmentService {
     private final HotelSettingService hotelSettingService;
     private final AuditLogService auditLogService;
 
-    // 잠금 순서: 호실 → 예약 → 재고. 고장 등록(호실 → 재고)과 같은 방향
     @Transactional
     public AssignRoomResponse assign(AssignRoomCommand command) {
         ReservationView reservation = lookups.reservation(command.reservationId());
@@ -80,7 +78,6 @@ public class RoomAssignmentService {
                 released.isEmpty() ? null : released.getFirst().getId());
     }
 
-    // 같은 타입도 예약 버전을 올림(FR-AI0-05). 재고 이동과 매진 거부(S003)는 판매 쪽
     private ReservationSummary changeType(TypeChange typeChange, Room room, AssignRoomCommand command,
             LocalDate businessDate) {
         return switch (typeChange) {

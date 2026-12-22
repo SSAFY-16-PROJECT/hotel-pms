@@ -39,12 +39,10 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-// ROM-01 객실 상태(OP-50)
 @Service
 @RequiredArgsConstructor
 public class RoomStatusService {
 
-    // 호실마다 열린 작업 하나: 진행 중 → 배정됨 → 미배정
     private static final Comparator<HousekeepingTask> OPEN_TASK_ORDER = Comparator
             .comparing((HousekeepingTask task) -> switch (task.getStatus()) {
                 case IN_PROGRESS -> 0;
@@ -133,7 +131,6 @@ public class RoomStatusService {
         return byCode.getOrDefault(code.name(), 0L).intValue();
     }
 
-    // 남은 청소: 배정됨·진행 중
     private static List<StaffItem> staffOf(Roster roster, List<HousekeepingTask> tasks) {
         Map<Long, Long> remaining = tasks.stream()
                 .filter(task -> task.getStatus() == HousekeepingTaskStatus.ASSIGNED

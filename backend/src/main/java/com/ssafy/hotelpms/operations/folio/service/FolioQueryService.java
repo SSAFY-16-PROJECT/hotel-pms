@@ -70,7 +70,6 @@ public class FolioQueryService {
                 nightAuditGuard.isRunning());
     }
 
-    // 폴리오가 없으면 null
     @Transactional(readOnly = true)
     public FolioBrief findBrief(ReservationView reservation) {
         return folioRepository.findByReservationId(reservation.reservationId())
@@ -88,8 +87,6 @@ public class FolioQueryService {
                 .orElse(null);
     }
 
-    // 프론트 목록(OP-03·04): 예약별 원장 잔액과 받을 금액. 폴리오가 없는 예약은 빠짐
-    // 미전기 객실료는 계약 ⑤ 묶음 조회 한 번
     @Transactional(readOnly = true)
     public Map<Long, FolioBalance> findBalances(Collection<ReservationView> reservations) {
         if (reservations.isEmpty()) {
@@ -112,7 +109,6 @@ public class FolioQueryService {
         }));
     }
 
-    // 미전기 박: 체크아웃일 전 박 중 객실료 항목이 없는 박(FR-B7-03)
     private List<UnpostedNight> findUnpostedNights(ReservationView reservation, FolioLedger ledger) {
         return unpostedNights(nightRateContract.findNightRates(reservation.reservationId()), reservation, ledger);
     }

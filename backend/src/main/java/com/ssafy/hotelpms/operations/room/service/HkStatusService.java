@@ -31,7 +31,6 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-// ROM-P02 관리자 청소 상태 변경(OP-51)
 @Service
 @RequiredArgsConstructor
 public class HkStatusService {
@@ -78,7 +77,6 @@ public class HkStatusService {
                 changed.map(task -> new TaskChange(task.getId(), task.getStatus().name())).orElse(null));
     }
 
-    // 담당자가 있는 작업 하나, 퇴실 정비 먼저. 없으면 호실만
     private Optional<HousekeepingTask> start(List<HousekeepingTask> tasks, OffsetDateTime now) {
         Optional<HousekeepingTask> target = tasks.stream()
                 .filter(task -> task.getStatus() == HousekeepingTaskStatus.ASSIGNED)
@@ -106,7 +104,6 @@ public class HkStatusService {
         return target;
     }
 
-    // 같은 직원이 다른 호실을 동시에 시작하면 부분 유니크 인덱스가 막음
     private void flushInProgress() {
         try {
             housekeepingTaskRepository.flush();

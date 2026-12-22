@@ -128,7 +128,6 @@ public class RoomService {
         return RoomResponse.of(room, roomTypeCode, outOfOrder, hasFutureAssignment);
     }
 
-    // 끄면서 타입도 바꾸면 사용 끄기 오류 하나만 낸다
     private void checkTypeAndActiveChange(long oldTypeId, boolean wasActive, long newTypeId, boolean nowActive,
             boolean hasFutureAssignment, boolean hasFutureOutOfOrder) {
         if (wasActive && !nowActive) {
@@ -148,7 +147,6 @@ public class RoomService {
         }
     }
 
-    // 재고 잠금 순서에 맞춰 타입 id 순으로
     private void changeRoomCounts(long oldTypeId, boolean wasActive, long newTypeId, boolean nowActive,
             LocalDate businessDate, long actorId) {
         Map<Long, Integer> deltas = new TreeMap<>();

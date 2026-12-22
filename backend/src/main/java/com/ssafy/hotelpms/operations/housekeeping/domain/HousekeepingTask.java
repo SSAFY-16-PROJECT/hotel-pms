@@ -59,7 +59,6 @@ public class HousekeepingTask {
     @Version
     private int version;
 
-    // 담당이 없으면 미배정으로 되돌리고 순서도 지움
     public void assign(Long assigneeId, Short seq) {
         this.assigneeId = assigneeId;
         this.seq = assigneeId == null ? null : seq;
@@ -80,7 +79,6 @@ public class HousekeepingTask {
         this.doneAt = at;
     }
 
-    // 건너뛴 시각은 done_at에 씀(OP-63)
     public void skip(SkipReason reason, OffsetDateTime at) {
         this.status = HousekeepingTaskStatus.SKIPPED;
         this.skipReason = reason;

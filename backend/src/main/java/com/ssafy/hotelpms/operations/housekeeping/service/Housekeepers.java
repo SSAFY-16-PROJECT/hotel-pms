@@ -10,7 +10,6 @@ import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
-// 계정은 시드 10명 안팎이라 전부 읽어 거름
 @Component
 @RequiredArgsConstructor
 public class Housekeepers {
@@ -27,7 +26,6 @@ public class Housekeepers {
         return new Roster(active, names);
     }
 
-    // active: 사용 중인 하우스키핑 계정(이름 순), names: 담당자 이름(사용 안 함 계정 포함)
     public record Roster(List<AppUser> active, Map<Long, String> names) {
 
         public String nameOf(Long userId) {

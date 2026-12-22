@@ -30,7 +30,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-// OP-20 영수증: 폴리오 항목 전체, 영업일 순(FR-B7-06)
 @Service
 @RequiredArgsConstructor
 public class ReceiptService {
@@ -59,7 +58,6 @@ public class ReceiptService {
         return receiptOf(folio, reservation);
     }
 
-    // 체크아웃(OP-09)이 같은 트랜잭션에서 씀
     ReceiptResponse receiptOf(Folio folio, ReservationView reservation) {
         FolioLedger ledger = FolioLedger.of(folioItemRepository.findByFolioIdOrderByBusinessDateAscIdAsc(
                 folio.getId()));
@@ -77,7 +75,6 @@ public class ReceiptService {
                 ledger.balance());
     }
 
-    // 쓴 호실: 유효 배정 순, 객실 변경이 있으면 둘 이상
     private List<String> roomNos(long reservationId) {
         List<RoomAssignment> assignments = AssignmentCoverage.of(
                 roomAssignmentRepository.findValidByReservationId(reservationId)).assignments();

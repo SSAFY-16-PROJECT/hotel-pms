@@ -31,7 +31,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-// 직원 폴리오 입력(OP-16~19): 일 마감 확인 → 폴리오 잠금 → OPEN 확인 → 기록
 @Service
 @RequiredArgsConstructor
 public class FolioCommandService {
@@ -60,14 +59,12 @@ public class FolioCommandService {
                 ? FolioItem.incidental(folioId, request.code(), request.amount(), description, businessDate,
                         user.id())
                 : FolioItem.compensation(folioId, request.amount(), description, businessDate, user.id()));
-        // 감사 로그: 보상·할인 판단만(BR-14). 부대 매출은 원장이 기록
         if (item.getItemType() == FolioItemType.ADJUSTMENT) {
             recordAudit(user, AuditAction.CREATE, AUDIT_TARGET, item.getId(), folio, item, item.getDescription());
         }
         return resultOf(item, user);
     }
 
-    // 받을 금액보다 많아도 저장, 차액은 환불로 처리(OP-17)
     @Transactional
     public FolioItemResult recordPayment(LoginUser user, long folioId, PaymentRequest request) {
         nightAuditGuard.checkNotRunning();
@@ -79,7 +76,6 @@ public class FolioCommandService {
         return resultOf(item, user);
     }
 
-    // 초과 결제 반환만: 환불 뒤 잔액 0 이하(FR-B7-04). 취소·노쇼·조기 퇴실 환불은 각 처리가 기록
     @Transactional
     public FolioItemResult recordRefund(LoginUser user, long folioId, RefundRequest request) {
         nightAuditGuard.checkNotRunning();
@@ -102,7 +98,6 @@ public class FolioCommandService {
         return resultOf(refund, user);
     }
 
-    // 잘못 넣은 항목 되돌리기: 반대 부호 전액(D-46)
     @Transactional
     public FolioItemResult adjust(LoginUser user, long folioId, AdjustmentRequest request) {
         nightAuditGuard.checkNotRunning();
@@ -112,7 +107,6 @@ public class FolioCommandService {
         if (original.getFolioId() != folioId) {
             throw new CustomException(OperationsErrorCode.NOT_ADJUSTABLE_ITEM);
         }
-        // 폴리오 잠금 뒤 확인: 같은 항목 동시 조정은 하나만 성공
         FolioLedger ledger = ledgerOf(folioId);
         if (ledger.isAdjusted(original.getId())) {
             throw new CustomException(OperationsErrorCode.ALREADY_ADJUSTED);
@@ -124,7 +118,6 @@ public class FolioCommandService {
         String reason = request.reason().strip();
         FolioItem reversal = folioItemRepository.save(
                 FolioItem.reversal(folioId, original, reason, businessDate(), user.id()));
-        // 위약금 되돌리기: 나중 면제로 기록(FR-B4-06, D-46)
         if (original.getItemType() == FolioItemType.FEE) {
             recordAudit(user, AuditAction.WAIVE_PENALTY, AUDIT_TARGET_RESERVATION, folio.getReservationId(), folio,
                     reversal, reason);
@@ -150,7 +143,6 @@ public class FolioCommandService {
         }
     }
 
-    // 폴리오 행 잠금 후 OPEN 확인: 체크아웃·취소와 겹쳐도 닫힌 폴리오에 기록 불가(FR-B7-07)
     private Folio lockOpenFolio(long folioId) {
         Folio folio = folioRepository.findByIdForUpdate(folioId)
                 .orElseThrow(() -> new CustomException(CommonErrorCode.NOT_FOUND));
@@ -160,7 +152,6 @@ public class FolioCommandService {
         return folio;
     }
 
-    // 예약 상태는 계약 ⑭로 확인(BR-05)
     private void requireInHouse(Folio folio) {
         ReservationView reservation = reservationQueryContract.findReservations(List.of(folio.getReservationId()))
                 .stream()
@@ -180,7 +171,6 @@ public class FolioCommandService {
         return new FolioItemResult(FolioItemResponses.of(item, ledger, user.name()), ledger.balance());
     }
 
-    // 감사 로그: 넣은 항목 요약, 사유는 입력한 사유(BR-14)
     private void recordAudit(LoginUser user, AuditAction action, String targetType, long targetId, Folio folio,
             FolioItem item, String reason) {
         Map<String, Object> after = new LinkedHashMap<>();

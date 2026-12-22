@@ -10,7 +10,6 @@ import org.springframework.data.repository.query.Param;
 
 public interface RoomAssignmentRepository extends JpaRepository<RoomAssignment, Long> {
 
-    // 배정은 끝 날짜 제외, 고장은 포함
     @Query("""
             SELECT a FROM RoomAssignment a
             WHERE a.roomId = :roomId AND a.releasedAt IS NULL
@@ -20,7 +19,6 @@ public interface RoomAssignmentRepository extends JpaRepository<RoomAssignment, 
     List<RoomAssignment> findOverlappingOutOfOrder(@Param("roomId") long roomId,
             @Param("startDate") LocalDate startDate, @Param("lastDate") LocalDate lastDate);
 
-    // 배정끼리: 둘 다 끝 날짜 제외
     @Query("""
             SELECT a FROM RoomAssignment a
             WHERE a.releasedAt IS NULL AND a.startDate < :endDate AND a.endDate > :startDate
@@ -43,7 +41,6 @@ public interface RoomAssignmentRepository extends JpaRepository<RoomAssignment, 
             """)
     List<RoomAssignment> findValidByReservationIds(@Param("reservationIds") Collection<Long> reservationIds);
 
-    // 오늘 퇴실할 손님이 아직 체크아웃 전인 호실(투숙 여부는 stay로 판단). "이전 손님 퇴실 지연"
     @Query(value = """
             SELECT DISTINCT ra.room_id
             FROM room_assignment ra
@@ -57,10 +54,8 @@ public interface RoomAssignmentRepository extends JpaRepository<RoomAssignment, 
             """, nativeQuery = true)
     List<Long> findRoomIdsWithGuestLeaving(@Param("businessDate") LocalDate businessDate);
 
-    // 배정 이력: 해제된 배정 포함
     List<RoomAssignment> findByReservationIdOrderByAssignedAtAscIdAsc(long reservationId);
 
-    // 이전 손님: 오늘 퇴실할 다른 예약이 아직 체크아웃 전(투숙 여부는 stay로 판단)
     @Query(value = """
             SELECT EXISTS (
                 SELECT 1
@@ -77,7 +72,6 @@ public interface RoomAssignmentRepository extends JpaRepository<RoomAssignment, 
     boolean isPreviousGuestStaying(@Param("roomId") long roomId, @Param("reservationId") long reservationId,
             @Param("businessDate") LocalDate businessDate);
 
-    // 예약별 마지막 유효 배정 호실
     @Query(value = """
             SELECT DISTINCT ON (ra.reservation_id) ra.reservation_id AS reservationId, r.room_no AS roomNo
             FROM room_assignment ra

@@ -9,7 +9,6 @@ import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.util.List;
 
-// OP-06 응답
 public record RoomCandidatesResponse(
         CandidateMode mode,
         LocalDate fromDate,

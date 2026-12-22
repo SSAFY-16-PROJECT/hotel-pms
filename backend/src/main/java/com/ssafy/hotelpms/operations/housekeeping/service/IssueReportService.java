@@ -18,7 +18,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-// HKM-P02 고장 알리기(OP-64): 호실 메모에 한 줄 덧붙이기만(D-53)
 @Service
 @RequiredArgsConstructor
 public class IssueReportService {
@@ -29,7 +28,6 @@ public class IssueReportService {
     private final RoomRepository roomRepository;
     private final AuditLogService auditLogService;
 
-    // 행을 잠가 동시에 덧붙인 줄이 서로 지우지 않게 함
     @Transactional
     public IssueReportResponse report(LoginUser user, long roomId, String memo) {
         Room room = roomRepository.findByIdForUpdate(roomId)
