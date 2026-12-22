@@ -81,6 +81,8 @@ class ReservationNotifApiTest {
                 """);
         jdbcTemplate.update("DELETE FROM inventory WHERE room_type_id = ? AND stay_date BETWEEN ? AND ?",
                 stdId, FROM, TO);
+        jdbcTemplate.update("DELETE FROM overbooking_case WHERE room_type_id = ? AND stay_date BETWEEN ? AND ?",
+                stdId, FROM, TO);
         for (LocalDate date = FROM; !date.isAfter(TO); date = date.plusDays(1)) {
             jdbcTemplate.update("""
                     INSERT INTO inventory (room_type_id, stay_date, room_count, out_of_order_count, sold_count,
@@ -308,6 +310,22 @@ class ReservationNotifApiTest {
         assertThat(sold("2027-08-09")).isEqualTo(11);
     }
 
+    @Test
+    @DisplayName("OTA 예약으로 객실 수를 넘으면 오버부킹 건이 생기고, 취소하면 닫힌다")
+    void overbooked_opensCase_cancelResolves() throws Exception {
+        jdbcTemplate.update("UPDATE inventory SET sold_count = room_count WHERE room_type_id = ? AND stay_date = ?",
+                stdId, LocalDate.parse("2027-08-04"));
+        String otaNo = otaNo();
+
+        send(notif("NEW", otaNo, 1, PRODUCT, "2027-08-03", "2027-08-05")).andExpect(status().isOk());
+        assertThat(overbookings()).containsExactly("2027-08-04 1 OPEN");
+
+        Map<String, Object> cancel = notif("CANCEL", otaNo, 2, PRODUCT, "2027-08-03", "2027-08-05");
+        reservation(cancel).put("cancelReason", "HOTEL_FAULT");
+        send(cancel).andExpect(status().isOk());
+        assertThat(overbookings()).containsExactly("2027-08-04 1 RESOLVED");
+    }
+
     private ResultActions send(Map<String, Object> body) throws Exception {
         byte[] bytes = jsonMapper.writeValueAsBytes(body);
         String sentAt = OffsetDateTime.now().toString();
@@ -383,6 +401,13 @@ class ReservationNotifApiTest {
         return jdbcTemplate.queryForObject(
                 "SELECT sold_count FROM inventory WHERE room_type_id = ? AND stay_date = ?::date",
                 Integer.class, stdId, date);
+    }
+
+    private List<String> overbookings() {
+        return jdbcTemplate.queryForList("""
+                SELECT stay_date || ' ' || over_count || ' ' || status FROM overbooking_case
+                WHERE room_type_id = ? AND stay_date BETWEEN ? AND ? ORDER BY stay_date, id
+                """, String.class, stdId, FROM, TO);
     }
 
     private long folioBalance(long reservationId) {

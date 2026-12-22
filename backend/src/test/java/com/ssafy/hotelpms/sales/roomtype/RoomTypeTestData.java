@@ -41,6 +41,7 @@ public class RoomTypeTestData {
     public void deleteTestTypes() {
         jdbcTemplate.update("DELETE FROM daily_rate WHERE room_type_id IN " + TEST_TYPES);
         jdbcTemplate.update("DELETE FROM inventory WHERE room_type_id IN " + TEST_TYPES);
+        jdbcTemplate.update("DELETE FROM overbooking_case WHERE room_type_id IN " + TEST_TYPES);
         jdbcTemplate.update("DELETE FROM room_type WHERE rank >= 90");
     }
 
