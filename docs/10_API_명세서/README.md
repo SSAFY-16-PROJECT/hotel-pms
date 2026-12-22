@@ -252,7 +252,7 @@
 
 | ID | 이름 | 메서드와 경로 | 화면 | 담당 | 상태 |
 | --- | --- | --- | --- | --- | --- |
-| [OP-65](4_운영_객실.md#op-65-일-마감-점검) | 일 마감 점검 | `GET /api/night-audit/status` | NA-01, NA-P01 | 이종규 | 계획 |
+| [OP-65](4_운영_객실.md#op-65-일-마감-점검) | 일 마감 점검 | `GET /api/night-audit/status` | NA-01, NA-P01 | 이종규 | 구현됨 |
 | [OP-66](4_운영_객실.md#op-66-일-마감-실행) | 일 마감 실행 | `POST /api/night-audit/run` | NA-P01 | 이종규 | 계획 |
 | [OP-67](4_운영_객실.md#op-67-일-마감-기록-목록) | 일 마감 기록 목록 | `GET /api/night-audit/runs` | NA-01, NA-02 | 이종규 | 계획 |
 | [OP-68](4_운영_객실.md#op-68-일-마감-실행-결과) | 일 마감 실행 결과 | `GET /api/night-audit/runs/{id}` | NA-02 | 이종규 | 계획 |
@@ -402,7 +402,7 @@
 
 12/20에 #14에서 ⑯ 전체와 ⑪ `findFolioSummary`·`recordPenalty`를 더 넣었다. 운영 쪽 파일이라 PR에서 이종규가 확인한다.
 
-12/18 기준 코드에 넣은 것: ⑬ 전체, ⑭ `findReservations`(#26), ⑭ `findByGuest`·`countStays`(#27), ⑭ `findFrontDesk`·`findStaying`(#30), ⑤ 묶음 `findNightRates`(#30), ③ `findCounts`(#26), ⑫ 두 줄 모두(#27), ② `touchForAssignment`(#29). 동작과 구현 위치는 08 3장 끝 '코드 반영 현황'에 있다.
+12/18 기준 코드에 넣은 것: ⑬ 전체, ⑭ `findReservations`(#26), ⑭ `findByGuest`·`countStays`(#27), ⑭ `findFrontDesk`·`findStaying`(#30), ⑭ `previewNoShow`(#33), ⑤ 묶음 `findNightRates`(#30), ③ `findCounts`(#26), ⑫ 두 줄 모두(#27), ② `touchForAssignment`(#29). 동작과 구현 위치는 08 3장 끝 '코드 반영 현황'에 있다.
 
 새 계약
 
