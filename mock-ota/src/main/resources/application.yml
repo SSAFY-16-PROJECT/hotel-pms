@@ -37,8 +37,3 @@ ota:
     temp-email-domain: guest.staylink.test
   sender:
     enabled: true
-  fallback-rates:
-    STD: 120000
-    SUP: 150000
-    DLX: 200000
-    STE: 350000

@@ -1,5 +1,6 @@
 package com.ssafy.mockota.booking;
 
+import com.ssafy.mockota.booking.BookingRepository.AriRow;
 import com.ssafy.mockota.booking.BookingRepository.BookingRow;
 import com.ssafy.mockota.booking.BookingRepository.NewBooking;
 import com.ssafy.mockota.booking.BookingRepository.ProductRow;
@@ -29,13 +30,14 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class BookingService {
 
+    public static final String SOLD_OUT = "L001";
+
     private static final int MAX_NIGHTS = 30;
     private static final int BOOKING_WINDOW_DAYS = 365;
     private static final int MAX_GUESTS = 4;
     private static final Pattern PHONE_CHARS = Pattern.compile("[0-9\\-\\s]+");
     private static final Pattern MOBILE = Pattern.compile("01[016789]\\d{7,8}");
     private static final Pattern EMAIL = Pattern.compile("[^@\\s]+@[^@\\s]+\\.[^@\\s]+");
-    private static final BigDecimal NON_REFUNDABLE_RATIO = new BigDecimal("0.9");
 
     private final BookingRepository bookings;
     private final OutboundRepository outbound;
@@ -63,12 +65,11 @@ public class BookingService {
                     "이 객실은 최대 %d명까지 묵을 수 있어요.".formatted(product.maxOccupancy()));
         }
 
-        Map<LocalDate, Long> ariRates = bookings.lockAriRates(product.code(), request.checkIn(), request.checkOut());
-        List<NightAmount> nights = new ArrayList<>();
-        for (LocalDate d = request.checkIn(); d.isBefore(request.checkOut()); d = d.plusDays(1)) {
-            Long rate = ariRates.get(d);
-            nights.add(new NightAmount(d, rate != null ? rate : fallbackRate(product)));
-        }
+        Map<LocalDate, AriRow> ari = bookings.lockAri(product.code(), request.checkIn(), request.checkOut());
+        checkAvailable(request, ari);
+        List<NightAmount> nights = request.checkIn().datesUntil(request.checkOut())
+                .map(date -> new NightAmount(date, ari.get(date).rate()))
+                .toList();
         bookings.takeAri(product.code(), request.checkIn(), request.checkOut());
 
         long total = nights.stream().mapToLong(NightAmount::amount).sum();
@@ -145,16 +146,19 @@ public class BookingService {
         }
     }
 
-    private long fallbackRate(ProductRow product) {
-        Long base = properties.fallbackRates().get(product.roomTypeCode());
-        if (base == null) {
-            throw new OtaException(HttpStatus.UNPROCESSABLE_ENTITY, "L001", "방금 마감됐어요. 다른 객실을 골라 주세요.");
+    private void checkAvailable(BookingCreateRequest request, Map<LocalDate, AriRow> ari) {
+        AriRow arrival = ari.get(request.checkIn());
+        if (arrival != null && ChronoUnit.DAYS.between(request.checkIn(), request.checkOut()) < arrival.minStay()) {
+            throw new OtaException(HttpStatus.UNPROCESSABLE_ENTITY, "L003",
+                    "%d박 이상 예약할 수 있어요".formatted(arrival.minStay()), Map.of("minStay", arrival.minStay()));
         }
-        if (!product.nonRefundable()) {
-            return base;
+        List<LocalDate> closed = request.checkIn().datesUntil(request.checkOut())
+                .filter(date -> !ari.containsKey(date) || !ari.get(date).open())
+                .toList();
+        if (!closed.isEmpty()) {
+            throw new OtaException(HttpStatus.UNPROCESSABLE_ENTITY, SOLD_OUT, "방금 마감됐어요. 다른 객실을 골라 주세요.",
+                    Map.of("dates", closed));
         }
-        return NON_REFUNDABLE_RATIO.multiply(BigDecimal.valueOf(base))
-                .setScale(-3, RoundingMode.HALF_UP).longValueExact();
     }
 
     private void validate(BookingCreateRequest request) {

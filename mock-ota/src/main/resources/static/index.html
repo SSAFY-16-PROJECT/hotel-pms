@@ -109,6 +109,17 @@
   <div>
     <section>
       <div class="toolbar">
+        <h2 style="margin:0">상품별 남은 방</h2>
+        <input type="date" id="ariDate" aria-label="숙박일" style="width:auto">
+      </div>
+      <table>
+        <thead><tr><th>상품</th><th>남은 방</th><th>1박 요금</th><th>최소 숙박</th><th>상태</th></tr></thead>
+        <tbody id="ariBody"></tbody>
+      </table>
+      <p class="muted">PMS가 보낸 값입니다. 3초마다 새로 고칩니다.</p>
+    </section>
+    <section>
+      <div class="toolbar">
         <h2 style="margin:0">PMS로 보낸 메시지</h2>
         <span class="count" id="logCount"></span>
       </div>
@@ -213,6 +224,26 @@
     }).join('') || '<tr><td colspan="6" class="muted">오늘 보낸 메시지가 없어요.</td></tr>';
   }
 
+  function ariStatus(row) {
+    if (!row.active) return '비활성';
+    if (row.available === null) return '받은 재고 없음';
+    if (row.stopSell) return '판매 중지';
+    return row.available > 0 ? '판매 중' : '마감';
+  }
+
+  async function loadAri() {
+    const date = document.getElementById('ariDate').value;
+    if (!date) return;
+    const rows = await api('GET', `/api/console/ari?stayDate=${date}`);
+    document.getElementById('ariBody').innerHTML = rows.map(row => `<tr>
+      <td><span class="mono">${escapeHtml(row.productCode)}</span><div class="muted">${escapeHtml(row.name)}</div></td>
+      <td><b>${row.available ?? '-'}</b></td>
+      <td class="nowrap">${row.rate === null ? '-' : row.rate.toLocaleString() + '원'}</td>
+      <td class="nowrap">${row.minStay === null ? '-' : row.minStay + '박'}</td>
+      <td class="nowrap">${ariStatus(row)}</td>
+    </tr>`).join('');
+  }
+
   function pickId(messageId) {
     selectedMessageId = messageId;
     document.getElementById('resendId').value = messageId;
@@ -296,7 +327,7 @@
         stayDate: document.getElementById('ccDate').value,
         count: Number(document.getElementById('ccCount').value)
       });
-      notice('ccNotice', true, `${result.requested}건 요청, ${result.created}건 예약하고 동시에 보냈어요.`);
+      notice('ccNotice', true, `${result.requested}건 요청, ${result.created}건 예약, ${result.soldOut}건 마감`);
       const table = document.getElementById('ccTable');
       table.style.display = '';
       table.querySelector('tbody').innerHTML = result.results.map(r =>
@@ -318,11 +349,15 @@
   document.getElementById('checkOut').value = addDays(today, 9);
   document.getElementById('ccDate').value = addDays(today, 14);
   document.getElementById('email').disabled = true;
+  document.getElementById('ariDate').value = today;
+  document.getElementById('ariDate').addEventListener('change', loadAri);
 
   loadSettings();
   loadProducts();
   loadLogs();
+  loadAri();
   setInterval(loadLogs, 3000);
+  setInterval(loadAri, 3000);
 </script>
 </body>
 </html>

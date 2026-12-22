@@ -42,6 +42,8 @@ pms:
     ota-temp-email-domain: guest.staylink.test
   channel:
     signing-secret: ${CHANNEL_SIGNING_SECRET:local-channel-secret}
+    ota-base-url: ${OTA_BASE_URL:http://localhost:8081}
+    sender-enabled: true
   housekeeping:
     minutes-per-task: 30
   ai:

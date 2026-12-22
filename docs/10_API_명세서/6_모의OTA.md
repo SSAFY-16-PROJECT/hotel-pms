@@ -516,9 +516,11 @@ API가 아니라 OT-02, OT-06, OT-08, OT-15가 남긴 통보를 PMS로 보내는
 1차 구현 (12/22, WBS 4.6)
 
 - 화면은 `ota-frontend` 대신 mock-ota 정적 페이지 한 장(`http://localhost:8081/`, `static/index.html`). 예약 보내기, 같은 메시지 다시 보내기, 동시 N건, 보낸 메시지 로그, 메시지 내용 보기, 로그 행에서 손님 요청·호텔 사정 취소
-- 구현: OT-02, OT-03, OT-08, OT-09(조회만), OT-11, OT-12, OT-13, OT-15, OT-17. 2차: OT-01, OT-04~07, OT-10, OT-14, OT-18. OT-16은 재고 전송(4.5)과 함께
-- 예약(OT-02)은 남은 수·판매 중지·최소 숙박을 확인하지 않는다. 4.5 전이라 `ota.ari`가 비어 있기 때문이다. 그래서 재고 검사 끄기 없이 동시 예약만으로 PMS 오버부킹을 만든다. 동시 예약의 soldOut은 늘 0
-- 박별 금액은 그날 `ari.rate`, 행이 없으면 `ota.fallback-rates`(PMS 시드 기본 요금 STD 120,000, SUP 150,000, DLX 200,000, STE 350,000. 환불 불가는 0.9배 천 원 반올림). ari 행이 있으면 available − 1(0 아래로 안 내림), 취소하면 오늘 이후 날짜 + 1
+- 구현: OT-02, OT-03, OT-08, OT-09(조회만), OT-11, OT-12, OT-13, OT-15, OT-17, OT-19. 2차: OT-01, OT-04~07, OT-10, OT-14, OT-16, OT-18
+- 예약(OT-02)은 도착일 최소 숙박(L003), 날짜마다 ari 행 있음, 판매 중지 아님, 남은 수 1 이상(L001)을 확인한다. 박별 금액은 그날 `ari.rate`(12/22, WBS 4.5에서 고침. `ota.fallback-rates`는 없앰)
+- 동시 예약(OT-15)은 남은 수만큼만 만들고 나머지는 soldOut으로 센다
+- 콘솔에 "상품별 남은 방" 표를 더했다(OT-19). 3초마다 새로 고친다
+- ARI_UPDATE 받기 오류 코드: 400 L012 INVALID_MESSAGE, 401 L013 INVALID_SIGNATURE, 422 L014 UNKNOWN_PRODUCT(3장 CH-22)
 - 서명 키 설정값 `ota.pms.signing-key`, 환경변수 `CHANNEL_SIGNING_SECRET`, 기본값은 PMS와 같은 `local-channel-secret`
 - 전송 작업자(6.3)는 `ota.sender.enabled`로 끈다(테스트용). 연결 실패의 error는 예외 이름만 남긴다
 - PMS 수신에 보류가 없어(3장 CH-21 1차) 422 문구를 코드로 나눈다: H002 "422 · 매핑 없음", H019 "422 · 원 예약 없음", H011 "422 · 확인 필요(투숙 중)"
@@ -784,7 +786,7 @@ resultLabel
 - min_stay·판매 중지 검사는 OT-02와 같이 한다
 
 ### OT-16 받은 재고·요금 로그
-`GET /api/console/ari-log` · 계획
+`GET /api/console/ari-log` · 2차
 
 - 화면: OTA-04 (13) (14) · 권한: 로그인 없음 · 담당: 정기주
 - 근거: FR-A7-02, NFR-03, FR-A5-02
@@ -884,3 +886,32 @@ resultLabel
 - 미매핑 상품은 PMS가 ARI를 보내지 않으므로(D-50), 오늘부터 90일 중 ari 행이 없는 날짜를 만든다: available 2, rate = 같은 타입 FLEX 상품 그날 요금 × 0.9 천 원 반올림(FR-C4-01, D-34), stop_sell false, min_stay 1, last_seq 0. FLEX 행이 없는 날짜는 만들지 않는다
 - 이미 강제 활성이면 바꾸지 않고 지금 값을 돌려준다
 - 매핑이 비활성(INACTIVE)인 상품은 PMS가 받아 저장하므로 422 시연에는 미매핑 상품(HSD-STE-NR)만 쓴다(OTA-04 (16))
+
+### OT-19 상품별 남은 방
+`GET /api/console/ari` · 구현됨
+
+- 화면: OTA-04 "상품별 남은 방" 표(1차에서 더함) · 권한: 로그인 없음 · 담당: 정기주
+- 근거: FR-A5-02, FR-A5-05, FR-A7-02
+
+요청 쿼리: `stayDate`(date, 없으면 오늘)
+
+응답 data: 배열, 상품 코드 순
+
+| 이름 | 타입 | 설명 |
+| --- | --- | --- |
+| productCode | string | |
+| name | string | |
+| active | boolean | |
+| available | int | 그 날짜의 남은 수. 받은 적이 없으면 null(아래 셋도 같음) |
+| rate | long | 1박 요금 |
+| stopSell | boolean | 판매 중지 |
+| minStay | int | 최소 숙박 |
+
+```json
+{ "code": "SUCCESS", "message": "success",
+  "data": [
+    { "productCode": "HSD-DLX-FLEX", "name": "디럭스 · 무료 취소", "active": true,
+      "available": 3, "rate": 200000, "stopSell": false, "minStay": 1 } ] }
+```
+
+화면 상태 글자: active가 false면 "비활성", available이 null이면 "받은 재고 없음", stopSell이면 "판매 중지", available이 0이면 "마감", 나머지 "판매 중"
