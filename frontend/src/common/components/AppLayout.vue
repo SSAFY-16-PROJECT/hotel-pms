@@ -144,7 +144,10 @@ async function logout() {
     <header class="app-topbar">
       <RouterLink :to="auth.firstPage" class="app-brand">호텔 싸피 PMS</RouterLink>
       <span
-        v-tooltip.bottom="'영업일은 일 마감을 실행해야 넘어갑니다'"
+        v-tooltip.bottom="{
+          value: '영업일은 일 마감을 실행해야 넘어갑니다',
+          pt: { root: { style: 'max-width: none' }, text: { style: 'white-space: nowrap' } },
+        }"
         class="app-business-date tabular-nums"
       >
         {{ formatBusinessDate(businessDate) }}
