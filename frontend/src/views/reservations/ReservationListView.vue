@@ -47,6 +47,8 @@ const hotel = useHotelStore()
 const keyword = ref(route.query.q ?? '')
 const result = ref({ content: [], totalElements: 0, arrivalCounts: [] })
 const loading = ref(true)
+const picker = ref(null)
+const draftRange = ref(null)
 let searchTimer = null
 let requestNo = 0
 
@@ -114,13 +116,19 @@ function search(value) {
 }
 
 function changeRange(value) {
-  if (!value) {
-    update({ from: undefined, to: undefined })
-    return
-  }
-  if (value[0] && value[1]) {
+  draftRange.value = value
+  if (value?.[0] && value[1]) {
     update({ from: toIso(value[0]), to: toIso(value[1]) })
   }
+}
+
+function clearRange() {
+  update({ from: undefined, to: undefined })
+}
+
+function pickToday() {
+  update({ from: businessDate.value, to: businessDate.value })
+  picker.value.overlayVisible = false
 }
 
 function changePage(event) {
@@ -152,6 +160,12 @@ watch(
   { immediate: true },
 )
 
+watch(businessDate, (date, previous) => {
+  if (previous && !route.query.from) {
+    load()
+  }
+})
+
 onBeforeUnmount(() => clearTimeout(searchTimer))
 </script>
 
@@ -160,12 +174,6 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
     <template #actions>
       <Button label="새 예약" icon="pi pi-plus" @click="router.push('/reservations/new')" />
     </template>
-watch(businessDate, (date, previous) => {
-  if (previous && !route.query.from) {
-    load()
-  }
-})
-
   </PageHeader>
   <ReservationGuestTabs />
 
@@ -181,7 +189,8 @@ watch(businessDate, (date, previous) => {
       />
     </IconField>
     <DatePicker
-      :model-value="range"
+      ref="picker"
+      :model-value="draftRange ?? range"
       selection-mode="range"
       date-format="yy.mm.dd"
       :manual-input="false"
@@ -192,6 +201,9 @@ watch(businessDate, (date, previous) => {
       aria-label="도착 기간"
       class="rsv-range"
       @update:model-value="changeRange"
+      @clear-click="clearRange"
+      @today-click="pickToday"
+      @hide="draftRange = null"
     />
     <Select
       :model-value="status"

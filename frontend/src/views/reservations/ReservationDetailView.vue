@@ -38,6 +38,9 @@ const IN_HOUSE_CANCEL =
 const route = useRoute()
 const router = useRouter()
 const { confirmAction } = useConfirmAction()
+const listPath = /^\/reservations(\?|$)/.test(window.history.state?.back ?? '')
+  ? window.history.state.back
+  : '/reservations'
 
 const reservation = ref(null)
 const missing = ref(false)
@@ -170,9 +173,7 @@ watch(
 </script>
 
 <template>
-  <RouterLink to="/reservations" class="detail-back"
-    ><i class="pi pi-angle-left" /> 예약</RouterLink
-  >
+  <RouterLink :to="listPath" class="detail-back"><i class="pi pi-angle-left" /> 예약</RouterLink>
 
   <EmptyState v-if="missing" text="예약을 찾을 수 없습니다">
     <Button

@@ -95,8 +95,17 @@ const assignmentText = computed(() => {
   return `${assignment.roomNo}호가 ${when}다른 예약에 배정되어 있거나 쓸 수 없어 배정이 해제됩니다.`
 })
 const needsPayment = computed(() => (quote.value?.additionalPrepaidAmount ?? 0) > 0)
+const complete = computed(
+  () =>
+    !!checkInDate.value &&
+    !!checkOutDate.value &&
+    adults.value !== null &&
+    children.value !== null &&
+    !!roomTypeId.value,
+)
 const submitDisabled = computed(
   () =>
+    !complete.value ||
     !quote.value ||
     quoting.value ||
     !changed.value ||
@@ -106,12 +115,7 @@ const submitDisabled = computed(
 
 function scheduleQuote() {
   clearTimeout(quoteTimer)
-  if (
-    !checkInDate.value ||
-    !checkOutDate.value ||
-    adults.value === null ||
-    children.value === null
-  ) {
+  if (!complete.value) {
     return
   }
   quoteTimer = setTimeout(loadQuote, QUOTE_DELAY_MS)

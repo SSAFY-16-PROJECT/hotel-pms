@@ -1,7 +1,12 @@
 import { findStatus } from '@/common/status'
 import { EMPTY, formatDate, formatMoney } from '@/common/format'
 
-export const PAYMENT_METHOD_LABELS = { CARD: '카드', BANK_TRANSFER: '계좌이체', CASH: '현금' }
+export const PAYMENT_METHOD_LABELS = {
+  CARD: '카드',
+  BANK_TRANSFER: '계좌이체',
+  CASH: '현금',
+  OTA_PREPAID: 'OTA 선결제',
+}
 
 const ACTION_LABELS = {
   CREATE: '생성',
