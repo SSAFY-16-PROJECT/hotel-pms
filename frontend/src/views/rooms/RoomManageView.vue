@@ -10,6 +10,7 @@ import Select from 'primevue/select'
 import PageHeader from '@/common/components/PageHeader.vue'
 import { EMPTY, formatRoomCount, formatShortDate } from '@/common/format'
 import { fetchRooms } from '@/api/rooms'
+import { fetchRoomTypes } from '@/api/roomTypes'
 import RoomFormDialog from './RoomFormDialog.vue'
 import RoomOutOfOrderDialog from './RoomOutOfOrderDialog.vue'
 import RoomTabs from './RoomTabs.vue'
@@ -19,6 +20,7 @@ const route = useRoute()
 const router = useRouter()
 
 const rooms = ref([])
+const roomTypes = ref([])
 const loading = ref(true)
 const dialogVisible = ref(false)
 const editingRoom = ref(null)
@@ -27,14 +29,6 @@ const menuRoom = ref(null)
 const oooVisible = ref(false)
 const oooRoom = ref(null)
 
-// SA-01 객실 타입 목록이 생기기 전까지는 호실 목록에 나온 타입으로 선택지를 만든다
-const roomTypes = computed(() => {
-  const types = new Map()
-  for (const room of rooms.value) {
-    types.set(room.roomTypeId, { id: room.roomTypeId, code: room.roomTypeCode })
-  }
-  return [...types.values()].sort((a, b) => a.id - b.id)
-})
 const floors = computed(() =>
   [...new Set(rooms.value.map((room) => room.floor))].sort((a, b) => b - a),
 )
@@ -89,7 +83,9 @@ function setFilter(key, value) {
 async function load() {
   loading.value = true
   try {
-    rooms.value = await fetchRooms()
+    const [roomList, types] = await Promise.all([fetchRooms(), fetchRoomTypes()])
+    rooms.value = roomList
+    roomTypes.value = types
   } finally {
     loading.value = false
   }
