@@ -144,6 +144,7 @@ public class ProposalDetailService {
     }
 
     private List<Candidate> candidates(RoomContext context) {
+        Set<Long> leavingRoomIds = proposalViews.leavingRoomIds();
         return context.payloadRooms().stream()
                 .limit(MAX_CANDIDATES)
                 .filter(room -> room.longValue("roomId") != null)
@@ -155,7 +156,8 @@ public class ProposalDetailService {
                             room == null ? candidate.text("roomNo") : room.getRoomNo(),
                             room == null ? candidate.text("roomTypeCode") : context.typeCode(room),
                             candidate.texts("matched"),
-                            room != null && ProposalViews.isReady(room.getHkStatus()) ? READY : AFTER_CLEANING,
+                            room != null && ProposalViews.isReady(room.getHkStatus())
+                                    && !leavingRoomIds.contains(roomId) ? READY : AFTER_CLEANING,
                             room != null && room.isActive() && !context.isTaken(roomId)
                                     && !context.isOutOfOrder(roomId));
                 })

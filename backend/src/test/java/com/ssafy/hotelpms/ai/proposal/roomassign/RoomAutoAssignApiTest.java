@@ -13,6 +13,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -316,6 +317,42 @@ class RoomAutoAssignApiTest {
     }
 
     @Test
+    @DisplayName("이전 손님이 퇴실 전인 방은 청소 완료이고 선호가 맞아도 빈 방보다 뒤로 미룬다")
+    void guestStayingRoomComesAfterVacantRoom() throws Exception {
+        stayingRoom("7801", "{HIGH_FLOOR}");
+        data.room("7101", STD, "DIRTY", "{}");
+        Booking target = booking(STD, BUSINESS_DATE, DEC_06, "고층 부탁", null, "CONFIRMED");
+        llmAnswers(id -> List.of("HIGH_FLOOR"), row -> "요청 반영 → " + row.get("room"));
+
+        run().andExpect(status().isOk()).andExpect(jsonPath("$.data.createdCount").value(1));
+
+        assertThat(JsonPath.<List<String>>read(payloadOf(target.reservationId()), "$.rooms[*].roomNo"))
+                .containsExactly("7101", "7801");
+    }
+
+    @Test
+    @DisplayName("같은 타입에 빈 방이 없으면 업그레이드 대신 퇴실 전인 방을 제안하고 이유에 적는다")
+    void guestStayingRoomIsLastChoice() throws Exception {
+        stayingRoom("7801", "{}");
+        data.room("7401", SUP, "CLEAN", "{}");
+        remainingByType.put(SUP, 1);
+        Booking target = booking(STD, BUSINESS_DATE, DEC_06, null, null, "CONFIRMED");
+        llmAnswers(id -> List.of(), row -> "바로 입실 가능 → " + row.get("room"));
+
+        run()
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.createdCount").value(1))
+                .andExpect(jsonPath("$.data.upgradeCount").value(0));
+
+        assertThat(reasonOf(target.reservationId())).isEqualTo("선호 없음 → 78층 7801호, 이전 손님 퇴실 전");
+        long proposalId = jdbcTemplate.queryForObject("SELECT id FROM ai_proposal", Long.class);
+        mockMvc.perform(get("/api/proposals/{id}", proposalId).session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.detail.check").value("CLEANING_NEEDED"))
+                .andExpect(jsonPath("$.data.candidates[0].readiness").value("AFTER_CLEANING"));
+    }
+
+    @Test
     @DisplayName("만든 제안을 승인하면 1위 호실로 배정되고 배정에 제안 id가 남는다")
     void approveAppliesFirstRoom() throws Exception {
         long room = data.room("7901", STD, "CLEAN", "{}");
@@ -452,6 +489,13 @@ class RoomAutoAssignApiTest {
             String text = JSON.writeValueAsString(Map.of("items", items));
             return new ChatResponse(List.of(new Generation(new AssistantMessage(text))));
         });
+    }
+
+    private void stayingRoom(String roomNo, String features) {
+        long roomId = data.room(roomNo, STD, "CLEAN", features);
+        Booking stayer = booking(STD, BUSINESS_DATE.minusDays(2), BUSINESS_DATE, null, null, "IN_HOUSE");
+        data.assignment(stayer.reservationId(), roomId, BUSINESS_DATE.minusDays(2), BUSINESS_DATE);
+        data.checkedIn(stayer.reservationId(), adminId);
     }
 
     private ResultActions run() throws Exception {

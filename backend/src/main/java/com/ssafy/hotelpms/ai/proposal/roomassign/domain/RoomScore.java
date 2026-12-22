@@ -9,7 +9,12 @@ public record RoomScore(RoomOption room, List<String> matched, Readiness readine
         matched = List.copyOf(matched);
     }
 
+    public RoomScore asGuestStaying() {
+        return new RoomScore(room, matched, Readiness.GUEST_STAYING, score - RoomScorer.GUEST_STAYING_PENALTY);
+    }
+
     public enum Readiness {
+        GUEST_STAYING,
         READY,
         DONE_BY_ARRIVAL,
         UNKNOWN         // 청소 담당 미정이거나 도착 뒤에 끝남

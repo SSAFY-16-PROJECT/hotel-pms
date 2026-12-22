@@ -59,6 +59,7 @@ class RoomAutoAssignTestData {
         jdbcTemplate.update("DELETE FROM room_assignment WHERE room_id IN " + TEST_ROOMS
                 + " OR reservation_id IN " + TEST_RESERVATIONS);
         jdbcTemplate.update("DELETE FROM room_out_of_order WHERE room_id IN " + TEST_ROOMS);
+        jdbcTemplate.update("DELETE FROM stay WHERE reservation_id IN " + TEST_RESERVATIONS);
         jdbcTemplate.update("DELETE FROM reservation WHERE reservation_no LIKE 'R-RAS-%'");
         jdbcTemplate.update("DELETE FROM room WHERE floor BETWEEN 70 AND 79");
         jdbcTemplate.update("DELETE FROM guest WHERE phone LIKE '+8210250%'");
@@ -104,6 +105,14 @@ class RoomAutoAssignTestData {
                 INSERT INTO room_assignment (reservation_id, room_id, start_date, end_date, assigned_at)
                 VALUES (?, ?, ?, ?, now()) RETURNING id
                 """, Long.class, reservationId, roomId, start, end);
+    }
+
+    void checkedIn(long reservationId, long userId) {
+        jdbcTemplate.update("""
+                INSERT INTO stay (reservation_id, id_checked_at, id_checked_by, checked_in_at, early_check_in,
+                                  early_departure)
+                VALUES (?, now(), ?, now(), false, false)
+                """, reservationId, userId);
     }
 
     void outOfOrder(long roomId, LocalDate start, LocalDate end) {

@@ -55,7 +55,7 @@ public class RoomAutoAssignService {
         Map<Long, Preference> preferences = preferenceInterpreter.interpret(arrivals, batchId, requestedBy,
                 deadline);
 
-        Result result = RoomAllocator.allocate(roomOptionReader.read(arrivals, preferences));
+        Result result = RoomAllocator.allocate(roomOptionReader.read(businessDate, arrivals, preferences));
 
         Map<Long, String> reasons = reasonWriter.write(result.allocations(), batchId, requestedBy, deadline);
 

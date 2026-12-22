@@ -12,6 +12,7 @@ public final class RoomScorer {
     public static final int REVISIT = 10;
     public static final int PER_UPGRADE_RANK = 5;
     public static final int PER_SAME_FLOOR = 8;
+    public static final int GUEST_STAYING_PENALTY = 10_000;
 
     private RoomScorer() {
     }
@@ -23,7 +24,7 @@ public final class RoomScorer {
                 + switch (readiness) {
                     case READY -> READY;
                     case DONE_BY_ARRIVAL -> DONE_BY_ARRIVAL;
-                    case UNKNOWN -> 0;
+                    case UNKNOWN, GUEST_STAYING -> 0;
                 }
                 + (arrival.revisit() ? REVISIT : 0)
                 - room.rankGap() * PER_UPGRADE_RANK;
