@@ -173,8 +173,9 @@ public class ReservationChangeService {
             released.removeAll(newDates);
             occupied.removeAll(oldAmounts.keySet());
         }
+        long rateTypeId = typeChanged ? newType.getId() : reservation.getBookedRoomTypeId();
         Map<LocalDate, Long> rates = dailyRateJdbcRepository
-                .findRates(newType.getId(), List.of(reservation.getRatePlanId()), occupied).stream()
+                .findRates(rateTypeId, List.of(reservation.getRatePlanId()), occupied).stream()
                 .collect(Collectors.toMap(RateRow::date, RateRow::amount));
 
         List<NightRow> nightRows = new ArrayList<>();

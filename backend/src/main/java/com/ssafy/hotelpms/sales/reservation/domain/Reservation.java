@@ -123,8 +123,10 @@ public class Reservation {
         this.checkOutDate = change.checkOutDate();
         this.adults = (short) change.adults();
         this.children = (short) change.children();
-        this.roomTypeId = change.roomTypeId();
-        this.bookedRoomTypeId = change.roomTypeId();
+        if (this.roomTypeId != change.roomTypeId()) {
+            this.roomTypeId = change.roomTypeId();
+            this.bookedRoomTypeId = change.roomTypeId();
+        }
         this.totalAmount = change.totalAmount();
         this.updatedAt = at;
     }
