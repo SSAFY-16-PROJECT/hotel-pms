@@ -123,6 +123,21 @@ class HkAssignApproveApiTest {
     }
 
     @Test
+    @DisplayName("담당자를 바꿔 승인해도 다음 제안은 승인 전 화면 순서의 바로 다음 행")
+    void approve_changedAssignee_nextFollowsScreen() throws Exception {
+        long first = proposal(task("6201", "DIRTY", "CHECKOUT", "UNASSIGNED", null, null), hk1);
+        long second = proposal(task("6202", "DIRTY", "CHECKOUT", "UNASSIGNED", null, null), hk1);
+        long last = proposal(task("6203", "DIRTY", "CHECKOUT", "UNASSIGNED", null, null), hk2);
+
+        approve(first, "{\"assigneeId\": " + hk2 + "}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.nextProposalId").value(second));
+        approve(last, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.nextProposalId").value(second));
+        approve(second, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.nextProposalId").doesNotExist());
+    }
+
+    @Test
     @DisplayName("여러 건 승인: 순서 번호가 겹치지 않고 도착, 퇴실, 연박 순")
     void approveAll_ordersByUrgency() throws Exception {
         long stayover = task("6201", "DIRTY", "STAYOVER", "UNASSIGNED", null, null);

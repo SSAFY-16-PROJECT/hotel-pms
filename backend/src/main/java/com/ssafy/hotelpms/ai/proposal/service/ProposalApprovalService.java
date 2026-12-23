@@ -77,9 +77,10 @@ public class ProposalApprovalService {
 
     public ApproveResponse approve(long proposalId, long actorId, ApproveRequest request) {
         ApproveRequest values = request == null ? ApproveRequest.EMPTY : request;
+        Long nextProposalId = nextProposalId(find(proposalId));
         AiProposal applied = approveOne(proposalId, actorId, values, true);
         return new ApproveResponse(applied.getId(), applied.getStatus().name(),
-                applied.getApprovedPayload() != null, applied.getApplyResult(), nextProposalId(applied));
+                applied.getApprovedPayload() != null, applied.getApplyResult(), nextProposalId);
     }
 
     public BulkApproveResponse approveAll(List<Long> proposalIds, long actorId) {
@@ -205,21 +206,17 @@ public class ProposalApprovalService {
         return jsonMapper.writeValueAsString(payload);
     }
 
-    private Long nextProposalId(AiProposal applied) {
-        List<AiProposal> rows = new ArrayList<>(aiProposalRepository.findAll(ProposalSpecs.matching(
-                applied.getKind(), List.of(ProposalStatus.PROPOSED), applied.getTargetBusinessDate(), null)));
-        if (rows.isEmpty()) {
-            return null;
-        }
-        rows.add(applied);
+    private Long nextProposalId(AiProposal proposal) {
+        List<AiProposal> rows = aiProposalRepository.findAll(ProposalSpecs.matching(
+                proposal.getKind(), List.of(ProposalStatus.PROPOSED), proposal.getTargetBusinessDate(), null));
         List<ProposalItem> ordered = proposalViews.toItems(rows).stream()
                 .sorted(ProposalQueryService.SCREEN_ORDER)
                 .toList();
-        int position = ordered.stream().map(ProposalItem::id).toList().indexOf(applied.getId());
+        int position = ordered.stream().map(ProposalItem::id).toList().indexOf(proposal.getId());
         return ordered.stream()
                 .skip(position + 1L)
                 .findFirst()
-                .or(() -> ordered.stream().filter(item -> !Objects.equals(item.id(), applied.getId())).findFirst())
+                .or(() -> ordered.stream().filter(item -> !Objects.equals(item.id(), proposal.getId())).findFirst())
                 .map(ProposalItem::id)
                 .orElse(null);
     }
