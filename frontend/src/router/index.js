@@ -55,6 +55,7 @@ const router = createRouter({
         { path: 'proposals', component: () => import('@/views/proposals/ProposalInboxView.vue') },
         { path: 'assistant', component: () => import('@/views/assistant/AssistantView.vue') },
         { path: 'night-audit', component: () => import('@/views/nightaudit/NightAuditView.vue') },
+        { path: 'stats', component: () => import('@/views/stats/StatsView.vue') },
         {
           path: 'settings',
           component: () => import('@/views/settings/SettingsView.vue'),

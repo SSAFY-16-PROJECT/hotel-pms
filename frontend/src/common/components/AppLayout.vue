@@ -53,6 +53,7 @@ const MENU = [
     group: '관리',
     items: [
       { label: '일 마감', to: '/night-audit' },
+      { label: '통계', to: '/stats' },
       { label: '설정', to: '/settings/hotel', match: '/settings' },
     ],
   },
