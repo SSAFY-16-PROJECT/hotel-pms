@@ -173,6 +173,33 @@ class ReservationChangeApiTest {
     }
 
     @Test
+    @DisplayName("업그레이드한 예약: 타입을 안 바꾸면 처음 예약한 타입이 남고, 타입을 바꾸면 함께 바뀐다")
+    void change_upgradedReservation_keepsBookedRoomType() throws Exception {
+        long id = data.create(admin, "2027-05-10", "2027-05-12", ReservationTestData.nextPhone());
+        jdbcTemplate.update("UPDATE reservation SET room_type_id = ? WHERE id = ?", data.supId, id);
+
+        change(id, body("2027-05-10", "2027-05-12", 2, 1, data.supId, 221_000, 0, null))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.roomTypeId").value((int) data.supId));
+        assertThat(bookedRoomTypeId(id)).isEqualTo(data.stdId);
+        mockMvc.perform(get("/api/reservations/" + id).session(admin))
+                .andExpect(jsonPath("$.data.upgraded").value(true))
+                .andExpect(jsonPath("$.data.bookedRoomType.code").value("STD"));
+
+        quote(id, "2027-05-10", "2027-05-13", 2, 1, data.supId)
+                .andExpect(jsonPath("$.data.nightRows[2].kind").value("NEW"))
+                .andExpect(jsonPath("$.data.nightRows[2].amount").value(112_000))
+                .andExpect(jsonPath("$.data.additionalPrepaidAmount").value(112_000))
+                .andExpect(jsonPath("$.data.changeable").value(true));
+
+        change(id, body("2027-05-10", "2027-05-12", 2, 1, data.stdId, 221_000, 1, null))
+                .andExpect(status().isOk());
+        assertThat(bookedRoomTypeId(id)).isEqualTo(data.stdId);
+        mockMvc.perform(get("/api/reservations/" + id).session(admin))
+                .andExpect(jsonPath("$.data.upgraded").value(false));
+    }
+
+    @Test
     @DisplayName("변경 막힘: 판매 중지, 남은 객실 없음, 인원 초과는 견적에서 사유로, 저장은 오류로 막고 예약은 그대로")
     void change_blocked() throws Exception {
         long id = data.create(admin, "2027-05-03", "2027-05-04", ReservationTestData.nextPhone());
@@ -272,6 +299,10 @@ class ReservationChangeApiTest {
         jdbcTemplate.update("DELETE FROM room_assignment WHERE room_id IN (SELECT id FROM room WHERE room_no = ?)",
                 ROOM_NO);
         jdbcTemplate.update("DELETE FROM room WHERE room_no = ?", ROOM_NO);
+    }
+
+    private long bookedRoomTypeId(long id) {
+        return jdbcTemplate.queryForObject("SELECT booked_room_type_id FROM reservation WHERE id = ?", Long.class, id);
     }
 
     private List<String> folioCodes(long id) {
