@@ -37,6 +37,12 @@ onMounted(load)
 </script>
 
 <template>
+  <RouterLink
+    :to="{ path: '/settings/audit', query: { type: 'RESERVATION', targetId: reservationId } }"
+    class="history-audit"
+  >
+    감사 로그 보기
+  </RouterLink>
   <DataTable :value="items" :loading="loading" data-key="id" size="small">
     <template #empty><EmptyState v-if="!loading" text="변경 이력이 없습니다" /></template>
     <Column header="시각">
@@ -64,6 +70,14 @@ onMounted(load)
 </template>
 
 <style scoped>
+.history-audit {
+  display: block;
+  width: fit-content;
+  margin: 0 0 8px auto;
+  font-size: 13px;
+  color: var(--p-primary-color);
+}
+
 .history-line {
   font-size: 13px;
 }
