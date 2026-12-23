@@ -40,7 +40,7 @@ public class RoomCountContractService {
             return;
         }
         List<InventoryRow> rows = inventoryJdbcRepository.lockRowsFrom(command.roomTypeId(), command.businessDate());
-        List<LocalDate> blocked = rows.stream()
+        List<LocalDate> blocked = command.delta() > 0 ? List.of() : rows.stream()
                 .filter(row -> row.roomCount() + command.delta() - row.outOfOrderCount() < row.soldCount()
                         || row.roomCount() + command.delta() < row.outOfOrderCount())
                 .map(InventoryRow::date)
