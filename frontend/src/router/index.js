@@ -63,6 +63,7 @@ const router = createRouter({
             { path: '', redirect: '/settings/hotel' },
             { path: 'hotel', component: () => import('@/views/settings/SettingsHotelView.vue') },
             { path: 'users', component: () => import('@/views/settings/SettingsUsersView.vue') },
+            { path: 'audit', component: () => import('@/views/settings/SettingsAuditView.vue') },
           ],
         },
         ...devRoutes,

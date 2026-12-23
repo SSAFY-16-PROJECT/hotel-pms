@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 const TABS = [
   { label: '호텔', to: '/settings/hotel' },
   { label: '계정', to: '/settings/users' },
+  { label: '감사 로그', to: '/settings/audit' },
 ]
 
 const route = useRoute()
