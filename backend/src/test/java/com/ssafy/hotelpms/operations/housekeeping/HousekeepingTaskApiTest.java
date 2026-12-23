@@ -106,6 +106,27 @@ class HousekeepingTaskApiTest {
     }
 
     @Test
+    @DisplayName("사용을 끈 호실의 미배정 작업은 목록과 미배정 수에서 빠지고, 다시 켜면 나옴")
+    void tasks_inactiveRoom() throws Exception {
+        long active = data.room("5101", STD, "DIRTY");
+        long inactive = data.room("5102", STD, "DIRTY");
+        long cleaned = data.room("5103", STD, "CLEAN");
+        long shown = data.task(active, "CHECKOUT", "2026-12-04", "UNASSIGNED", null);
+        data.task(inactive, "CHECKOUT", "2026-12-04", "UNASSIGNED", null);
+        data.task(cleaned, "CHECKOUT", "2026-12-04", "DONE", park);
+        data.deactivate(inactive);
+        data.deactivate(cleaned);
+
+        tasks("").andExpect(jsonPath("$.data.counts.all").value(2))
+                .andExpect(jsonPath("$.data.counts.unassigned").value(1))
+                .andExpect(jsonPath("$.data.counts.done").value(1))
+                .andExpect(jsonPath("$.data.tasks[?(@.status == 'UNASSIGNED')].id").value(contains((int) shown)));
+
+        jdbcTemplate.update("UPDATE room SET active = true WHERE id = ?", inactive);
+        tasks("").andExpect(jsonPath("$.data.counts.unassigned").value(2));
+    }
+
+    @Test
     @DisplayName("개수(완료 = DONE + SKIPPED)와 직원별 요약: 맡은 작업, 남은 작업(배정됨·진행 중), 층")
     void tasks_countsAndStaff() throws Exception {
         long room1 = data.room("5101", STD, "DIRTY");

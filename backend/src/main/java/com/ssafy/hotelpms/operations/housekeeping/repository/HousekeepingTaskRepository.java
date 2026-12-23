@@ -34,7 +34,13 @@ public interface HousekeepingTaskRepository extends JpaRepository<HousekeepingTa
     List<HousekeepingTask> findByRoomForUpdate(@Param("roomId") long roomId,
             @Param("businessDate") LocalDate businessDate);
 
-    List<HousekeepingTask> findByBusinessDate(LocalDate businessDate);
+    @Query("""
+            SELECT t FROM HousekeepingTask t
+            WHERE t.businessDate = :businessDate
+              AND (t.status <> com.ssafy.hotelpms.operations.housekeeping.domain.HousekeepingTaskStatus.UNASSIGNED
+                   OR EXISTS (SELECT r.id FROM Room r WHERE r.id = t.roomId AND r.active = true))
+            """)
+    List<HousekeepingTask> findByBusinessDate(@Param("businessDate") LocalDate businessDate);
 
     List<HousekeepingTask> findByBusinessDateAndStatusOrderById(LocalDate businessDate,
             HousekeepingTaskStatus status);
@@ -72,6 +78,17 @@ public interface HousekeepingTaskRepository extends JpaRepository<HousekeepingTa
             ON CONFLICT (room_id, business_date, task_type) DO NOTHING
             """, nativeQuery = true)
     int insertCheckoutIfAbsent(@Param("roomId") long roomId, @Param("businessDate") LocalDate businessDate);
+
+    @Modifying(flushAutomatically = true)
+    @Query(value = """
+            INSERT INTO housekeeping_task (room_id, task_type, business_date, status, created_at, version)
+            VALUES (:roomId, 'CHECKOUT', :businessDate, 'UNASSIGNED', now(), 0)
+            ON CONFLICT (room_id, business_date, task_type) DO UPDATE
+            SET status = 'UNASSIGNED', assignee_id = NULL, seq = NULL, started_at = NULL, done_at = NULL,
+                skip_reason = NULL, ai_proposal_id = NULL, version = housekeeping_task.version + 1
+            WHERE housekeeping_task.status IN ('DONE', 'SKIPPED')
+            """, nativeQuery = true)
+    int insertOrReopenCheckout(@Param("roomId") long roomId, @Param("businessDate") LocalDate businessDate);
 
     @Modifying(flushAutomatically = true)
     @Query(value = """

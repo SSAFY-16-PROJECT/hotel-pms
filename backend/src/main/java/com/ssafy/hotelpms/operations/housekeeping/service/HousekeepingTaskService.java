@@ -15,6 +15,6 @@ public class HousekeepingTaskService {
     @Transactional
     public void createCheckoutTask(long roomId, LocalDate businessDate) {
         housekeepingTaskRepository.supersedeStayover(roomId, businessDate);
-        housekeepingTaskRepository.insertCheckoutIfAbsent(roomId, businessDate);
+        housekeepingTaskRepository.insertOrReopenCheckout(roomId, businessDate);
     }
 }
