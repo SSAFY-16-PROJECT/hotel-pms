@@ -49,7 +49,9 @@ public class MyTaskCommandService {
     public MyTaskChangeResponse finish(long userId, long taskId) {
         Locked locked = lock(userId, taskId, Set.of(HousekeepingTaskStatus.IN_PROGRESS));
         locked.task().finish(StayTimes.now());
-        locked.room().changeHkStatus(HkStatus.CLEAN);
+        if (locked.room().getHkStatus() == HkStatus.CLEANING) {
+            locked.room().changeHkStatus(HkStatus.CLEAN);
+        }
         return responseOf(locked);
     }
 

@@ -161,6 +161,25 @@ class MyTaskApiTest {
     }
 
     @Test
+    @DisplayName("완료: 연박 정비 중에 비운 호실은 정비를 끝내도 DIRTY, 퇴실 정비까지 끝내야 CLEAN")
+    void finish_stayoverWithCheckoutLeft() throws Exception {
+        long room = data.room("5101", STD, "DIRTY");
+        long stayover = data.task(room, "STAYOVER", "2026-12-04", "IN_PROGRESS", parkId);
+        long checkout = data.task(room, "CHECKOUT", "2026-12-04", "UNASSIGNED", null);
+
+        action(stayover, "done").andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("DONE"))
+                .andExpect(jsonPath("$.data.hkStatus").value("DIRTY"));
+        assertThat(hkStatus(room)).isEqualTo("DIRTY");
+
+        jdbcTemplate.update("UPDATE housekeeping_task SET status = 'ASSIGNED', assignee_id = ? WHERE id = ?",
+                parkId, checkout);
+        action(checkout, "start").andExpect(status().isOk());
+        action(checkout, "done").andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.hkStatus").value("CLEAN"));
+    }
+
+    @Test
     @DisplayName("건너뛰기: SKIPPED·이유·건너뛴 시각. 배정됨이면 호실 그대로, 진행 중이었으면 CLEANING → DIRTY")
     void skip() throws Exception {
         long waiting = data.room("5101", STD, "DIRTY");
