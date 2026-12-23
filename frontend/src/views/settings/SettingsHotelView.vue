@@ -177,10 +177,10 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', warnUnload))
         </FormField>
       </div>
       <FormField
-        label="일 마감 자동 실행"
+        label="일 마감 시각"
         for-id="hotel-night-audit"
         required
-        help="10분마다 확인해 이 시각이 지나면 일 마감을 실행합니다"
+        help="이 시각이 지나도 마감하지 않으면 프론트에 알립니다. 마감은 일 마감 화면에서 직접 실행합니다"
         :error="fieldErrors.nightAuditTime"
       >
         <InputMask
