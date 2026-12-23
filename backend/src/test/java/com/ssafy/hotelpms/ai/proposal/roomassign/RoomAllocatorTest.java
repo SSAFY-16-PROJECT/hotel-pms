@@ -56,6 +56,35 @@ class RoomAllocatorTest {
         assertThat(roomsOf(result)).containsEntry(1L, "801").containsEntry(2L, "802");
     }
 
+    @DisplayName("다른 예약을 옮기면 모두 빈 방에 들어갈 때는 퇴실 전 방을 주지 않는다")
+    @Test
+    void movesOthersBeforeGuestStayingRoom() {
+        RoomOption staying = room(1005, STD, List.of());
+        RoomOption vacant = room(1006, STD, List.of());
+        RoomOption oneNightOnly = room(1008, STD, List.of());
+        Request oneNight = withGuestStaying(request(1, Preference.none(), List.of(staying, vacant, oneNightOnly)), 1005);
+        Request twoNights = withGuestStaying(request(2, Preference.none(), List.of(staying, vacant)), 1005);
+
+        Map<Long, String> rooms = roomsOf(RoomAllocator.allocate(List.of(oneNight, twoNights)));
+
+        assertThat(rooms).containsEntry(1L, "1008").containsEntry(2L, "1006");
+    }
+
+    @DisplayName("빈 방이 모자랄 때만 모자란 수만큼 퇴실 전 방을 준다")
+    @Test
+    void usesGuestStayingRoomOnlyWhenShort() {
+        List<RoomOption> rooms = List.of(room(1005, STD, List.of()), room(1006, STD, List.of()),
+                room(1008, STD, List.of()));
+        List<Request> requests = List.of(withGuestStaying(request(1, Preference.none(), rooms), 1005),
+                withGuestStaying(request(2, Preference.none(), rooms), 1005),
+                withGuestStaying(request(3, Preference.none(), rooms), 1005));
+
+        Result result = RoomAllocator.allocate(requests);
+
+        assertThat(result.unassignable()).isEmpty();
+        assertThat(roomsOf(result).values()).containsExactlyInAnyOrder("1005", "1006", "1008");
+    }
+
     @DisplayName("같은 점수면 층을 나눠 준다(층 몰림 방지)")
     @Test
     void spreadsFloors() {
@@ -176,6 +205,12 @@ class RoomAllocatorTest {
                 room -> RoomScorer.score(arrival, preference, room);
         return new Request(arrival, preference, sameType.stream().map(score).toList(),
                 upgrades.stream().map(score).toList(), remaining);
+    }
+
+    private static Request withGuestStaying(Request request, long roomId) {
+        return new Request(request.arrival(), request.preference(), request.sameType().stream()
+                .map(score -> score.room().roomId() == roomId ? score.asGuestStaying() : score)
+                .toList(), request.upgrades(), request.upgradeRemaining());
     }
 
     private static RoomOption room(int roomNo, long typeId, List<String> features) {

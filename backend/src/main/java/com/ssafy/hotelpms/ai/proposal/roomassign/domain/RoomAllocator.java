@@ -31,10 +31,8 @@ public final class RoomAllocator {
     }
 
     private Result run() {
-        greedy(requests, Request::sameType, false);
-        requests.stream()
-                .filter(request -> !chosen.containsKey(request.id()))
-                .forEach(request -> reassign(request, new HashSet<>()));
+        assign(Request::vacantSameType);
+        assign(Request::sameType);
         improve();
         greedy(requests.stream().filter(request -> !chosen.containsKey(request.id())).toList(),
                 Request::upgrades, true);
@@ -51,6 +49,13 @@ public final class RoomAllocator {
             }
         }
         return new Result(allocations, unassignable);
+    }
+
+    private void assign(PoolOf poolOf) {
+        greedy(requests, poolOf, false);
+        requests.stream()
+                .filter(request -> !chosen.containsKey(request.id()))
+                .forEach(request -> reassign(request, poolOf, new HashSet<>()));
     }
 
     private void greedy(List<Request> targets, PoolOf poolOf, boolean isUpgrade) {
@@ -81,8 +86,8 @@ public final class RoomAllocator {
         }
     }
 
-    private boolean reassign(Request request, Set<Long> visited) {
-        for (RoomScore room : request.sameType()) {
+    private boolean reassign(Request request, PoolOf poolOf, Set<Long> visited) {
+        for (RoomScore room : poolOf.pool(request)) {
             if (!visited.add(room.room().roomId())) {
                 continue;
             }
@@ -94,7 +99,7 @@ public final class RoomAllocator {
             }
             RoomScore held = chosen.get(holderId);
             release(holder);
-            if (reassign(holder, visited)) {
+            if (reassign(holder, poolOf, visited)) {
                 take(request, room);
                 return true;
             }
@@ -231,6 +236,10 @@ public final class RoomAllocator {
 
         long id() {
             return arrival.reservationId();
+        }
+
+        List<RoomScore> vacantSameType() {
+            return sameType.stream().filter(room -> room.readiness() != RoomScore.Readiness.GUEST_STAYING).toList();
         }
     }
 
