@@ -6,6 +6,7 @@ import com.ssafy.hotelpms.common.setting.service.HotelSettingService;
 import com.ssafy.hotelpms.contract.query.RoomTypeQueryContract;
 import com.ssafy.hotelpms.contract.query.RoomTypeQueryContract.RoomTypeItem;
 import com.ssafy.hotelpms.operations.frontdesk.domain.StayTimes;
+import com.ssafy.hotelpms.operations.housekeeping.domain.HousekeepingOrder;
 import com.ssafy.hotelpms.operations.housekeeping.domain.HousekeepingPriority;
 import com.ssafy.hotelpms.operations.housekeeping.domain.HousekeepingTask;
 import com.ssafy.hotelpms.operations.housekeeping.domain.HousekeepingTaskStatus;
@@ -74,9 +75,7 @@ public class MyTaskQueryService {
                 .filter(task -> task.getStatus() == HousekeepingTaskStatus.IN_PROGRESS);
         Stream<HousekeepingTask> assigned = tasks.stream()
                 .filter(task -> task.getStatus() == HousekeepingTaskStatus.ASSIGNED)
-                .sorted(Comparator.comparing(HousekeepingTask::getSeq, Comparator.nullsLast(Comparator.naturalOrder()))
-                        .thenComparing(task -> priorityOf(task, day, checkInAt), HousekeepingPriority.ORDER)
-                        .thenComparing(HousekeepingTask::getId));
+                .sorted(HousekeepingOrder.waiting(task -> priorityOf(task, day, checkInAt)));
         Stream<HousekeepingTask> finished = tasks.stream()
                 .filter(task -> !task.isOpen() && task.getStatus() != HousekeepingTaskStatus.IN_PROGRESS)
                 .sorted(Comparator.comparing(HousekeepingTask::getDoneAt,

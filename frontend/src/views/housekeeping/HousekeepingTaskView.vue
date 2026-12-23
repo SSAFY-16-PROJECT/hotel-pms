@@ -16,6 +16,7 @@ import { EMPTY } from '@/common/format'
 import { findStatus } from '@/common/status'
 import { notifySuccess } from '@/common/notify'
 import { fetchHousekeepingTasks, saveHousekeepingAssignments } from '@/api/housekeeping'
+import HkAssignButton from './HkAssignButton.vue'
 import {
   STATUS_TABS,
   floorsText,
@@ -395,6 +396,11 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', warnUnload))
       <span v-if="changedTasks.length > 0" class="task-unsaved tabular-nums">
         저장 안 한 변경 {{ changedTasks.length }}건
       </span>
+      <HkAssignButton
+        v-if="editable"
+        :unassigned-count="result.counts.unassigned"
+        :housekeeper-count="staff.length"
+      />
       <Button
         label="변경 저장"
         :loading="saving"

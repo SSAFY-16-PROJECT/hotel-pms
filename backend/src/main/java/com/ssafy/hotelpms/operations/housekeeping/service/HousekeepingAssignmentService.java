@@ -10,15 +10,27 @@ import com.ssafy.hotelpms.common.exception.CustomException;
 import com.ssafy.hotelpms.common.setting.dto.HotelSettingResponse;
 import com.ssafy.hotelpms.common.setting.service.HotelSettingService;
 import com.ssafy.hotelpms.operations.exception.OperationsErrorCode;
+import com.ssafy.hotelpms.operations.frontdesk.domain.StayTimes;
+import com.ssafy.hotelpms.operations.housekeeping.domain.HousekeepingOrder;
+import com.ssafy.hotelpms.operations.housekeeping.domain.HousekeepingPriority;
 import com.ssafy.hotelpms.operations.housekeeping.domain.HousekeepingTask;
 import com.ssafy.hotelpms.operations.housekeeping.domain.HousekeepingTaskStatus;
+import com.ssafy.hotelpms.operations.housekeeping.dto.AssignTaskCommand;
+import com.ssafy.hotelpms.operations.housekeeping.dto.AssignTaskResponse;
 import com.ssafy.hotelpms.operations.housekeeping.dto.TaskAssignmentRequest;
 import com.ssafy.hotelpms.operations.housekeeping.dto.TaskAssignmentResponse;
 import com.ssafy.hotelpms.operations.housekeeping.repository.HousekeepingTaskRepository;
 import com.ssafy.hotelpms.operations.housekeeping.service.Housekeepers.Roster;
+import com.ssafy.hotelpms.operations.room.domain.HkStatus;
 import com.ssafy.hotelpms.operations.room.domain.Room;
+import com.ssafy.hotelpms.operations.room.dto.RoomArrival;
+import com.ssafy.hotelpms.operations.room.dto.RoomDay;
+import com.ssafy.hotelpms.operations.room.repository.RoomOutOfOrderRepository;
 import com.ssafy.hotelpms.operations.room.repository.RoomRepository;
+import com.ssafy.hotelpms.operations.room.service.RoomDayLookup;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -37,6 +49,8 @@ public class HousekeepingAssignmentService {
 
     private final HousekeepingTaskRepository housekeepingTaskRepository;
     private final RoomRepository roomRepository;
+    private final RoomOutOfOrderRepository roomOutOfOrderRepository;
+    private final RoomDayLookup roomDayLookup;
     private final HousekeepingTaskQueryService housekeepingTaskQueryService;
     private final Housekeepers housekeepers;
     private final HotelSettingService hotelSettingService;
@@ -74,6 +88,92 @@ public class HousekeepingAssignmentService {
         List<HousekeepingTask> saved = requests.stream().map(request -> tasks.get(request.taskId())).toList();
         return new TaskAssignmentResponse(saved.size(),
                 housekeepingTaskQueryService.rowsOf(saved, businessDate, setting, roster));
+    }
+
+    @Transactional
+    public AssignTaskResponse assign(AssignTaskCommand command) {
+        HotelSettingResponse setting = hotelSettingService.get();
+        LocalDate businessDate = setting.currentBusinessDate();
+        Roster roster = housekeepers.load();
+        if (roster.active().stream().noneMatch(user -> user.getId() == command.assigneeId())) {
+            throw new CustomException(OperationsErrorCode.NOT_HOUSEKEEPER);
+        }
+        long roomId = housekeepingTaskRepository.findById(command.taskId())
+                .map(HousekeepingTask::getRoomId)
+                .orElseThrow(() -> new CustomException(CommonErrorCode.NOT_FOUND));
+        Room room = roomRepository.findByIdForUpdate(roomId).orElseThrow();
+        List<HousekeepingTask> tasks = housekeepingTaskRepository.findWithAssigneeTasksForUpdate(command.taskId(),
+                businessDate, command.assigneeId());
+        HousekeepingTask target = tasks.stream()
+                .filter(task -> task.getId() == command.taskId())
+                .findFirst()
+                .orElseThrow(() -> new CustomException(CommonErrorCode.NOT_FOUND));
+        if (!target.getBusinessDate().equals(businessDate)
+                || target.getStatus() != HousekeepingTaskStatus.UNASSIGNED) {
+            throw new CustomException(OperationsErrorCode.HK_TASK_CHANGED);
+        }
+        checkNeedsCleaning(room, businessDate);
+
+        List<HousekeepingTask> mine = tasks.stream().filter(task -> task != target).toList();
+        place(target, mine, command, setting);
+        housekeepingTaskRepository.flush();
+        return new AssignTaskResponse(room.getRoomNo(), roster.nameOf(command.assigneeId()), target.getSeq());
+    }
+
+    private void checkNeedsCleaning(Room room, LocalDate businessDate) {
+        if (!room.isActive()) {
+            throw new CustomException(OperationsErrorCode.ROOM_INACTIVE,
+                    room.getRoomNo() + "호는 사용하지 않는 호실입니다.");
+        }
+        if (roomOutOfOrderRepository.findFirstOverlapping(room.getId(), businessDate, businessDate).isPresent()) {
+            throw new CustomException(OperationsErrorCode.ROOM_OUT_OF_ORDER,
+                    room.getRoomNo() + "호는 고장 처리된 호실입니다.");
+        }
+        if (room.getHkStatus() != HkStatus.DIRTY) {
+            throw new CustomException(OperationsErrorCode.HK_TASK_CHANGED,
+                    room.getRoomNo() + "호는 지금 청소가 필요한 상태가 아닙니다.");
+        }
+    }
+
+    private void place(HousekeepingTask target, List<HousekeepingTask> mine, AssignTaskCommand command,
+            HotelSettingResponse setting) {
+        RoomDay day = roomDayLookup.find(setting);
+        OffsetDateTime checkInAt = StayTimes.at(setting.currentBusinessDate(), setting.checkInTime());
+        Function<HousekeepingTask, HousekeepingPriority> priorityOf = task -> {
+            RoomArrival arrival = day.arrivalOf(task.getRoomId());
+            return HousekeepingPriority.of(task.getTaskType(), arrival == null ? null : arrival.arrivalAt(),
+                    checkInAt);
+        };
+        List<HousekeepingTask> queue = mine.stream()
+                .filter(task -> task.getStatus() == HousekeepingTaskStatus.ASSIGNED)
+                .sorted(HousekeepingOrder.waiting(priorityOf))
+                .collect(Collectors.toCollection(ArrayList::new));
+        queue.add(HousekeepingOrder.insertIndex(queue.stream().map(priorityOf).toList(), priorityOf.apply(target)),
+                target);
+
+        int lastStarted = mine.stream()
+                .filter(task -> task.getStatus() != HousekeepingTaskStatus.ASSIGNED && task.getSeq() != null)
+                .mapToInt(HousekeepingTask::getSeq)
+                .max()
+                .orElse(0);
+        List<Integer> seqs = HousekeepingOrder.seqs(queue.stream()
+                .map(task -> task == target || task.getSeq() == null ? null : task.getSeq().intValue())
+                .toList(), lastStarted);
+        for (int i = 0; i < queue.size(); i++) {
+            HousekeepingTask task = queue.get(i);
+            short seq = seqs.get(i).shortValue();
+            if (task != target && task.getSeq() != null && task.getSeq() == seq) {
+                continue;
+            }
+            Map<String, Object> before = auditFields(task);
+            if (task == target) {
+                task.assignByProposal(command.assigneeId(), seq, command.aiProposalId());
+            } else {
+                task.changeSeq(seq);
+            }
+            auditLogService.record(new AuditEntry(AuditActor.user(command.actorId()), AuditAction.UPDATE,
+                    AUDIT_TARGET, task.getId(), before, auditFields(task), command.reason()));
+        }
     }
 
     private void check(HousekeepingTask task, TaskAssignmentRequest request, LocalDate businessDate, Roster roster) {

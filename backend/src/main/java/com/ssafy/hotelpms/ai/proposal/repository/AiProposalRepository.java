@@ -29,6 +29,13 @@ public interface AiProposalRepository extends JpaRepository<AiProposal, Long>, J
             """, nativeQuery = true)
     int expireRoomAssignOn(@Param("businessDate") LocalDate businessDate);
 
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(value = """
+            UPDATE ai_proposal SET status = 'EXPIRED'
+            WHERE status = 'PROPOSED' AND kind = 'HK_ASSIGN' AND target_business_date = :businessDate
+            """, nativeQuery = true)
+    int expireHkAssignOn(@Param("businessDate") LocalDate businessDate);
+
     @Modifying(flushAutomatically = true)
     @Query(value = """
             UPDATE ai_proposal SET status = 'EXPIRED'

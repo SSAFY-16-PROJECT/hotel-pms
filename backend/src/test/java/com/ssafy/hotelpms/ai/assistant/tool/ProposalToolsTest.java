@@ -15,6 +15,8 @@ import com.ssafy.hotelpms.ai.assistant.service.AssistantProposalService;
 import com.ssafy.hotelpms.ai.assistant.service.AssistantProposalService.OutOfOrderProposals;
 import com.ssafy.hotelpms.ai.exception.AiErrorCode;
 import com.ssafy.hotelpms.ai.proposal.domain.AiProposal;
+import com.ssafy.hotelpms.ai.proposal.hkassign.dto.HkAssignRunResponse;
+import com.ssafy.hotelpms.ai.proposal.hkassign.service.HkAutoAssignService;
 import com.ssafy.hotelpms.ai.proposal.repository.AiProposalRepository;
 import com.ssafy.hotelpms.ai.proposal.roomassign.dto.RoomAssignRunResponse;
 import com.ssafy.hotelpms.ai.proposal.roomassign.service.RoomAutoAssignService;
@@ -42,6 +44,7 @@ class ProposalToolsTest {
 
     AssistantProposalService assistantProposalService;
     RoomAutoAssignService roomAutoAssignService;
+    HkAutoAssignService hkAutoAssignService;
     AiProposalRepository aiProposalRepository;
     SalesQueryContract salesQueryContract;
     RoomRepository roomRepository;
@@ -55,12 +58,13 @@ class ProposalToolsTest {
     void setUp() {
         assistantProposalService = mock(AssistantProposalService.class);
         roomAutoAssignService = mock(RoomAutoAssignService.class);
+        hkAutoAssignService = mock(HkAutoAssignService.class);
         aiProposalRepository = mock(AiProposalRepository.class);
         salesQueryContract = mock(SalesQueryContract.class);
         roomRepository = mock(RoomRepository.class);
         roomAssignmentRepository = mock(RoomAssignmentRepository.class);
-        tools = new ProposalTools(assistantProposalService, roomAutoAssignService, aiProposalRepository,
-                salesQueryContract, roomRepository, roomAssignmentRepository);
+        tools = new ProposalTools(assistantProposalService, roomAutoAssignService, hkAutoAssignService,
+                aiProposalRepository, salesQueryContract, roomRepository, roomAssignmentRepository);
         turn = new AssistantTurn(7L, TODAY, UUID.randomUUID());
         context = new ToolContext(Map.of(AssistantTurn.KEY, turn));
         room = mock(Room.class);
@@ -155,5 +159,25 @@ class ProposalToolsTest {
 
         when(roomAutoAssignService.propose(7L)).thenThrow(new CustomException(AiErrorCode.NO_UNASSIGNED_ARRIVALS));
         assertThatThrownBy(() -> tools.proposeRoomAssignments(context)).hasMessage("미배정 도착 예약이 없습니다.");
+    }
+
+    @Test
+    @DisplayName("청소 배정: 만든 제안 번호를 결과 모음에 넣는다. 미배정 작업이 없으면 I009")
+    void proposesHousekeepingAssignments() {
+        UUID batchId = UUID.randomUUID();
+        when(hkAutoAssignService.propose(7L)).thenReturn(new HkAssignRunResponse(batchId, TODAY, 2, 1, 0, true));
+        AiProposal first = mock(AiProposal.class);
+        AiProposal second = mock(AiProposal.class);
+        when(first.getId()).thenReturn(41L);
+        when(second.getId()).thenReturn(42L);
+        when(aiProposalRepository.findByBatchIdOrderByIdAsc(batchId)).thenReturn(List.of(first, second));
+
+        assertThat(tools.proposeHousekeepingAssignments(context))
+                .isEqualTo(new ProposalTools.HousekeepingAssignResult(2, 1));
+        assertThat(turn.getProposalIds()).containsExactly(41L, 42L);
+
+        when(hkAutoAssignService.propose(7L)).thenThrow(new CustomException(AiErrorCode.NO_UNASSIGNED_HK_TASKS));
+        assertThatThrownBy(() -> tools.proposeHousekeepingAssignments(context))
+                .hasMessage("오늘 미배정 청소 작업이 없습니다.");
     }
 }
