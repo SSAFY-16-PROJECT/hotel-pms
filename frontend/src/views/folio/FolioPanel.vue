@@ -189,7 +189,11 @@ function dialogModel(name) {
     </header>
 
     <Message v-if="!isOpen" severity="secondary">
-      폴리오가 닫혀 있습니다. 체크아웃 뒤 늦은 청구는 받지 않습니다.
+      {{
+        folio.reservationStatus === 'CHECKED_OUT'
+          ? '폴리오가 닫혀 있습니다. 체크아웃 뒤 늦은 청구는 받지 않습니다.'
+          : '취소나 노쇼로 닫힌 폴리오입니다.'
+      }}
     </Message>
 
     <dl class="folio-summary">

@@ -300,6 +300,26 @@ class RoomChangeApiTest {
     }
 
     @Test
+    @DisplayName("같은 날 다시 비운 호실: 끝난 퇴실 정비를 미배정으로 되돌리고 담당·순서·시각을 비움")
+    void change_vacatedAgain_reopensCheckout() throws Exception {
+        jdbcTemplate.update("""
+                INSERT INTO housekeeping_task (room_id, task_type, business_date, status, assignee_id, seq, started_at,
+                                               done_at, created_at, version)
+                VALUES (?, 'CHECKOUT', DATE '2026-12-04', 'DONE', ?, 1, now(), now(), now(), 2)
+                """, oldRoom, adminId);
+
+        change(reservationId, newRoom, "GUEST_REQUEST", null).andExpect(status().isOk());
+
+        assertThat(hkStatus(oldRoom)).isEqualTo("DIRTY");
+        assertThat(tasks(oldRoom)).containsExactly("CHECKOUT/UNASSIGNED");
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT count(*) FROM housekeeping_task
+                WHERE room_id = ? AND assignee_id IS NULL AND seq IS NULL AND started_at IS NULL AND done_at IS NULL
+                  AND version = 3
+                """, Integer.class, oldRoom)).isEqualTo(1);
+    }
+
+    @Test
     @DisplayName("연박 정비는 SUPERSEDED, 이 예약의 객실 변경 제안만 만료")
     void change_supersedesStayover_expiresProposal() throws Exception {
         jdbcTemplate.update("""

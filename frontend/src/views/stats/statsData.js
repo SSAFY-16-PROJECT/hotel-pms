@@ -128,7 +128,8 @@ function summarize(typeCodes, calendars, reservations, from, to) {
     best: byOccupancy.at(-1) ?? null,
     worst: byOccupancy[0] ?? null,
     soldNights: sold,
-    outOfOrderPerDay: days.reduce((sum, day) => sum + day.outOfOrder, 0) / days.length,
+    outOfOrderPerDay:
+      average(days.map((day) => (day.occupancy === null ? null : day.outOfOrder))) ?? 0,
     reservationCount: reservations.length,
     arrivalCount: active.length,
     cancelRate: reservations.length > 0 ? (cancelled / reservations.length) * 100 : null,
