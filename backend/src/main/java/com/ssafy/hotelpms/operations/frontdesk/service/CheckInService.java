@@ -160,10 +160,10 @@ public class CheckInService {
                     nameFix == null ? null : blankToNull(nameFix.nameKo()),
                     nameFix == null ? null : blankToNull(nameFix.nameEn()));
         }
-        return isOther ? findActualGuest(request.actualGuest()) : null;
+        return isOther ? findActualGuest(request.actualGuest(), guest.getId()) : null;
     }
 
-    private Long findActualGuest(ActualGuest actualGuest) {
+    private Long findActualGuest(ActualGuest actualGuest, long bookedGuestId) {
         if (actualGuest == null || FrontDeskInputs.isBlank(actualGuest.name())) {
             throw FrontDeskInputs.invalidField("actualGuest.name", "실제 투숙객 이름을 입력하십시오");
         }
@@ -180,8 +180,14 @@ public class CheckInService {
         if (name.length() > maxLength) {
             throw FrontDeskInputs.invalidField("actualGuest.name", maxLength + "자 이내로 입력하십시오");
         }
-        return guestContract.findOrCreate(new GuestInput(isKorean ? name : null, isKorean ? null : name,
+        long guestId = guestContract.findOrCreate(new GuestInput(isKorean ? name : null, isKorean ? null : name,
                 actualGuest.phone(), actualGuest.nationality(), null));
+        Guest found = guestRepository.findById(guestId).orElseThrow();
+        if (guestId == bookedGuestId || !GuestNames.isSameName(name, found.getNameKo(), found.getNameEn())) {
+            throw FrontDeskInputs.invalidField("actualGuest.phone",
+                    "다른 게스트가 쓰는 번호입니다. 본인 연락처를 입력하십시오");
+        }
+        return guestId;
     }
 
     private static String blankToNull(String value) {

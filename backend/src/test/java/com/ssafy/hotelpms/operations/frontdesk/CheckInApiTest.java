@@ -281,6 +281,30 @@ class CheckInApiTest {
     }
 
     @Test
+    @DisplayName("다른 사람의 연락처가 예약 게스트나 이름이 다른 게스트의 번호면 400, 같은 이름의 기존 게스트면 그 게스트로 체크인")
+    void checkIn_otherWithKnownPhone() throws Exception {
+        long booker = data.guest("김민수", null);
+        long registered = data.guest("박지훈", null);
+        long id = reservation(booker, "김민지", "2026-12-04", "2026-12-05");
+        data.assignment(id, data.room("7107", STD, "CLEAN"), "2026-12-04", "2026-12-05");
+        data.folio(id, null);
+        String body = """
+                { "version": 3, "idChecked": true, "identity": "OTHER",
+                  "actualGuest": { "name": "%s", "phone": "%s" } }
+                """;
+
+        for (long owner : List.of(booker, registered)) {
+            expectFieldError(checkIn(id, body.formatted("김민지", phoneOf(owner))), "actualGuest.phone")
+                    .andExpect(jsonPath("$.data[0].message").value("다른 게스트가 쓰는 번호입니다. 본인 연락처를 입력하십시오"));
+        }
+        assertThat(stayCount(id)).isZero();
+
+        checkIn(id, body.formatted("박 지훈", phoneOf(registered)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.guestId").value(registered));
+    }
+
+    @Test
     @DisplayName("다른 사람의 영문 이름은 name_en(대문자·공백 하나)")
     void checkIn_otherWithEnglishName_storesNameEn() throws Exception {
         long booker = data.guest("김민수", null);
@@ -427,6 +451,10 @@ class CheckInApiTest {
         return actions.andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("C002"))
                 .andExpect(jsonPath("$.data[0].field").value(field));
+    }
+
+    private String phoneOf(long guestId) {
+        return jdbcTemplate.queryForObject("SELECT phone FROM guest WHERE id = ?", String.class, guestId);
     }
 
     private int stayCount(long id) {
