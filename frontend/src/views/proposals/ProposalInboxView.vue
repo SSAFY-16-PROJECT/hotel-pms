@@ -145,6 +145,9 @@ async function approveSelected() {
     } else {
       notifySuccess(`${result.appliedCount}건 적용`)
     }
+    if (selected.value.includes(activeId.value)) {
+      activeId.value = null
+    }
     selected.value = []
     await load({ quiet: true })
   } finally {
