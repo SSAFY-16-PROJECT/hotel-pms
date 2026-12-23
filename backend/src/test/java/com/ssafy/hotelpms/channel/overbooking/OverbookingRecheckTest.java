@@ -1,11 +1,13 @@
 package com.ssafy.hotelpms.channel.overbooking;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.ssafy.hotelpms.TestcontainersConfiguration;
 import com.ssafy.hotelpms.common.auth.domain.Role;
+import com.ssafy.hotelpms.common.exception.CustomException;
 import com.ssafy.hotelpms.contract.inventory.RoomCountContract;
 import com.ssafy.hotelpms.contract.inventory.RoomCountContract.OutOfOrderCommand;
 import com.ssafy.hotelpms.contract.inventory.RoomCountContract.RoomCountCommand;
@@ -132,6 +134,20 @@ class OverbookingRecheckTest {
 
         roomCountContract.restoreForOutOfOrder(outOfOrder);
         assertThat(cases()).containsExactly("2026-12-04 1 false RESOLVED", "2026-12-05 1 false RESOLVED");
+    }
+
+    @Test
+    @DisplayName("2실 넘게 초과된 날이 있어도 호실을 늘릴 수 있고, 줄이는 것은 막는다")
+    void roomCountIncrease_whenOverbooked() {
+        inventoryRepository.addSold(typeId, List.of(D4), 3);
+        assertThat(cases()).containsExactly("2026-12-04 3 true OPEN");
+
+        roomCountContract.changeRoomCount(new RoomCountCommand(typeId, 1, D4, adminId));
+        assertThat(cases()).containsExactly("2026-12-04 2 false OPEN");
+
+        assertThatThrownBy(() -> roomCountContract.changeRoomCount(new RoomCountCommand(typeId, -1, D4, adminId)))
+                .isInstanceOf(CustomException.class)
+                .hasMessage("12/4 T95가 모두 팔려 바꿀 수 없습니다");
     }
 
     @Test
